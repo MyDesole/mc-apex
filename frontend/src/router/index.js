@@ -62,7 +62,7 @@ const router = createRouter({
       path: '/link-minecraft',
       redirect: (to) => ({ name: 'profile', query: to.query.nick ? { nick: to.query.nick } : {} }),
     },
-    { path: '/players', name: 'players', component: PlayersView, meta: { title: 'Игроки', auth: true } },
+    { path: '/players', name: 'players', component: PlayersView, meta: { title: 'Рейтинг' } },
     { path: '/players/:id', name: 'player', component: PlayerView, meta: { title: 'Профиль игрока', auth: true } },
     // Каноничная красивая ссылка на профиль: /user/Ник (или /user/3)
     { path: '/user/:id', name: 'user', component: PlayerView, meta: { title: 'Профиль игрока', auth: true } },
