@@ -516,4 +516,8 @@ onMounted(load)
 @media(max-width:1000px){.hd-launcher{grid-template-columns:repeat(4,minmax(0,1fr))}.hd-launcher>a{min-height:75px}}
 @media(max-width:550px){.hd{padding:19px 15px;gap:16px}.hd__head h2{font-size:21px}.hd-launcher{gap:7px}.hd-launcher>a{font-size:11px;min-height:74px;gap:8px}.hd__coins{font-size:13px;padding:7px 9px}.hd__head{gap:10px}}
 
+
+.hd{background:linear-gradient(115deg,#ffffff21,#ffffff08),#16132957;border:1px solid #ffffff38;border-top-color:#ffffff75;backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);box-shadow:inset 0 1px 0 #ffffff24,inset 0 -1px 0 #ffffff08,0 18px 45px #07041430}.hd__head p{color:#d5cce4}.hd__coins{background:#0e0b1d40;border-color:#ffffff30;color:#f5eafc}.hd-launcher>a{background:linear-gradient(145deg,#ffffff14,#ffffff04);border-color:#ffffff2b;box-shadow:inset 0 1px 0 #ffffff10;color:#f5f0fc}.hd-launcher>a>svg{color:#dfceff}.hd-launcher>a:hover{background:#ffffff22;border-color:#ffffff66}.hd-extra{border-color:#ffffff26}.hd-extra>summary{color:#ede5f6}.hd-extra>summary>span{color:#d9c7f2}
+@media(max-width:700px){.hd{backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2)}}
+@supports not (backdrop-filter:blur(1px)){.hd{background:#272136ed}}
 </style>

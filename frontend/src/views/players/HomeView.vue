@@ -76,6 +76,7 @@ onMounted(loadHome)
 <template>
   <div class="home">
     <section class="home-hero" aria-labelledby="home-title">
+      <div class="home-hero__main">
       <h1 id="home-title">Тир-тесты<br> Minecraft 1.8</h1>
       <p class="home-hero__description"><strong>PvP и BedWars.</strong> Оценка навыков и рекомендации.</p>
       <div class="home-hero__actions">
@@ -83,6 +84,20 @@ onMounted(loadHome)
         <RouterLink to="/players" class="home-text-link">Смотреть рейтинг <span aria-hidden="true">→</span></RouterLink>
       </div>
       <RouterLink to="/rules" class="home-tiers" aria-label="Узнать о тирах от E до S"><span v-for="tier in tiers" :key="tier" :style="{ color: tierColors[tier] }">{{ tier }}</span><small>Шкала тиров →</small></RouterLink>
+      </div>
+      <aside class="home-spotlight" aria-label="Лидер рейтинга">
+        <template v-if="topPlayers.length">
+          <div class="home-spotlight__head"><span>Лидер рейтинга</span><b aria-hidden="true">01</b></div>
+          <RouterLink :to="userLink(topPlayers[0])" class="home-spotlight__player">
+            <span class="home-spotlight__avatar"><img v-if="topPlayers[0].avatar_url" :src="topPlayers[0].avatar_url" :alt="topPlayers[0].username" decoding="async"><span v-else>{{ topPlayers[0].username?.charAt(0).toUpperCase() }}</span><b aria-hidden="true">1</b></span>
+            <span class="home-spotlight__name"><UserName :user="topPlayers[0]" /></span>
+          </RouterLink>
+          <div class="home-spotlight__stats"><div><strong>{{ topPlayers[0].rating_points ?? 0 }}</strong><span>очков рейтинга</span></div><div><strong :style="{ color: rankColor(topPlayers[0]) }">{{ rankShort(topPlayers[0]) }}</strong><span>{{ rankLabel(topPlayers[0]) === rankShort(topPlayers[0]) ? 'ранг' : rankLabel(topPlayers[0]) }}</span></div></div>
+          <RouterLink to="/players" class="home-spotlight__link">Весь рейтинг <span aria-hidden="true">↗</span></RouterLink>
+        </template>
+        <div v-else-if="loading" class="home-spotlight__loading" role="status">Загружаем рейтинг…</div>
+        <template v-else><h2>Тир-тесты</h2><button class="home-primary" type="button" :disabled="!auth.initialized || openingTest" @click="openTest('pvp')">PvP →</button><button class="home-primary" type="button" :disabled="!auth.initialized || openingTest" @click="openTest('bedwars')">BedWars →</button></template>
+      </aside>
     </section>
     <HomeDashboard v-if="auth.isAuthenticated" class="home-access" />
     <nav v-else class="home-guest-access" aria-label="Быстрый доступ"><RouterLink to="/players">Рейтинг игроков ↗</RouterLink><RouterLink to="/clans">Кланы ↗</RouterLink><RouterLink to="/duels">Режимы ↗</RouterLink><RouterLink to="/news">Новости ↗</RouterLink></nav>
