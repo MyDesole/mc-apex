@@ -19,6 +19,7 @@ import BrandCube from '@/components/core/BrandCube.vue'
 import CommandPalette from '@/components/core/CommandPalette.vue'
 import ReportDialog from '@/components/core/ReportDialog.vue'
 import SiteFooter from '@/components/core/SiteFooter.vue'
+import MountainBackdrop from '@/components/core/MountainBackdrop.vue'
 import SiteAnnouncement from '@/components/core/SiteAnnouncement.vue'
 import { useCommandPalette, paletteShortcut } from '@/composables/core/useCommandPalette.js'
 import { startSitePresence, stopSitePresence } from '@/composables/chat/presence.js'
@@ -34,6 +35,8 @@ const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
+const summitFlight = ref(false)
+const pageTransition = computed(() => summitFlight.value ? 'summit-page' : 'page')
 const menuOpen = ref(false)
 const guide = useGuideStore()
 
@@ -243,11 +246,9 @@ watch(mobileMenuOpen, (open) => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--home': route.name === 'home' }">
+  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--ranking': route.name === 'players', 'app--summit-flight': summitFlight }">
 
-    <img v-if="route.name === 'home'" class="app__home-art" src="/images/home/misty-mountains-1600.webp"
-         srcset="/images/home/misty-mountains-640.webp 640w, /images/home/misty-mountains-960.webp 960w, /images/home/misty-mountains-1600.webp 1600w"
-         sizes="100vw" width="1600" height="900" alt="" aria-hidden="true" fetchpriority="high" decoding="async" />
+    <MountainBackdrop @flight="summitFlight = $event" />
 
     <VerifyEmailBanner v-if="auth.isAuthenticated" />
 
@@ -817,7 +818,7 @@ watch(mobileMenuOpen, (open) => {
         перезапускать переход всей страницы.
       -->
       <RouterView v-slot="{ Component, route }">
-        <Transition name="page" mode="out-in">
+        <Transition :name="pageTransition" :mode="summitFlight ? undefined : 'out-in'">
           <component :is="Component" :key="route.name" />
         </Transition>
       </RouterView>

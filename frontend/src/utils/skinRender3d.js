@@ -12,7 +12,7 @@
  * @param {{ width: number, height: number }} size  размер кадра в пикселях
  * @returns {Promise<HTMLCanvasElement|null>}
  */
-export async function renderSkin3d(skin, { width, height }) {
+export async function renderSkin3d(skin, { width, height, pose = null }) {
     if (!skin?.url) return null
 
     let viewer = null
@@ -30,6 +30,7 @@ export async function renderSkin3d(skin, { width, height }) {
             pixelRatio: 1,
             // Без этого кадр после render() будет пустым при копировании
             preserveDrawingBuffer: true,
+            renderPaused: true,
         })
 
         await viewer.loadSkin(skin.url, { model: skin.model === 'slim' ? 'slim' : 'default' })
@@ -48,6 +49,17 @@ export async function renderSkin3d(skin, { width, height }) {
         viewer.playerWrapper.rotation.y = -0.5
         viewer.playerObject.skin.leftArm.rotation.z = 0.12
         viewer.playerObject.skin.rightArm.rotation.z = -0.12
+
+        if (pose === 'walking') {
+            viewer.fov = 35; viewer.zoom = 0.8
+            viewer.camera.position.set(24, 10, 52); viewer.camera.lookAt(0, 0, 0)
+            viewer.playerWrapper.rotation.y = 0
+            const body = viewer.playerObject.skin
+            body.rotation.y = -0.12; body.head.rotation.y = 0.1
+            body.leftLeg.rotation.x = 0.62; body.rightLeg.rotation.x = -0.62
+            body.leftArm.rotation.x = -0.5; body.rightArm.rotation.x = 0.5
+            body.leftArm.rotation.z = -0.08; body.rightArm.rotation.z = 0.08
+        }
 
         viewer.render()
 
