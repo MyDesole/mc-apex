@@ -7,6 +7,7 @@ use App\Domains\Players\Requests\RankingRequest;
 use App\Domains\Users\Models\User;
 use App\Domains\Bridge\Services\BridgeService;
 use Illuminate\Http\JsonResponse;
+use App\Domains\Players\Services\RatingService;
 
 class RankingController extends Controller
 {
@@ -85,6 +86,10 @@ class RankingController extends Controller
         $rows = $rows->take($limit)->values();
 
         $offset = $cursor['offset'] ?? 0;
+        $breakdowns = $mode === 'overall' && $rows->isNotEmpty()
+            ? app(RatingService::class)->compute($rows->pluck('id')->all())
+            : [];
+
 
         $players = $rows->map(fn (User $user, $i) => [
             'position' => $offset + $i + 1,
@@ -98,6 +103,7 @@ class RankingController extends Controller
             'display_rank' => $user->display_rank,
             'tier_score' => $user->tier_score,
             'rating_score' => (int) $user->rating_score,
+            'rating_breakdown' => $breakdowns[$user->id] ?? null,
             'clan_tag' => $user->clan_tag,
             'clan_color' => $user->clan_color,
             'is_verified' => (bool) $user->is_verified,

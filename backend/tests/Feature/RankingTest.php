@@ -56,6 +56,12 @@ class RankingTest extends TestCase
         $first = $this->getJson('/api/ranking?limit=5')->assertOk();
 
         $this->assertCount(5, $first->json('data'));
+        foreach ($first->json('data') as $row) {
+            $rating = $row['rating_breakdown'];
+            $this->assertSame($row['rating_score'], $rating['total']);
+            $this->assertSame($rating['total'], $rating['tiers_points'] + $rating['match_points'] + $rating['tournament_points'] + $rating['war_points'] + $rating['war_win_points']);
+        }
+
         $this->assertTrue($first->json('has_more'));
 
         // По убыванию очков
