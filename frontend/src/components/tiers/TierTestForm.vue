@@ -7,6 +7,7 @@ import { tierForScore } from '@/composables/tiers/tierTestState.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
+  initialMode: { type: String, default: 'pvp' },
 
   /*
    * Активная заявка игрока, если она есть. Пока заявка в очереди или в
@@ -64,7 +65,7 @@ const slotLabel = (slot) => {
 }
 
 const form = ref({
-  mode: 'pvp',
+  mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
   expected_tier: null,
   contact_type: 'discord',
   contact_value: '',
@@ -82,7 +83,7 @@ watch(() => props.modelValue, (open) => {
     chosenSlot.value = null
     loadSlots()
     form.value = {
-      mode: 'pvp',
+      mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
       expected_tier: null,
       contact_type: 'discord',
       contact_value: '',

@@ -1,4 +1,5 @@
 <script setup>
+import AuthScene from '@/components/core/AuthScene.vue'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/core/auth.js'
@@ -15,6 +16,7 @@ const error = ref('')
 const fieldErrors = ref({})
 
 async function submit() {
+    if (auth.loading) return
     error.value = ''
     fieldErrors.value = {}
 
@@ -36,15 +38,16 @@ async function submit() {
 </script>
 
 <template>
-    <main class="auth-page">
+    <AuthScene>
         <section class="auth-card">
-            <div class="auth-logo">
-                APEX
-            </div>
+            <nav class="auth-tabs" aria-label="Аккаунт">
+        <RouterLink :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" aria-current="page">Вход</RouterLink>
+        <RouterLink :to="{ path: '/register', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">Регистрация</RouterLink>
+      </nav>
 
             <div class="auth-heading">
                 <h1>С возвращением</h1>
-                <p>Войди в свой аккаунт Apex</p>
+                <p>Твой рейтинг, команда и результаты — на месте.</p>
             </div>
 
             <form @submit.prevent="submit">
@@ -55,6 +58,7 @@ async function submit() {
                         v-model="login"
                         type="text"
                         autocomplete="username"
+                        required
                         placeholder="username или email"
                     >
                 </label>
@@ -66,6 +70,7 @@ async function submit() {
                         v-model="password"
                         type="password"
                         autocomplete="current-password"
+                        required
                         placeholder="••••••••"
                     >
                 </label>
@@ -84,7 +89,7 @@ async function submit() {
 
                 <div
                     v-if="error"
-                    class="auth-error"
+                    class="auth-error" role="alert"
                 >
                     {{ error }}
                 </div>
@@ -101,10 +106,10 @@ async function submit() {
             <div class="auth-footer">
                 Нет аккаунта?
 
-                <RouterLink to="/register">
+                <RouterLink :to="{ path: '/register', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">
                     Создать аккаунт
                 </RouterLink>
             </div>
         </section>
-    </main>
+    </AuthScene>
 </template>

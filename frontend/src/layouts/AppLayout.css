@@ -1612,7 +1612,7 @@
 .app.app--home { position:relative; isolation:isolate; background:transparent; }
 .app--home::before {
   content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:linear-gradient(180deg,#0b0c16ad,#0b0c16df);
+  background:linear-gradient(180deg,#0b0c164d,#0b0c1699 55%,#0b0c16e0);
 }
 @media(max-width:700px) {
   .app--home::before { background:linear-gradient(180deg,#0b0c16b3,#0b0c16e0); }

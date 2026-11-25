@@ -1,4 +1,5 @@
 <script setup>
+import AuthScene from '@/components/core/AuthScene.vue'
 import { formError } from '@/services/core/errors.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -46,6 +47,7 @@ function clearErrors() {
 }
 
 async function sendCode() {
+  if (isBusy.value) return
   clearErrors()
   info.value = ''
 
@@ -61,6 +63,7 @@ async function sendCode() {
 }
 
 async function verifyCode() {
+  if (isBusy.value) return
   clearErrors()
   info.value = ''
 
@@ -75,6 +78,7 @@ async function verifyCode() {
 }
 
 async function submit() {
+  if (isBusy.value) return
   clearErrors()
 
   try {
@@ -85,7 +89,7 @@ async function submit() {
         profileMode.value,
     )
 
-    router.push('/')
+    router.push(route.query.redirect || '/')
   } catch (e) {
     fieldErrors.value = e.errors || {}
     error.value = formError(e, ['email', 'code', 'username', 'password'], 'Не удалось создать аккаунт.')
@@ -107,12 +111,16 @@ function resendCode() {
 </script>
 
 <template>
-  <main class="auth-page">
+  <AuthScene register>
     <section class="auth-card">
-      <div class="auth-logo">
-        APEX
-      </div>
+      <nav class="auth-tabs" aria-label="Аккаунт">
+        <RouterLink :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">Вход</RouterLink>
+        <RouterLink :to="{ path: '/register', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" aria-current="page">Регистрация</RouterLink>
+      </nav>
 
+      <ol class="auth-progress" aria-label="Этапы регистрации"><li v-for="n in 3" :key="n" :class="{ 'is-done': step >= n }" :aria-label="`Шаг ${n}${step === n ? ', текущий' : ''}`" /></ol>
+      <p class="auth-step-label">ШАГ {{ step }} ИЗ 3</p>
+      <p v-if="info" class="auth-info" role="status">{{ info }}</p>
       <!-- ШАГ 1: EMAIL -->
       <template v-if="step === 1">
         <div class="auth-heading">
@@ -132,6 +140,7 @@ function resendCode() {
                 v-model="email"
                 type="email"
                 autocomplete="email"
+                required
                 placeholder="you@example.com"
             >
 
@@ -152,6 +161,7 @@ function resendCode() {
                   type="button"
                   class="play-style__option"
                   :class="{ 'play-style__option--active': profileMode === 'pvp' }"
+                  :aria-pressed="profileMode === 'pvp'"
                   @click="profileMode = 'pvp'"
               >
                 <span class="play-style__name">PvP</span>
@@ -162,6 +172,7 @@ function resendCode() {
                   type="button"
                   class="play-style__option"
                   :class="{ 'play-style__option--active': profileMode === 'bridge' }"
+                  :aria-pressed="profileMode === 'bridge'"
                   @click="profileMode = 'bridge'"
               >
                 <span class="play-style__name">Бридж</span>
@@ -176,7 +187,7 @@ function resendCode() {
 
           <div
               v-if="error"
-              class="auth-error"
+              class="auth-error" role="alert"
           >
             {{ error }}
           </div>
@@ -208,6 +219,7 @@ function resendCode() {
                 inputmode="numeric"
                 maxlength="6"
                 autocomplete="one-time-code"
+                pattern="[0-9]{6}" required
                 placeholder="000000"
             >
 
@@ -221,7 +233,7 @@ function resendCode() {
 
           <div
               v-if="error"
-              class="auth-error"
+              class="auth-error" role="alert"
           >
             {{ error }}
           </div>
@@ -237,14 +249,14 @@ function resendCode() {
           <div class="auth-options auth-options--stack">
             <a
                 href="#"
-                @click.prevent="resendCode"
+                :aria-disabled="isBusy" @click.prevent="!isBusy && resendCode()"
             >
               Отправить код ещё раз
             </a>
 
             <a
                 href="#"
-                @click.prevent="changeEmail"
+                :aria-disabled="isBusy" @click.prevent="!isBusy && changeEmail()"
             >
               Изменить email
             </a>
@@ -267,6 +279,7 @@ function resendCode() {
                 v-model="username"
                 type="text"
                 autocomplete="username"
+                required
                 placeholder="YourNickname"
             >
 
@@ -285,6 +298,7 @@ function resendCode() {
                 v-model="password"
                 type="password"
                 autocomplete="new-password"
+                minlength="8" required
                 placeholder="Минимум 8 символов"
             >
 
@@ -303,13 +317,14 @@ function resendCode() {
                 v-model="passwordConfirmation"
                 type="password"
                 autocomplete="new-password"
+                minlength="8" required
                 placeholder="Повторите пароль"
             >
           </label>
 
           <div
               v-if="error"
-              class="auth-error"
+              class="auth-error" role="alert"
           >
             {{ error }}
           </div>
@@ -327,12 +342,12 @@ function resendCode() {
       <div class="auth-footer">
         Уже есть аккаунт?
 
-        <RouterLink to="/login">
+        <RouterLink :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">
           Войти
         </RouterLink>
       </div>
     </section>
-  </main>
+  </AuthScene>
 </template>
 
 <style scoped>
