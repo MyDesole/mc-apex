@@ -77,18 +77,29 @@ onMounted(load)
 </script>
 
 <template>
-  <section v-if="data" class="hd">
+  <section class="hd" aria-label="Быстрый доступ">
     <header class="hd__head">
       <div>
-        <h2>Личный кабинет</h2>
-        <p>{{ auth.user?.username }}<span v-if="resetIn"> · обновление заданий через {{ resetIn }}</span></p>
+        <h2>Быстрый доступ</h2>
+        <p>{{ auth.user?.username }}</p>
       </div>
-      <RouterLink to="/shop" class="hd__coins" title="Баланс ApexCoin">
+      <RouterLink v-if="data" to="/shop" class="hd__coins" title="Баланс ApexCoin">
         <AppIcon icon="coin" :size="16" />
         {{ formatCoins(data.coins) }}
       </RouterLink>
     </header>
 
+    <nav class="hd-launcher" aria-label="Функции сайта">
+      <RouterLink to="/profile"><AppIcon icon="palette" :size="21" /><span>Профиль</span></RouterLink>
+      <RouterLink to="/messages"><AppIcon icon="chat" :size="21" /><span>Сообщения</span></RouterLink>
+      <RouterLink to="/my-clan"><AppIcon icon="crown" :size="21" /><span>Мой клан</span></RouterLink>
+      <RouterLink to="/world"><AppIcon icon="heart" :size="21" /><span>Питомцы</span></RouterLink>
+      <RouterLink to="/cases"><AppIcon icon="gift" :size="21" /><span>Сундуки</span></RouterLink>
+      <RouterLink to="/shop"><AppIcon icon="coin" :size="21" /><span>Магазин</span></RouterLink>
+      <RouterLink to="/inventory"><AppIcon icon="box" :size="21" /><span>Инвентарь</span></RouterLink>
+      <RouterLink to="/friends"><AppIcon icon="handshake" :size="21" /><span>Друзья</span></RouterLink>
+    </nav>
+    <details v-if="data" class="hd-extra"><summary>Награды и питомцы <span>Открыть ↓</span></summary>
     <div class="hd__grid">
       <!-- Питомцы -->
       <article class="hd-card hd-card--pets">
@@ -126,7 +137,7 @@ onMounted(load)
           </RouterLink>
         </div>
         <p v-else class="hd-card__empty">
-          Питомцев пока нет — они выпадают в <RouterLink to="/cases">сундуках</RouterLink> и продаются на <RouterLink to="/auction">аукционе</RouterLink>.
+          Питомцы доступны в <RouterLink to="/cases">сундуках</RouterLink> и на <RouterLink to="/auction">аукционе</RouterLink>.
         </p>
       </article>
 
@@ -139,7 +150,7 @@ onMounted(load)
             <span class="hd-list__icon"><PixelSprite sprite="sparkle" :size="18" /></span>
             <span class="hd-list__text">
               <strong>Бонус за вход</strong>
-              <small v-if="data.bonus.available">₳ {{ formatCoins(data.bonus.amount) }} ждут тебя</small>
+              <small v-if="data.bonus.available">+{{ formatCoins(data.bonus.amount) }} ApexCoin</small>
               <small v-else>получен{{ bonusNote ? ` · ${bonusNote}` : '' }} · снова через {{ resetIn }}</small>
             </span>
             <button v-if="data.bonus.available" type="button" class="hd-go" :disabled="claiming" @click="claimBonus">Забрать</button>
@@ -207,14 +218,10 @@ onMounted(load)
         <p v-else class="hd-card__empty">Ничего не надето — загляни в <RouterLink to="/inventory">инвентарь</RouterLink>.</p>
         </details>
 
-        <div class="hd-quick">
-          <RouterLink to="/profile"><AppIcon icon="palette" :size="14" /> Студия</RouterLink>
-          <RouterLink to="/inventory"><AppIcon icon="box" :size="14" /> Инвентарь</RouterLink>
-          <RouterLink to="/shop"><AppIcon icon="gift" :size="14" /> Магазин</RouterLink>
-          <RouterLink to="/friends"><AppIcon icon="handshake" :size="14" /> Друзья</RouterLink>
-        </div>
+
       </article>
     </div>
+    </details>
   </section>
 </template>
 
@@ -501,4 +508,12 @@ onMounted(load)
 .hd-quick a { min-height:30px; font-size:10px; font-weight:500; border-radius:5px; background:transparent; }
 @media(max-width:980px) { .hd__grid { grid-template-columns:1fr 1.3fr; } .hd__grid > .hd-card:last-child { grid-column:1/-1; } .hd-quick { grid-template-columns:repeat(4,1fr); } }
 @media(max-width:600px) { .hd__head { flex-direction:row; align-items:flex-start; text-align:left; } .hd__head > div { min-width:0; flex:1; } .hd__grid { grid-template-columns:1fr; } .hd__head h2 { font-size:17px; } .hd__head p { max-width:220px; line-height:1.5; } .hd__coins { font-size:12px; } }
+
+.hd{padding:24px;border:1px solid #b593ff70;border-radius:14px;background:linear-gradient(110deg,#2e214bf2,#141b31f5);box-shadow:0 12px 36px #09061633;gap:20px}
+.hd__head{align-items:center}.hd__head h2{font-family:var(--font-body);font-size:23px;margin:0 0 4px;letter-spacing:-.025em}.hd__head p{font-size:12px;color:#c0b2d6}.hd__coins{padding:8px 12px;font-size:16px;border-radius:8px}
+.hd-launcher{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}.hd-launcher>a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:82px;border:1px solid #c4a5ff38;border-radius:10px;background:#c09aff10;color:#f0e8ff;text-decoration:none;font-size:12px;transition:background .15s,border-color .15s}.hd-launcher>a>svg{color:#c9a6ff;flex-shrink:0}.hd-launcher>a:hover{background:#b989ff2a;border-color:#cbb0ff99}.hd-launcher>a:focus-visible{outline:2px solid #cfadff;outline-offset:3px}
+.hd-extra{border-top:1px solid #d5baff26;padding-top:14px}.hd-extra>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;color:#d9cce9;font-size:12px}.hd-extra>summary::-webkit-details-marker{display:none}.hd-extra>summary>span{color:#be9eea;font-size:11px}.hd-extra[open]>summary{margin-bottom:18px}
+@media(max-width:1000px){.hd-launcher{grid-template-columns:repeat(4,minmax(0,1fr))}.hd-launcher>a{min-height:75px}}
+@media(max-width:550px){.hd{padding:19px 15px;gap:16px}.hd__head h2{font-size:21px}.hd-launcher{gap:7px}.hd-launcher>a{font-size:11px;min-height:74px;gap:8px}.hd__coins{font-size:13px;padding:7px 9px}.hd__head{gap:10px}}
+
 </style>
