@@ -7,7 +7,40 @@ const visible=computed(()=>['home','players'].includes(route.name))
 const atRank=computed(()=>route.name==='players')
 let animations=[],frame=0,removeHook,sequence=0
 const full='/images/ranking/mountains-detailed.webp',close='/images/ranking/summit-close.webp'
-function clear(){++sequence;cancelAnimationFrame(frame);animations.splice(0).forEach(a=>a.cancel());if(wind.value){wind.value.style.opacity='0';wind.value.getContext('2d')?.clearRect(0,0,wind.value.width,wind.value.height)}emit('flight',false)}
+let scrollFrame=0, near=1, targetNear=1, flying=false, lastScrollTime=0
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+function paintDistance(){
+  if(!camera.value || !detail.value)return
+  if(route.name!=='players'){
+    camera.value.style.removeProperty('transform');detail.value.style.removeProperty('opacity');return
+  }
+  const mobile=window.matchMedia('(max-width:760px)').matches
+  const scale=1.02+((mobile?3.4:3.8)-1.02)*near
+  camera.value.style.transform=`translate(${mobile?0:-22*near}%,${(mobile?25:42)*near}%) scale(${scale})`
+  const blend=Math.max(0,Math.min(1,(near-.12)/.58))
+  detail.value.style.opacity=String(blend*blend*(3-2*blend))
+}
+function updateDistance(){
+  if(route.name!=='players'){
+    cancelAnimationFrame(scrollFrame);scrollFrame=0;near=targetNear=1;paintDistance();return
+  }
+  if(reducedMotion.matches){cancelAnimationFrame(scrollFrame);scrollFrame=0;near=targetNear=1;paintDistance();return}
+  targetNear=Math.exp(-Math.max(0,window.scrollY)/(Math.max(1,window.innerHeight)*1.8))
+  if(flying || scrollFrame)return
+  lastScrollTime=0
+  scrollFrame=requestAnimationFrame(followDistance)
+}
+function followDistance(now){
+  scrollFrame=0
+  if(flying || route.name!=='players')return
+  const dt=lastScrollTime?Math.min(64,now-lastScrollTime):16
+  lastScrollTime=now
+  near+=(targetNear-near)*(1-Math.exp(-dt/100))
+  if(Math.abs(targetNear-near)<.0001){near=targetNear;paintDistance();return}
+  paintDistance();scrollFrame=requestAnimationFrame(followDistance)
+}
+
+function clear(){++sequence;cancelAnimationFrame(frame);animations.splice(0).forEach(a=>a.cancel());if(wind.value){wind.value.style.opacity='0';wind.value.getContext('2d')?.clearRect(0,0,wind.value.width,wind.value.height)}emit('flight',false);flying=false;updateDistance()}
 function startWind(){
   const canvas=wind.value,ctx=canvas?.getContext('2d');if(!ctx)return
   const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2)
@@ -23,18 +56,19 @@ function startWind(){
 async function fly(){
   clear()
   if(!camera.value || matchMedia('(prefers-reduced-motion: reduce)').matches || !camera.value.animate)return
-  const token=sequence;emit('flight',true)
+  const token=sequence;flying=true;cancelAnimationFrame(scrollFrame);scrollFrame=0;near=1;paintDistance();emit('flight',true)
   const mobile=matchMedia('(max-width:760px)').matches
   const flight=camera.value.animate([{transform:'translate(0%,0%) scale(1.02)'},{transform:mobile?'translate(0%,25%) scale(3.4)':'translate(-22%,42%) scale(3.8)'}],{duration:2200,easing:'cubic-bezier(.45,0,.18,1)',fill:'forwards'})
   animations.push(flight,detail.value.animate([{opacity:0},{opacity:1}],{duration:1300,delay:500,easing:'ease-in-out',fill:'forwards'}));startWind()
   try{await flight.finished;if(token===sequence)clear()}catch{}
 }
-watch(()=>route.name,name=>{if(name!=='players')clear()})
+watch(()=>route.name,name=>{if(name!=='players')clear();else updateDistance()})
 onMounted(()=>{
+  window.addEventListener('scroll',updateDistance,{passive:true});window.addEventListener('resize',updateDistance);reducedMotion.addEventListener('change',updateDistance);updateDistance()
   for(const src of [full,close]){const image=new Image();image.src=src;image.decode?.().catch(()=>{})}
   removeHook=router.afterEach((to,from,failure)=>{if(!failure&&to.name==='players'&&from.name==='home')fly()})
 })
-onUnmounted(()=>{removeHook?.();clear()})
+onUnmounted(()=>{removeHook?.();clear();cancelAnimationFrame(scrollFrame);window.removeEventListener('scroll',updateDistance);window.removeEventListener('resize',updateDistance);reducedMotion.removeEventListener('change',updateDistance)})
 </script>
 <template>
   <div v-show="visible" class="mountain-backdrop" :class="{ 'mountain-backdrop--rank':atRank }" aria-hidden="true">
