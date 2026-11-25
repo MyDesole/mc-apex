@@ -6,6 +6,7 @@ import { userLink } from '@/utils/links.js'
 import { rankShort, rankLabel, rankColor, scoreOf } from '@/utils/playerStyling.js'
 import ClanRanking from '@/components/clan/ClanRanking.vue'
 import RankingPlayerVisual from '@/components/players/RankingPlayerVisual.vue'
+import UserName from '@/components/players/UserName.vue'
 
 const mode = ref('overall'), search = ref(''), query = ref('')
 const players = ref([]), loading = ref(true), loadingMore = ref(false), error = ref('')
@@ -66,7 +67,7 @@ onUnmounted(()=>{ ++version; clearTimeout(searchTimer) })
         <RouterLink v-for="(p,i) in players" :key="p.id" :to="userLink(p)" class="rating-row" :data-place="isSearching ? null : (p.position ?? i+1)">
           <span class="rating-place">{{ isSearching ? '—' : String(p.position ?? i+1).padStart(2,'0') }}</span>
           <RankingPlayerVisual :player="p" />
-          <span class="rating-player"><strong>{{ p.username }} <span v-if="p.is_verified" class="rating-verified" aria-label="Подтверждён">✓</span></strong><small v-if="p.clan_tag">[{{ p.clan_tag }}]</small></span>
+          <span class="rating-player"><strong><UserName :user="p" clan-tag="" compact /> <span v-if="p.is_verified" class="rating-verified" aria-label="Подтверждён">✓</span></strong><small v-if="p.clan_tag">[{{ p.clan_tag }}]</small></span>
           <span class="rating-clan">{{ p.clan_tag ? `[${p.clan_tag}]` : '—' }}</span>
           <span class="rating-tier" :style="{ color:rankColor(p) }" :title="rankLabel(p)">{{ rankShort(p) }}</span>
           <span class="rating-score">{{ Number(scoreOf(p)).toLocaleString('ru-RU') }}</span><span class="rating-arrow" aria-hidden="true">↗</span>

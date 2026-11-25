@@ -10,9 +10,9 @@ const player=(id,name)=>({id,username:name,position:id,rating_score:50-id,tier:'
 beforeEach(()=>{vi.clearAllMocks()})
 async function setup(){const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});await router.push('/players');return mount(PlayersView,{global:{plugins:[router]}})}
 it('shows all players in the same rows and deduplicates cursor pages',async()=>{
- playersApi.ranking.mockResolvedValueOnce({data:[player(1,'One'),player(2,'Two')],has_more:true,next_cursor:{score:48,id:2,offset:2}}).mockResolvedValueOnce({data:[player(2,'Two'),player(3,'Three')],has_more:false,next_cursor:null})
+ playersApi.ranking.mockResolvedValueOnce({data:[{...player(1,'One'),name_effect:'gold'},player(2,'Two')],has_more:true,next_cursor:{score:48,id:2,offset:2}}).mockResolvedValueOnce({data:[player(2,'Two'),player(3,'Three')],has_more:false,next_cursor:null})
  const wrapper=await setup();await flushPromises();await wrapper.get('.rating-more').trigger('click');await flushPromises()
- expect(wrapper.findAll('.rating-row')).toHaveLength(3);expect(wrapper.get('[data-place="3"]').text()).toContain('Three')
+ expect(wrapper.find('.name-fx--gold').exists()).toBe(true);expect(wrapper.findAll('.rating-row')).toHaveLength(3);expect(wrapper.get('[data-place="3"]').text()).toContain('Three')
  expect(playersApi.ranking.mock.calls[1][0].cursor.offset).toBe(2);wrapper.unmount()
 })
 it('ignores an older response when the ranking mode changes',async()=>{

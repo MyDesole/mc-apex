@@ -27,6 +27,17 @@ class RankingTest extends TestCase
         return $user;
     }
 
+    public function test_ranking_includes_equipped_name_and_avatar_cosmetics(): void
+    {
+        $user = $this->player(['block_placing' => 20, 'rotka' => 20, 'movement' => 20, 'aim' => 20, 'game_sense' => 20]);
+        $user->forceFill(['name_effect' => 'gold', 'name_icon' => 'crown', 'avatar_frame' => 'noctis'])->save();
+        $this->getJson('/api/ranking?mode=pvp')->assertOk()
+            ->assertJsonPath('data.0.id', $user->id)
+            ->assertJsonPath('data.0.name_effect', 'gold')
+            ->assertJsonPath('data.0.name_icon', 'crown')
+            ->assertJsonPath('data.0.avatar_frame', 'noctis');
+    }
+
     public function test_ranking_sorts_by_score_and_paginates_by_cursor(): void
     {
         // 7 игроков с разными очками

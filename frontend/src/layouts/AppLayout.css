@@ -1624,7 +1624,7 @@
 .app.app--ranking{position:relative;isolation:isolate;background:transparent}
 .app--home::before{display:none}
 .app--summit-flight .page{position:relative}
-.app--summit-flight .summit-page-leave-active{position:absolute;top:0;left:0;width:100%;pointer-events:none;transition:opacity 650ms ease-out}
+.app--summit-flight .summit-page-leave-active{position:absolute;top:0;left:0;width:100%;pointer-events:none;display:none!important;transition:none!important}
 .app--summit-flight .summit-page-enter-active{transition:opacity 1600ms ease-in-out 600ms}
 .app--summit-flight .summit-page-enter-from,.app--summit-flight .summit-page-leave-to{opacity:0;transform:none;filter:none}
 .app--summit-flight .summit-page-enter-to,.app--summit-flight .summit-page-leave-from{opacity:1;transform:none;filter:none}
