@@ -577,3 +577,4 @@
 @supports not (backdrop-filter:blur(1px)){.modal-bg{background:#070810eb}}
 
 .body>.field:has(input[placeholder^='Например']){grid-column:1/-1}.field>label{text-transform:none;letter-spacing:0}
+.body>.field:has(select){grid-column:1/-1}

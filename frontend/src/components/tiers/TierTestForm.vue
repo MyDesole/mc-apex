@@ -1,9 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { tierTestsApi } from '@/services/tiers/tierTests.js'
 import { testerCabinetApi } from '@/services/testers/cabinet.js'
-import { useAuthStore } from '@/stores/core/auth.js'
-import { tierForScore } from '@/composables/tiers/tierTestState.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -66,7 +64,6 @@ const slotLabel = (slot) => {
 
 const form = ref({
   mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
-  expected_tier: null,
   contact_type: 'discord',
   contact_value: '',
   preferred_time: '',
@@ -84,43 +81,13 @@ watch(() => props.modelValue, (open) => {
     loadSlots()
     form.value = {
       mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
-      expected_tier: null,
-      contact_type: 'discord',
+          contact_type: 'discord',
       contact_value: '',
       preferred_time: '',
       notes: '',
     }
   }
 })
-
-/*
- * Предсказание результата по текущим аспектам игрока.
- *
- * Сумма аспектов выбранного режима — это и есть итоговый балл теста.
- * Пороги тира совпадают с серверным TierTestService::tierFor().
- */
-const auth = useAuthStore()
-
-const ASPECT_FIELDS = {
-  pvp: ['block_placing', 'rotka', 'movement', 'aim', 'game_sense'],
-  bedwars: ['pvp', 'game_sense', 'bed_play', 'teamplay', 'building'],
-}
-
-const predictedScore = computed(() => {
-  const aspects = auth.user?.aspects?.[form.value.mode]
-
-  if (!aspects) return null
-
-  const fields = ASPECT_FIELDS[form.value.mode]
-
-  const total = fields.reduce((sum, field) => sum + (Number(aspects[field]) || 0), 0)
-
-  return fields.every(field => aspects[field] !== null && aspects[field] !== undefined)
-      ? total
-      : null
-})
-
-const predictedTier = computed(() => tierForScore(predictedScore.value))
 
 function close() {
   emit('update:modelValue', false)
@@ -178,55 +145,6 @@ async function submit() {
             <option value="pvp">PvP (p-ранг)</option>
             <option value="bedwars">BedWars (b-ранг)</option>
           </select>
-        </div>
-
-        <!-- Предсказание по текущим аспектам -->
-        <div class="predict">
-          <template v-if="predictedTier">
-            <div class="predict__tier">
-              <span class="predict__tier-badge">
-                {{ predictedTier }}
-              </span>
-
-              <span class="predict__label">
-                примерный тир
-              </span>
-            </div>
-
-            <div class="predict__score">
-              {{ predictedScore }} / 100
-            </div>
-
-            <div class="predict__hint">
-              По текущим аспектам. Итог зависит от тестера.
-            </div>
-          </template>
-
-          <div
-              v-else
-              class="predict predict--empty"
-          >
-            <span class="predict__label">
-              Аспектов ещё нет — результат спрогнозировать нельзя
-            </span>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Ожидаемый ранг</label>
-          <select v-model="form.expected_tier">
-            <option :value="null">— не знаю, на усмотрение тестера —</option>
-            <option value="S+">S+</option>
-            <option value="S">S</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="D">D</option>
-            <option value="E">E</option>
-          </select>
-          <small class="hint">
-            Помогает подобрать тестера под твой уровень
-          </small>
         </div>
 
         <div class="field">
