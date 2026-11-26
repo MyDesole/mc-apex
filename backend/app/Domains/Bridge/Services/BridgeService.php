@@ -218,7 +218,7 @@ class BridgeService
             ->with([
                 'user:id,username,avatar,tier,tier_score,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon',
                 'user.bridgeRank',
-                'user.clanMember.clan:id,name,tag,banner_color',
+                'user.clanMember.clan:id,name,tag,banner_color,frozen_at',
                 'technique.variants',
             ])
             ->latest('updated_at')

@@ -529,7 +529,7 @@ class ProfileBlocksService
         }
 
         $users = User::query()
-            ->with('clanMember.clan:id,tag,banner_color')
+            ->with('clanMember.clan:id,tag,banner_color,frozen_at')
             ->whereIn('id', $ids)
             ->get()
             ->keyBy('id');
@@ -547,7 +547,7 @@ class ProfileBlocksService
                 'name_effect' => $u->name_effect,
                 'name_icon' => $u->name_icon,
                 'accent_color' => $u->accent_color,
-                'clan_tag' => $u->clanMember?->clan?->tag,
+                'clan_tag' => $u->clan_tag,
                 'clan_color' => $u->clanMember?->clan?->banner_color,
             ])
             ->values()

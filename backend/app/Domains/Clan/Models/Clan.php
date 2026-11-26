@@ -25,6 +25,8 @@ class Clan extends Model
     protected $hidden = ['motd', 'motd_updated_at', 'motd_by'];
 
     protected $casts = [
+        'frozen_at' => 'datetime',
+        'last_activity_at' => 'datetime',
         'is_open' => 'boolean',
         'is_highlighted' => 'boolean',
         'highlight_until' => 'datetime',

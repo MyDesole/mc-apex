@@ -28,7 +28,7 @@ class ForumAuthorResource extends JsonResource
             'is_verified' => (bool) $author->is_verified,
             'equipped_badges' => $author->equipped_badges ?? [],
             'achievement_points' => $author->achievementPoints(),
-            'clan_tag' => $author->relationLoaded('clanMember') ? $author->clanMember?->clan?->tag : null,
+            'clan_tag' => $author->clan_tag,
         ];
     }
 }

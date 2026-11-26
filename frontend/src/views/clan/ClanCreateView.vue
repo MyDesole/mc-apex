@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/core/auth.js'
 import { clansApi } from '@/services/clan/clans.js'
 import { clanLink } from '@/utils/links.js'
 
 const router = useRouter()
+const auth=useAuthStore()
 
 const form = ref({
   name: '',
@@ -36,6 +38,7 @@ async function submit() {
       is_open: form.value.is_open,
     })
 
+    await auth.fetchMe()
     router.push(clanLink(data.clan))
   } catch (e) {
     if (e.status === 422 && e.errors) {
@@ -59,7 +62,7 @@ const colorPresets = [
     <div class="page-head">
       <h1>Создать клан</h1>
       <p class="subtitle">
-        Собери команду, участвуй в войнах и поднимайся в топ
+        Создание клана — 20 000 ApexCoin. Неделя без отметок приводит к заморозке; разморозка — 10 000 ApexCoin.
       </p>
     </div>
 

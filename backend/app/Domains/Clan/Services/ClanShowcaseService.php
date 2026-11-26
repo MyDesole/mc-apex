@@ -95,10 +95,10 @@ class ClanShowcaseService
     /** Место по силе среди незабаненных кланов. */
     private function rank(Clan $clan): array
     {
-        $total = Clan::where('is_banned', false)->count();
-        $position = Clan::where('is_banned', false)->where('power', '>', (int) $clan->power)->count() + 1;
+        $total = Clan::where('is_banned', false)->whereNull('frozen_at')->count();
+        $position = Clan::where('is_banned', false)->whereNull('frozen_at')->where('power', '>', (int) $clan->power)->count() + 1;
 
-        return ['position' => $position, 'total' => $total];
+        return ['position' => $clan->frozen_at ? null : $position, 'total' => $total];
     }
 
     /** Отметки за 7 дней: сколько всего и сколько разных участников. */

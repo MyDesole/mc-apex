@@ -211,7 +211,7 @@ onMounted(load)
 <template>
   <PageLoader v-if="loading" />
 
-  <div v-else-if="clan" class="clan-page" :style="clanVars">
+  <div v-else-if="clan" class="clan-page" :style="clanVars"><p v-if="clan.frozen_at" role="status" style="grid-column:1/-1;padding:16px;border:1px solid #7799bb66;border-radius:8px;color:#cee3f5;background:#162b3b">Клан заморожен из-за отсутствия отметок. Он не участвует в рейтинге. Глава может разморозить его в разделе «Мой клан» за 10 000 ApexCoin.</p>
     <div class="clan-layout">
       <!-- ================= ОСНОВНАЯ КОЛОНКА ================= -->
       <div class="clan-col">

@@ -87,7 +87,7 @@ class DashboardController extends Controller
         [$position, $total] = $profiles->rankOf($user);
 
         $user->loadCount(['achievements']);
-        $user->load('clanMember.clan:id,name,tag,banner_color');
+        $user->load('clanMember.clan:id,name,tag,banner_color,frozen_at');
 
         return response()->json([
             'user' => [

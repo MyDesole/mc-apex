@@ -12,6 +12,12 @@ use RuntimeException;
 
 class MyClanController extends Controller
 {
+    public function thaw(Request $request, \App\Domains\Clan\Services\ClanFreezeService $freeze): JsonResponse
+    {
+        $clan=$freeze->thaw($request->user(),$request->user()->clanMember->clan_id);
+        return response()->json(['clan'=>$clan,'message'=>'Клан разморожен. Отметьтесь в течение недели.']);
+    }
+
     /**
      * Дашборд моего клана — всё сразу.
      */
@@ -23,6 +29,7 @@ class MyClanController extends Controller
             return response()->json(['clan' => null]);
         }
 
+        app(\App\Domains\Clan\Services\ClanFreezeService::class)->freezeDue($membership->clan_id);
         $clan = $membership->clan()->withCount('members')->first();
 
         return response()->json([

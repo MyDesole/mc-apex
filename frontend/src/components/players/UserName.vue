@@ -13,8 +13,8 @@ const props = defineProps({
 
 const slots = useSlots()
 
-const tag = props.clanTag ?? props.user?.clan_tag ?? props.user?.clan_member?.clan?.tag ?? null
-const color = props.clanColor ?? props.user?.clan_color ?? props.user?.clan_member?.clan?.banner_color ?? null
+const tag = computed(() => props.user?.clan_member?.clan?.frozen_at ? null : props.clanTag ?? props.user?.clan_tag ?? props.user?.clan_member?.clan?.tag ?? null)
+const color = computed(() => props.clanColor ?? props.user?.clan_color ?? props.user?.clan_member?.clan?.banner_color ?? null)
 
 // Эффект ника из магазина: класс name-fx--{id} из assets/nameEffects.css
 const effect = computed(() => props.user?.name_effect || null)

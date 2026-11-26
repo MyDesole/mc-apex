@@ -72,6 +72,18 @@ class ClanOverviewService
      */
     public function checkIn(User $user, Clan $clan): array
     {
+        app(ClanFreezeService::class)->freezeDue($clan->id);
+        return DB::transaction(function () use ($user,$clan) {
+            $locked=Clan::whereKey($clan->id)->lockForUpdate()->firstOrFail();
+            if ($locked->frozen_at) throw new RuntimeException('Клан заморожен. Глава может разморозить его за 10 000 ApexCoin.');
+            $result=$this->recordCheckIn($user,$locked);
+            $locked->forceFill(['last_activity_at'=>now()])->save();
+            return $result;
+        },3);
+    }
+
+    private function recordCheckIn(User $user, Clan $clan): array
+    {
         $today = GameDay::date();
 
         if (ClanCheckin::where('user_id', $user->id)->where('day', $today)->exists()) {

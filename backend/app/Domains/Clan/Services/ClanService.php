@@ -67,7 +67,7 @@ class ClanService
             ->selectRaw("{$avgRating} AS avg_rating")
             ->withCount('members')
             ->with('leader:id,username,avatar')
-            ->where('is_banned', false)
+            ->where('is_banned', false)->whereNull('frozen_at')
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
                 $query->where(function ($q) use ($like) {
@@ -130,6 +130,7 @@ class ClanService
     public function top(): Collection
     {
         $clans = Clan::query()
+            ->whereNull('frozen_at')->where('is_banned',false)
             ->with('leader:id,username,avatar')
             ->orderByDesc('power')
             ->limit(self::TOP_LIMIT)
@@ -228,6 +229,11 @@ class ClanService
         }
 
         return DB::transaction(function () use ($leader, $data) {
+            $leader = User::whereKey($leader->id)->lockForUpdate()->firstOrFail();
+            if ($leader->clanMember()->exists()) $this->abortUnprocessable('Вы уже в клане.');
+            try { CoinService::credit($leader,-ClanFreezeService::CREATE_COST,'clan_create','Создание клана'); }
+            catch (\RuntimeException $e) { $this->abortUnprocessable($e->getMessage()); }
+
             $clan = Clan::create([
                 ...$data,
                 'leader_id' => $leader->id,
@@ -303,6 +309,8 @@ class ClanService
         if ($user->clanMember) {
             $this->abortUnprocessable('Вы уже в клане.');
         }
+
+        if ($clan->frozen_at) $this->abortUnprocessable('Клан заморожен.');
 
         if (! $clan->is_open) {
             $this->abortUnprocessable('Клан закрыт для вступления.');

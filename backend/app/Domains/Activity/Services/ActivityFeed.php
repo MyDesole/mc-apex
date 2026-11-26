@@ -47,7 +47,7 @@ class ActivityFeed
     public function latest(int $limit = self::DEFAULT_LIMIT, ?int $before = null): Collection
     {
         return Activity::query()
-            ->with('actor.clanMember.clan:id,tag,banner_color')
+            ->with('actor.clanMember.clan:id,tag,banner_color,frozen_at')
             ->when($before, fn ($q) => $q->where('id', '<', $before))
             ->orderByDesc('id')
             ->limit(min(max($limit, 1), self::MAX_LIMIT))
@@ -57,7 +57,7 @@ class ActivityFeed
     private function broadcast(Activity $activity): void
     {
         try {
-            $activity->load('actor.clanMember.clan:id,tag,banner_color');
+            $activity->load('actor.clanMember.clan:id,tag,banner_color,frozen_at');
 
             broadcast(new ActivityRecorded(
                 (new ActivityResource($activity))->resolve()

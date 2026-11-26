@@ -50,7 +50,7 @@ class GlobalSearchService
     {
         $builder = User::query()
             ->where(fn (Builder $q) => $this->whereContains($q, ['username', 'minecraft_username'], $query))
-            ->with('clanMember.clan:id,tag,banner_color');
+            ->with('clanMember.clan:id,tag,banner_color,frozen_at');
 
         return $this->preferPrefix($builder, 'username', $query)
             ->orderByDesc('tier_score')

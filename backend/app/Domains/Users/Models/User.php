@@ -314,7 +314,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getClanTagAttribute(): ?string
     {
         if (!$this->relationLoaded('clanMember')) return null;
-        return $this->clanMember?->clan?->tag;
+        return $this->clanMember?->clan?->frozen_at ? null : $this->clanMember?->clan?->tag;
     }
 
     public function getDaysOnPlatformAttribute(): int
@@ -327,7 +327,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getClanColorAttribute(): ?string
     {
         if (!$this->relationLoaded('clanMember')) return null;
-        return $this->clanMember?->clan?->banner_color;
+        return $this->clanMember?->clan?->frozen_at ? null : $this->clanMember?->clan?->banner_color;
     }
 
     public function getAvatarUrlAttribute(): ?string

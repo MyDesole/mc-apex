@@ -158,7 +158,7 @@ class MinecraftDuelService
             ->select('m.clan_id', DB::raw('count(*) as n'))
             ->groupBy('m.clan_id')->pluck('n', 'clan_id');
 
-        $names = DB::table('clans')->whereIn('id', $wins->keys()->merge($losses->keys())->unique())
+        $names = DB::table('clans')->whereNull('frozen_at')->where('is_banned',false)->whereIn('id', $wins->keys()->merge($losses->keys())->unique())
             ->get(['id', 'name', 'tag'])->keyBy('id');
 
         return $names->map(function ($clan) use ($wins, $losses) {

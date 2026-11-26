@@ -1202,6 +1202,7 @@ Route::middleware(['auth:sanctum', 'clan.member'])->prefix('my-clan')->group(fun
     // Обзор: объявление, отметки, уровень, цели недели, лента
     Route::get('/overview', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'overview']);
     Route::get('/pulse', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'pulse']);
+    Route::post('/thaw', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'thaw'])->middleware('throttle:5,1');
     Route::post('/checkin', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'checkIn'])->middleware('throttle:10,1');
     Route::put('/motd', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'updateMotd'])
         ->middleware(['clan.member:news', 'throttle:20,1']);

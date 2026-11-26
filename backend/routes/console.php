@@ -62,3 +62,8 @@ Schedule::call(fn () => app(\App\Domains\Players\Services\PetArenaService::class
     ->weeklyOn(1, '00:10')
     ->name('pets:arena-season')
     ->withoutOverlapping();
+
+Artisan::command('clans:freeze-inactive', function () {
+    $this->info('Frozen clans: '.app(\App\Domains\Clan\Services\ClanFreezeService::class)->freezeDue());
+});
+Schedule::command('clans:freeze-inactive')->everyMinute()->withoutOverlapping();

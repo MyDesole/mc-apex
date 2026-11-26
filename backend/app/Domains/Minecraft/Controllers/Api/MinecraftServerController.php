@@ -208,7 +208,7 @@ class MinecraftServerController extends Controller
 
         $rows = User::query()
             ->whereIn('minecraft_username', $nicks)
-            ->with('clanMember.clan:id,name,tag')
+            ->with('clanMember.clan:id,name,tag,frozen_at')
             ->get(['id', 'minecraft_username', 'tier', 'apex_coins']);
 
         // Готовый префикс (донат + тир): плагин ставит его в чат
@@ -221,7 +221,7 @@ class MinecraftServerController extends Controller
                 'tier' => $user->tier,
                 'prefix' => $prefixes[$user->id] ?? null,
                 'clan' => $user->clanMember?->clan?->name,
-                'clan_tag' => $user->clanMember?->clan?->tag,
+                'clan_tag' => $user->clan_tag,
                 'clan_role' => $user->clanMember?->role,
                 'coins' => (int) $user->apex_coins,
             ])->all(),

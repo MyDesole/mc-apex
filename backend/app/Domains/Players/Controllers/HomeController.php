@@ -22,7 +22,7 @@ class HomeController extends Controller
     {
         $players = User::query()
             ->excludeStaff()
-            ->with('clanMember.clan:id,name,tag,banner_color')
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
             ->orderByDesc('rating_points')
             ->limit(10)
             ->get()
@@ -41,7 +41,7 @@ class HomeController extends Controller
             });
 
         $clans = Clan::query()
-            ->where('is_banned', false)
+            ->where('is_banned', false)->whereNull('frozen_at')
             ->with('leader:id,username,avatar')
             ->orderByDesc('power')
             ->limit(10)
@@ -89,7 +89,7 @@ class HomeController extends Controller
         $players = UserCardResource::collection(
             User::query()
                 ->excludeStaff()   // персонал в топ не попадает, медийка участвует
-                ->with('clanMember.clan:id,tag,banner_color')
+                ->with('clanMember.clan:id,tag,banner_color,frozen_at')
                 ->orderByDesc('rating_points')
                 ->limit(10)
                 ->get()
@@ -99,7 +99,7 @@ class HomeController extends Controller
         // и отдаёт цвет с эффектом; members_count берётся одним запросом.
         $clans = ClanCardResource::collection(
             Clan::query()
-                ->where('is_banned', false)
+                ->where('is_banned', false)->whereNull('frozen_at')
                 ->with('leader:id,username,avatar')
                 ->withCount('members')
                 ->orderByDesc('power')
@@ -119,7 +119,7 @@ class HomeController extends Controller
         // заход на главную не нужны — счётчики живут в кэше пять минут
         $statsData = Cache::remember('home:stats', 300, fn () => [
             'players' => User::count(),
-            'clans' => Clan::where('is_banned', false)->count(),
+            'clans' => Clan::where('is_banned', false)->whereNull('frozen_at')->count(),
             'tournaments' => Tournament::whereIn('status', ['ongoing', 'registration'])->count(),
             'matches' => TournamentMatch::where('status', 'completed')->count(),
         ]);

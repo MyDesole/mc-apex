@@ -233,6 +233,8 @@ class RatingService
     {
         $rows = DB::table('clan_war_participants as cp')
             ->join('clan_wars as w', 'w.id', '=', 'cp.clan_war_id')
+            ->join('clans as scoring_clan', 'scoring_clan.id', '=', 'cp.clan_id')
+            ->whereNull('scoring_clan.frozen_at')
             ->whereIn('cp.user_id', $ids)
             ->where('w.status', 'completed')
             ->groupBy('cp.user_id')

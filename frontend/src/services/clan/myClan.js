@@ -1,6 +1,7 @@
 import { api } from '@/services/core/api.js'
 
 export const myClanApi = {
+    thaw() { return api.post('/my-clan/thaw') },
     dashboard() {
         return api.get('/my-clan')
     },

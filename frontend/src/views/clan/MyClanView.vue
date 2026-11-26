@@ -28,6 +28,12 @@ const loading = ref(true)
 const data = ref(null)
 // Вкладку можно открыть ссылкой (?tab=wars) — так ведут уведомления о КВ
 const tab = ref(typeof route.query.tab === 'string' ? route.query.tab : 'overview')
+const thawing=ref(false), thawError=ref('')
+async function thaw(){
+ if(!await confirmDialog('Списать 10 000 ApexCoin с вашего баланса и разморозить клан?'))return
+ thawing.value=true;thawError.value=''
+ try{await myClanApi.thaw();await refresh();await auth.fetchMe()}catch(e){thawError.value=e.message || 'Не удалось разморозить клан.'}finally{thawing.value=false}
+}
 const leaving = ref(false)
 const leaveError = ref('')
 const showSettings = ref(false)
@@ -156,6 +162,8 @@ onMounted(load)
     </div>
 
     <template v-else-if="clan">
+      <section v-if="clan.frozen_at" class="clan-freeze-notice" role="status"><strong>Клан заморожен</strong><p>Неделю не было отметок. Клан скрыт из топов, теги участников и очки за его клановые войны временно не учитываются.</p><button v-if="isLeader" :disabled="thawing" @click="thaw">{{ thawing?'Разморозка…':'Разморозить за 10 000 ApexCoin' }}</button><span v-else>Для разморозки обратитесь к главе клана.</span><p v-if="thawError" role="alert">{{ thawError }}</p></section>
+      <p v-else class="clan-activity-rule">Неделя без отметок — заморозка клана. Разморозка стоит 10 000 ApexCoin.</p>
       <!-- HERO -->
       <section
           class="clan-hero"
@@ -683,3 +691,5 @@ onMounted(load)
 @import "@/views/clan/MyClanView.css";
 @import "@/views/clan/MyClanStyleHint.css";
 </style>
+
+<style scoped>.clan-freeze-notice{padding:20px 24px;margin-bottom:20px;border:1px solid #7ca4c866;border-radius:10px;background:#172c3bd9;color:#dbe9f5}.clan-freeze-notice strong{font-size:20px}.clan-freeze-notice p{font-size:14px;line-height:1.6;margin:10px 0}.clan-freeze-notice button{padding:11px 16px;background:#3c5270;border:1px solid #9bb4d366;color:#f1f5ff;border-radius:7px;cursor:pointer}.clan-activity-rule{font-size:13px;line-height:1.5;color:#aeb9cd;margin-bottom:18px}</style>

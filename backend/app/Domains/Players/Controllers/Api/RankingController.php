@@ -46,7 +46,7 @@ class RankingController extends Controller
         $query = User::query()
             ->select('users.*')
             ->selectRaw("$score AS rating_score")
-            ->with('clanMember.clan:id,name,tag,banner_color')
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
             ->excludeStaff()
             ->whereRaw("$score > 0");
 
@@ -151,7 +151,7 @@ class RankingController extends Controller
             ->selectRaw("$total AS bridge_aspects_total")
             // Составное число только для сортировки и курсора
             ->selectRaw("$score AS rating_sort")
-            ->with('clanMember.clan:id,name,tag,banner_color')
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
             ->excludeStaff()
             // В топе только те, у кого есть подтверждённые виды
             ->whereRaw("$count > 0");

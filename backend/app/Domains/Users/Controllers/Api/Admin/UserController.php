@@ -15,7 +15,7 @@ class UserController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = User::query()
-            ->with(['clanMember.clan:id,name,tag,banner_color'])
+            ->with(['clanMember.clan:id,name,tag,banner_color,frozen_at'])
             ->withCount(['achievements']);
 
         if ($search = $request->query('search')) {
@@ -54,7 +54,7 @@ class UserController extends Controller
     {
         $query = User::query()
             ->select(['id', 'username', 'email', 'avatar', 'tier', 'role', 'is_verified', 'verified_reason', 'created_at'])
-            ->with('clanMember.clan:id,name,tag,banner_color');
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at');
 
         if ($request->query('status') === 'verified') {
             $query->where('is_verified', true);

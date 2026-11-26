@@ -35,7 +35,7 @@ class TierTestService
 
     private const QUEUE_RELATIONS = [
         'user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,tier_score',
-        'user.clanMember.clan:id,tag,banner_color',
+        'user.clanMember.clan:id,tag,banner_color,frozen_at',
         'tester:id,username',
         'claimer:id,username',
     ];

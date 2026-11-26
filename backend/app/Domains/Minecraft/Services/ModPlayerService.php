@@ -226,7 +226,7 @@ class ModPlayerService
         $member = $user->clanMember;
         $clan = $member?->clan;
 
-        if (! $clan || $clan->is_banned) {
+        if (! $clan || $clan->is_banned || $clan->frozen_at) {
             return null;
         }
 

@@ -242,7 +242,7 @@ class MinecraftLinkService
     /** Что показать игроку при входе: тир, звание бриджера, клан. */
     public function profilePayload(User $user): array
     {
-        $user->load(['bridgeRank', 'clanMember.clan:id,name,tag,banner_color']);
+        $user->load(['bridgeRank', 'clanMember.clan:id,name,tag,banner_color,frozen_at']);
 
         return [
             'username' => $user->username,
