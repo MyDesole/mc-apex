@@ -69,7 +69,7 @@ async function fly(to,from){
   animations.push(flight,detail.value.animate([{opacity:from==='players'?1:0},{opacity:to==='players'?1:0}],{duration:2200,easing:'ease-in-out',fill:'forwards'}));startWind()
   try{await flight.finished;if(token===sequence)clear()}catch{}
 }
-watch(()=>route.name,name=>{if(name!=='players')clear();else updateDistance()})
+watch(()=>route.name,name=>{if(!['home','players','clans'].includes(name))clear();else if(!flying)updateDistance()})
 onMounted(()=>{
   window.addEventListener('scroll',updateDistance,{passive:true});window.addEventListener('resize',updateDistance);reducedMotion.addEventListener('change',updateDistance);updateDistance()
   for(const src of [full,close]){const image=new Image();image.src=src;image.decode?.().catch(()=>{})}
