@@ -1,4 +1,5 @@
 <script setup>
+import MountainAtmosphere from './MountainAtmosphere.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 const emit=defineEmits(['flight'])
@@ -82,6 +83,7 @@ onUnmounted(()=>{removeHook?.();removeBefore?.();clear();cancelAnimationFrame(sc
   <div v-show="visible" class="mountain-backdrop" :class="{ 'mountain-backdrop--rank':atRank, 'mountain-backdrop--clans':atClans }" aria-hidden="true">
     <div class="mountain-backdrop__fit"><div ref="camera" class="mountain-backdrop__camera"><img class="mountain-backdrop__wide" :src="full" alt="" width="1672" height="941" fetchpriority="high" /><img class="mountain-backdrop__camp" src="/images/clans/camp-background.webp" alt="" width="1672" height="941" /><img ref="detail" class="mountain-backdrop__detail" :src="close" alt="" width="1310" height="1200" /></div></div>
     <div class="mountain-backdrop__shade" />
+    <MountainAtmosphere :active="visible" />
     <canvas ref="wind" class="mountain-backdrop__wind" />
   </div>
 </template>
