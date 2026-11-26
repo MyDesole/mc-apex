@@ -72,7 +72,7 @@ async function fly(to,from){
 watch(()=>route.name,name=>{if(!['home','players','clans'].includes(name))clear();else if(!flying)updateDistance()})
 onMounted(()=>{
   window.addEventListener('scroll',updateDistance,{passive:true});window.addEventListener('resize',updateDistance);reducedMotion.addEventListener('change',updateDistance);updateDistance()
-  for(const src of [full,close]){const image=new Image();image.src=src;image.decode?.().catch(()=>{})}
+  for(const src of [full,close,'/images/clans/camp-background.webp']){const image=new Image();image.src=src;image.decode?.().catch(()=>{})}
   removeBefore=router.beforeEach((to,from)=>{departurePose=camera.value?getComputedStyle(camera.value).transform:pose(from.name)})
   removeHook=router.afterEach((to,from,failure)=>{if(!failure && to.name!==from.name && ['home','players','clans'].includes(to.name) && ['home','players','clans'].includes(from.name))fly(to.name,from.name)})
 })
@@ -80,7 +80,7 @@ onUnmounted(()=>{removeHook?.();removeBefore?.();clear();cancelAnimationFrame(sc
 </script>
 <template>
   <div v-show="visible" class="mountain-backdrop" :class="{ 'mountain-backdrop--rank':atRank, 'mountain-backdrop--clans':atClans }" aria-hidden="true">
-    <div class="mountain-backdrop__fit"><div ref="camera" class="mountain-backdrop__camera"><img class="mountain-backdrop__wide" :src="full" alt="" width="1672" height="941" fetchpriority="high" /><img ref="detail" class="mountain-backdrop__detail" :src="close" alt="" width="1310" height="1200" /></div></div>
+    <div class="mountain-backdrop__fit"><div ref="camera" class="mountain-backdrop__camera"><img class="mountain-backdrop__wide" :src="full" alt="" width="1672" height="941" fetchpriority="high" /><img class="mountain-backdrop__camp" src="/images/clans/camp-background.webp" alt="" width="1672" height="941" /><img ref="detail" class="mountain-backdrop__detail" :src="close" alt="" width="1310" height="1200" /></div></div>
     <div class="mountain-backdrop__shade" />
     <canvas ref="wind" class="mountain-backdrop__wind" />
   </div>
@@ -88,4 +88,6 @@ onUnmounted(()=>{removeHook?.();removeBefore?.();clear();cancelAnimationFrame(sc
 <style scoped>
 .mountain-backdrop{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;background:#0c0d18}.mountain-backdrop__fit{position:absolute;top:0;left:50%;width:max(100vw,177.69vh);height:max(100vh,56.28vw);transform:translateX(-50%)}.mountain-backdrop__camera{position:absolute;inset:0;transform-origin:86% 20%;transform:scale(1.02)}.mountain-backdrop__wide{position:absolute;width:100%;height:100%;inset:0;object-fit:fill}.mountain-backdrop__detail{position:absolute;left:57.6%;top:1.2%;width:40%;height:65%;object-fit:fill;opacity:0;mask-image:radial-gradient(ellipse 72% 72% at 50% 42%,#000 50%,transparent 90%)}.mountain-backdrop--rank .mountain-backdrop__camera{transform:translate(-22%,42%) scale(3.8)}.mountain-backdrop--rank .mountain-backdrop__detail{opacity:1}.mountain-backdrop__shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b0c1755,#0b0c1710),linear-gradient(180deg,#0b0c174d,#0b0c1690 55%,#0b0c17df 95%)}.mountain-backdrop__wind{position:absolute;inset:0;width:100%;height:100%;opacity:0;mask-image:linear-gradient(90deg,#000,transparent 30%,transparent 80%,#000)}
 @media(max-width:760px){.mountain-backdrop__fit{left:auto;right:-15%;transform:none}.mountain-backdrop__camera{transform-origin:54% 15%}.mountain-backdrop--rank .mountain-backdrop__camera{transform:translate(0%,25%) scale(3.4)}.mountain-backdrop__shade{background:linear-gradient(180deg,#0b0c1680,#0b0c16e0)}}
+.mountain-backdrop__camp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 2200ms cubic-bezier(.45,0,.18,1)}.mountain-backdrop--clans .mountain-backdrop__camp{opacity:1}.mountain-backdrop--clans .mountain-backdrop__shade{background:linear-gradient(180deg,#0b0c1733,#0b0c1666 48%,#0b0c17b3 100%)}
+@media(prefers-reduced-motion:reduce){.mountain-backdrop__camp{transition:none}}
 </style>
