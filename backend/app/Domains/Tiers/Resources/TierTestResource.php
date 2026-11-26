@@ -35,6 +35,7 @@ class TierTestResource extends JsonResource
             'contact_type' => $test->contact_type,
             'contact_value' => $test->contact_value,
             'preferred_time' => $test->preferred_time,
+            'servers' => $test->servers ?? [],
             'notes' => $test->notes,
             'result_tier' => $test->result_tier,
             'result_score' => $test->result_score === null ? null : (int) $test->result_score,

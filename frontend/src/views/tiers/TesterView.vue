@@ -573,6 +573,7 @@ onMounted(() => {
                 </span>
               </template>
 
+              <template v-if="test.servers?.length"><span class="meta-separator">•</span><span class="meta-servers">{{ test.servers.join(' · ') }}</span></template>
               <template v-if="test.preferred_time">
                 <span class="meta-separator">•</span>
 
@@ -691,3 +692,5 @@ onMounted(() => {
 @import "@/views/tiers/TesterView.css";
 @import "@/views/tiers/TesterChat.css";
 </style>
+
+<style scoped>.meta-servers{color:#c4afd9;overflow-wrap:anywhere;max-width:100%;font-size:12px}</style>

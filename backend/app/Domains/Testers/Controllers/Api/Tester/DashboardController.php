@@ -45,6 +45,7 @@ class DashboardController extends Controller
                 'status' => $test->status,
                 'scheduled_at' => $test->scheduled_at?->toIso8601String(),
                 'expected_tier' => $test->expected_tier,
+                'servers' => $test->servers ?? [],
                 'is_priority' => (bool) $test->is_priority,
             ]);
 

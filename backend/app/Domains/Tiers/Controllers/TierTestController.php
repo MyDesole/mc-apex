@@ -58,6 +58,7 @@ class TierTestController extends Controller
             'contact_type' => $validated['contact_type'],
             'contact_value' => $validated['contact_value'],
             'preferred_time' => $validated['preferred_time'],
+            'servers' => $validated['servers'] ?? [],
             'notes' => $validated['notes'] ?? null,
             'status' => 'pending',
         ]);

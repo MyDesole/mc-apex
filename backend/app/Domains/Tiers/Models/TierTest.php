@@ -10,7 +10,7 @@ class TierTest extends Model
 {
     protected $fillable = [
         'user_id', 'tester_id', 'claimed_by', 'claimed_at',
-        'contact_type', 'contact_value', 'preferred_time',
+        'contact_type', 'contact_value', 'preferred_time', 'servers',
         'mode', 'expected_tier', 'status', 'scheduled_at', 'completed_at',
         'result_tier', 'result_score', 'aspects', 'notes',
         'is_priority', 'priority_purchased_at', 'priority_price_paid', 'priority_weight',
@@ -22,6 +22,7 @@ class TierTest extends Model
         'completed_at' => 'datetime',
         'claimed_at' => 'datetime',
         'aspects' => 'array',
+        'servers' => 'array',
         'is_priority' => 'boolean',
         'priority_purchased_at' => 'datetime',
         'priority_price_paid' => 'integer',

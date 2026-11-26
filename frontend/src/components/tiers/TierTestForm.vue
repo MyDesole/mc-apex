@@ -1,4 +1,5 @@
 <script setup>
+import TierTestServerPicker from './TierTestServerPicker.vue'
 import { ref, watch } from 'vue'
 import { tierTestsApi } from '@/services/tiers/tierTests.js'
 import { testerCabinetApi } from '@/services/testers/cabinet.js'
@@ -68,6 +69,7 @@ const form = ref({
   contact_value: '',
   preferred_time: '',
   notes: '',
+  servers: [],
 })
 
 // сброс формы при каждом открытии
@@ -85,6 +87,7 @@ watch(() => props.modelValue, (open) => {
       contact_value: '',
       preferred_time: '',
       notes: '',
+      servers: [],
     }
   }
 })
@@ -146,6 +149,8 @@ async function submit() {
             <option value="bedwars">BedWars (b-ранг)</option>
           </select>
         </div>
+
+        <div class="field field--servers"><TierTestServerPicker v-model="form.servers" /></div>
 
         <div class="field">
           <label>Способ связи</label>
@@ -245,7 +250,7 @@ async function submit() {
         <button
             v-if="!activeTest"
             class="btn-submit"
-            :disabled="loading || !form.contact_value || !form.preferred_time"
+            :disabled="loading || !form.contact_value || !form.preferred_time || !form.servers.length"
             @click="submit"
         >
           {{ loading ? 'Отправка...' : 'Записаться' }}
@@ -271,7 +276,7 @@ async function submit() {
         Ожидайте — тестер свяжется с вами по указанному контакту.
       </p>
 
-      <div class="splash__info">
+      <div class="splash__info"><div class="info-row"><span class="info-label">Серверы:</span><span class="info-value">{{ form.servers.join(', ') }}</span></div>
         <div class="info-row">
           <span class="info-label">Связь:</span>
           <span class="info-value">{{ form.contact_value }}</span>

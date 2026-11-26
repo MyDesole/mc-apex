@@ -425,7 +425,7 @@ onActivated(load)
 
                 <article v-for="test in myTests" :key="test.id" class="tc-test">
                     <div class="tc-test__main">
-                        <strong>{{ test.player }}</strong>
+                        <strong>{{ test.player }}</strong><small v-if="test.servers?.length" class="tc-test-servers">{{ test.servers.join(' · ') }}</small>
                         <small>
                             {{ test.mode === 'bedwars' ? 'BedWars' : 'PvP' }}
                             · {{ statusName(test.status) }}
@@ -589,3 +589,5 @@ onActivated(load)
 <style scoped>
 @import "./TesterDashboardView.css";
 </style>
+
+<style scoped>.tc-test-servers{display:block;color:#c4afd9;font-size:12px;margin:5px 0;overflow-wrap:anywhere}</style>
