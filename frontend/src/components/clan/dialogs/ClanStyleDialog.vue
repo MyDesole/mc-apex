@@ -4,6 +4,7 @@
  * «кого ищем» и порог рейтинга. Часть вариантов открывается с уровнем клана —
  * закрытые показываются с замочком и уровнем, на котором откроются.
  */
+import ClanCrest from '@/components/clan/ClanCrest.vue'
 import { computed, onMounted, ref } from 'vue'
 import { myClanApi } from '@/services/clan/myClan.js'
 import ClanStyleBar from '@/components/clan/ClanStyleBar.vue'
@@ -136,7 +137,7 @@ onMounted(load)
                   :title="e.unlocked ? e.title : `Откроется на ${e.level} уровне`"
                   @click="pick('emblem', e)"
               >
-                <span class="cs-glyph">{{ e.glyph }}</span>
+                <ClanCrest :emblem="e.key" :size="48" />
                 <small>{{ e.unlocked ? e.title : `🔒 ${e.level} ур.` }}</small>
               </button>
             </div>

@@ -94,6 +94,9 @@ class ClanService
 
         $clans = $query->orderBy('clans.id')->paginate(self::PER_PAGE);
 
+        $clans->getCollection()->load(['members' => fn ($q) => $q->orderBy('joined_at')->orderBy('id'),
+            'members.user:id,username,avatar,minecraft_username,custom_skin_at']);
+
         $offset = ($clans->currentPage() - 1) * $clans->perPage();
 
         // Отдаём через ресурс: он считает признак подсветки с учётом срока
@@ -107,6 +110,14 @@ class ClanService
                 // Место в текущей сортировке — для таблицы рейтинга кланов
                 'position' => $offset + $i + 1,
                 'avg_rating' => (int) round((float) $clan->avg_rating),
+                'members' => $clan->members->filter(fn ($m) => $m->user !== null)->map(fn ($m) => [
+                    'id' => $m->user->id,
+                    'username' => $m->user->username,
+                    'avatar_url' => $m->user->avatar_url,
+                    'minecraft_username' => $m->user->minecraft_username,
+                    'skin_version' => $m->user->skin_version,
+                    'role' => $m->role,
+                ])->sortBy(fn ($m) => $m['role'] === 'leader' ? 0 : ($m['role'] === 'officer' ? 1 : 2))->values()->all(),
             ];
         });
 

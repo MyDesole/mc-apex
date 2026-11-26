@@ -1629,3 +1629,5 @@
 .app--summit-flight .summit-page-enter-from,.app--summit-flight .summit-page-leave-to{opacity:0;transform:none;filter:none}
 .app--summit-flight .summit-page-enter-to,.app--summit-flight .summit-page-leave-from{opacity:1;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.app--summit-flight .summit-page-enter-active,.app--summit-flight .summit-page-leave-active{transition:none}}
+
+.app.app--clans{position:relative;isolation:isolate;background:transparent}

@@ -3,6 +3,7 @@
  * Оформление клана одной строкой: эмблема, девиз и «кого ищем».
  * Подкрашивается цветовой темой клана. Если клан ничего не настроил — не рисуется.
  */
+import ClanCrest from '@/components/clan/ClanCrest.vue'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -30,7 +31,7 @@ const border = computed(() => {
 
 <template>
   <div v-if="visible" class="cstyle" :class="{ 'cstyle--compact': compact }" :style="{ background: gradient, borderColor: border }">
-    <span v-if="style.emblem" class="cstyle__emblem" :title="style.emblem.title">{{ style.emblem.glyph }}</span>
+    <ClanCrest v-if="style.emblem" :emblem="style.emblem.key" :size="compact ? 30 : 44" />
     <span v-if="style.emblem && compact && !style.motto" class="cstyle__label">{{ style.emblem.title }}</span>
     <span v-if="style.motto" class="cstyle__motto">«{{ style.motto }}»</span>
     <span v-if="!compact && style.recruit_text" class="cstyle__recruit">

@@ -1,4 +1,5 @@
 <script setup>
+import MountainJourney from '@/components/core/MountainJourney.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { playersApi } from '@/services/players/players.js'
@@ -48,6 +49,7 @@ onUnmounted(()=>{ ++version; clearTimeout(searchTimer) })
 
 <template>
   <div class="rating-page">
+    <MountainJourney />
     <header class="rating-head">
       <div><span class="rating-eyebrow">ИГРОКИ APEX</span><h1>Рейтинг<span>.</span></h1></div>
       <RouterLink to="/?tierTest=1" class="rating-apply">Пройти тир-тест ↗</RouterLink>

@@ -3,16 +3,17 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 const emit=defineEmits(['flight'])
 const route=useRoute(),router=useRouter(),camera=ref(null),detail=ref(null),wind=ref(null)
-const visible=computed(()=>['home','players'].includes(route.name))
+const visible=computed(()=>['home','players','clans'].includes(route.name))
 const atRank=computed(()=>route.name==='players')
-let animations=[],frame=0,removeHook,sequence=0
+const atClans=computed(()=>route.name==='clans')
+let animations=[],frame=0,removeHook,removeBefore,sequence=0,departurePose=null
 const full='/images/ranking/mountains-detailed.webp',close='/images/ranking/summit-close.webp'
 let scrollFrame=0, near=1, targetNear=1, flying=false, lastScrollTime=0
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
 function paintDistance(){
   if(!camera.value || !detail.value)return
   if(route.name!=='players'){
-    camera.value.style.removeProperty('transform');detail.value.style.removeProperty('opacity');return
+    camera.value.style.transform=pose(route.name);detail.value.style.opacity='0';return
   }
   const mobile=window.matchMedia('(max-width:760px)').matches
   const scale=1.02+((mobile?3.4:3.8)-1.02)*near
@@ -53,25 +54,32 @@ function startWind(){
     frame=requestAnimationFrame(draw)
   }frame=requestAnimationFrame(draw)
 }
-async function fly(){
-  clear()
-  if(!camera.value || matchMedia('(prefers-reduced-motion: reduce)').matches || !camera.value.animate)return
-  const token=sequence;flying=true;cancelAnimationFrame(scrollFrame);scrollFrame=0;near=1;paintDistance();emit('flight',true)
+function pose(name){
   const mobile=matchMedia('(max-width:760px)').matches
-  const flight=camera.value.animate([{transform:'translate(0%,0%) scale(1.02)'},{transform:mobile?'translate(0%,25%) scale(3.4)':'translate(-22%,42%) scale(3.8)'}],{duration:2200,easing:'cubic-bezier(.45,0,.18,1)',fill:'forwards'})
-  animations.push(flight,detail.value.animate([{opacity:0},{opacity:1}],{duration:1300,delay:500,easing:'ease-in-out',fill:'forwards'}));startWind()
+  if(name==='players')return mobile?'translate(0%,25%) scale(3.4)':'translate(-22%,42%) scale(3.8)'
+  if(name==='clans')return mobile?'translate(0%,0%) scale(1.02)':'translate(0%,0%) scale(1.02)'
+  return 'translate(0%,0%) scale(1.45)'
+}
+async function fly(to,from){
+  const startPose=departurePose || pose(from);departurePose=null
+  clear()
+  if(!camera.value || reducedMotion.matches || !camera.value.animate){paintDistance();return}
+  const token=sequence;flying=true;cancelAnimationFrame(scrollFrame);scrollFrame=0;near=1;emit('flight',true)
+  const flight=camera.value.animate([{transform:startPose},{transform:pose(to)}],{duration:2200,easing:'cubic-bezier(.45,0,.18,1)',fill:'forwards'})
+  animations.push(flight,detail.value.animate([{opacity:from==='players'?1:0},{opacity:to==='players'?1:0}],{duration:2200,easing:'ease-in-out',fill:'forwards'}));startWind()
   try{await flight.finished;if(token===sequence)clear()}catch{}
 }
 watch(()=>route.name,name=>{if(name!=='players')clear();else updateDistance()})
 onMounted(()=>{
   window.addEventListener('scroll',updateDistance,{passive:true});window.addEventListener('resize',updateDistance);reducedMotion.addEventListener('change',updateDistance);updateDistance()
   for(const src of [full,close]){const image=new Image();image.src=src;image.decode?.().catch(()=>{})}
-  removeHook=router.afterEach((to,from,failure)=>{if(!failure&&to.name==='players'&&from.name==='home')fly()})
+  removeBefore=router.beforeEach((to,from)=>{departurePose=camera.value?getComputedStyle(camera.value).transform:pose(from.name)})
+  removeHook=router.afterEach((to,from,failure)=>{if(!failure && to.name!==from.name && ['home','players','clans'].includes(to.name) && ['home','players','clans'].includes(from.name))fly(to.name,from.name)})
 })
-onUnmounted(()=>{removeHook?.();clear();cancelAnimationFrame(scrollFrame);window.removeEventListener('scroll',updateDistance);window.removeEventListener('resize',updateDistance);reducedMotion.removeEventListener('change',updateDistance)})
+onUnmounted(()=>{removeHook?.();removeBefore?.();clear();cancelAnimationFrame(scrollFrame);window.removeEventListener('scroll',updateDistance);window.removeEventListener('resize',updateDistance);reducedMotion.removeEventListener('change',updateDistance)})
 </script>
 <template>
-  <div v-show="visible" class="mountain-backdrop" :class="{ 'mountain-backdrop--rank':atRank }" aria-hidden="true">
+  <div v-show="visible" class="mountain-backdrop" :class="{ 'mountain-backdrop--rank':atRank, 'mountain-backdrop--clans':atClans }" aria-hidden="true">
     <div class="mountain-backdrop__fit"><div ref="camera" class="mountain-backdrop__camera"><img class="mountain-backdrop__wide" :src="full" alt="" width="1672" height="941" fetchpriority="high" /><img ref="detail" class="mountain-backdrop__detail" :src="close" alt="" width="1310" height="1200" /></div></div>
     <div class="mountain-backdrop__shade" />
     <canvas ref="wind" class="mountain-backdrop__wind" />

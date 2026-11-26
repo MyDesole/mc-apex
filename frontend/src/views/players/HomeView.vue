@@ -1,4 +1,5 @@
 <script setup>
+import MountainJourney from '@/components/core/MountainJourney.vue'
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { homeApi } from '@/services/players/home.js'
@@ -75,6 +76,7 @@ onMounted(loadHome)
 
 <template>
   <div class="home">
+    <MountainJourney />
     <section class="home-hero" aria-labelledby="home-title">
       <div class="home-hero__main">
       <h1 id="home-title">Тир-тесты<br> Minecraft 1.8</h1>

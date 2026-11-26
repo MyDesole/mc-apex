@@ -47,4 +47,31 @@ class ClanListFiltersTest extends TestCase
         // Спецсимволы LIKE ищутся буквально
         $this->assertSame([], $this->ids('?search=%25'));
     }
+    public function test_public_roster_contains_heads_but_no_private_user_fields(): void
+    {
+        $leader = $this->user(['minecraft_username' => 'TestLeader', 'custom_skin_at' => now()]);
+        $clan = $this->clan($leader);
+        $member = $this->user(['email' => 'private@example.org']);
+        $this->member($clan, $member);
+        $row = $this->getJson('/api/clans')->assertOk()->json('data.0');
+        $this->assertCount(2, $row['members']);
+        $this->assertSame($leader->id, $row['members'][0]['id']);
+        $this->assertSame('leader', $row['members'][0]['role']);
+        $this->assertSame('TestLeader', $row['members'][0]['minecraft_username']);
+        $this->assertNotNull($row['members'][0]['skin_version']);
+        foreach ($row['members'] as $user) {
+            $this->assertArrayNotHasKey('email', $user);
+            $this->assertArrayNotHasKey('password', $user);
+            $this->assertArrayNotHasKey('permissions', $user);
+        }
+    }
+
+    public function test_all_twenty_four_crests_keep_level_requirements(): void
+    {
+        $catalog = \App\Domains\Clan\Support\ClanStyle::catalog(1)['emblems'];
+        $this->assertCount(24, $catalog);
+        $this->assertTrue(collect($catalog)->firstWhere('key', 'star')['unlocked']);
+        $this->assertFalse(collect($catalog)->firstWhere('key', 'fortress')['unlocked']);
+        $this->assertSame(8, collect($catalog)->firstWhere('key', 'galaxy')['level']);
+    }
 }

@@ -246,7 +246,7 @@ watch(mobileMenuOpen, (open) => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--ranking': route.name === 'players', 'app--summit-flight': summitFlight }">
+  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
 
     <MountainBackdrop @flight="summitFlight = $event" />
 

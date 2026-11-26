@@ -1,4 +1,5 @@
 <script setup>
+import ClanCrest from '@/components/clan/ClanCrest.vue'
 /**
  * Публичная страница клана.
  *
@@ -240,7 +241,7 @@ onMounted(load)
                 <template v-else>{{ clan.tag?.charAt(0) }}</template>
               </div>
               <span v-if="clan.style?.emblem" class="crest__emblem" :title="clan.style.emblem.title">
-                {{ clan.style.emblem.glyph }}
+                <ClanCrest :emblem="clan.style.emblem.key" :size="42" />
               </span>
             </div>
 
