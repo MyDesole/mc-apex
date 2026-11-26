@@ -60,8 +60,8 @@ return [
         'gift' => [
             'enabled' => true,
             'min' => 10,
-            'max' => 100000,
-            'daily_limit' => 5000,
+            'max' => 150000,
+            'daily_limit' => 150000,
             'fee_percent' => 5,
         ],
 

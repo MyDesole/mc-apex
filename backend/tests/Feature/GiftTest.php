@@ -212,7 +212,7 @@ class GiftTest extends TestCase
             $below->json('message')
         );
 
-        $above = $this->actingAs($sender)->postJson("/api/gifts/{$friend->id}", ['amount' => 100001])->assertStatus(422);
+        $above = $this->actingAs($sender)->postJson("/api/gifts/{$friend->id}", ['amount' => config('apex.coins.gift.max') + 1])->assertStatus(422);
         $this->assertStringContainsString('Сумма подарка должна быть', $above->json('message'));
 
         // Больше жёсткого лимита валидатора — уже ошибка валидации, а не бизнес-правило
@@ -232,14 +232,14 @@ class GiftTest extends TestCase
 
     public function test_daily_gift_limit_is_enforced_including_boundary(): void
     {
-        config(['apex.coins.gift.daily_limit' => 5000]);
+        $limit = (int) config('apex.coins.gift.daily_limit');
 
-        [$sender, $friend] = $this->friends(100000, 0);
+        [$sender, $friend] = $this->friends(1000000, 0);
 
         // Ровно лимит — можно
-        $this->actingAs($sender)->postJson("/api/gifts/{$friend->id}", ['amount' => 5000])->assertCreated();
+        $this->actingAs($sender)->postJson("/api/gifts/{$friend->id}", ['amount' => $limit])->assertCreated();
 
-        $this->assertSame(5000, CoinService::giftedToday($sender->fresh()));
+        $this->assertSame($limit, CoinService::giftedToday($sender->fresh()));
 
         // Плюс один ApexCoin сверх лимита — уже нельзя
         $response = $this->actingAs($sender)
@@ -248,7 +248,7 @@ class GiftTest extends TestCase
 
         $this->assertSame('Дневной лимит подарков исчерпан. Сегодня можно подарить ещё 0 ApexCoin.', $response->json('message'));
 
-        $this->assertSame(95000, $sender->fresh()->apex_coins);
+        $this->assertSame(1000000 - $limit, $sender->fresh()->apex_coins);
         $this->assertSame(2, CoinTransaction::count(), 'В леджере только успешный подарок');
     }
 
