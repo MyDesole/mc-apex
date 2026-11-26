@@ -30,7 +30,7 @@ const border = computed(() => {
 </script>
 
 <template>
-  <div v-if="visible" class="cstyle" :class="{ 'cstyle--compact': compact }" :style="{ background: gradient, borderColor: border }">
+  <div v-if="visible" class="cstyle" :class="{ 'cstyle--compact': compact }" :style="compact ? { background: gradient, borderColor: border } : null">
     <ClanCrest v-if="style.emblem" :emblem="style.emblem.key" :size="compact ? 30 : 44" />
     <span v-if="style.emblem && compact && !style.motto" class="cstyle__label">{{ style.emblem.title }}</span>
     <span v-if="style.motto" class="cstyle__motto">«{{ style.motto }}»</span>
@@ -47,9 +47,11 @@ const border = computed(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 7px 12px;
-  border: 1px solid;
-  border-radius: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: 14px;
   line-height: 1.35;
 }
@@ -61,6 +63,7 @@ const border = computed(() => {
   max-width: 100%;
   margin: 2px 0;
   padding: 3px 10px;
+  border: 1px solid;
   gap: 6px;
   font-size: 12px;
   border-radius: 4px;
