@@ -57,7 +57,7 @@ function startWind(){
 function pose(name){
   const mobile=matchMedia('(max-width:760px)').matches
   if(name==='players')return mobile?'translate(0%,25%) scale(3.4)':'translate(-22%,42%) scale(3.8)'
-  if(name==='clans')return mobile?'translate(0%,0%) scale(1.02)':'translate(0%,0%) scale(1.02)'
+  if(name==='clans')return 'translate(0%,-26%) scale(1.02)'
   return 'translate(0%,0%) scale(1.45)'
 }
 async function fly(to,from){
@@ -88,6 +88,5 @@ onUnmounted(()=>{removeHook?.();removeBefore?.();clear();cancelAnimationFrame(sc
 <style scoped>
 .mountain-backdrop{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;background:#0c0d18}.mountain-backdrop__fit{position:absolute;top:0;left:50%;width:max(100vw,177.69vh);height:max(100vh,56.28vw);transform:translateX(-50%)}.mountain-backdrop__camera{position:absolute;inset:0;transform-origin:86% 20%;transform:scale(1.02)}.mountain-backdrop__wide{position:absolute;width:100%;height:100%;inset:0;object-fit:fill}.mountain-backdrop__detail{position:absolute;left:57.6%;top:1.2%;width:40%;height:65%;object-fit:fill;opacity:0;mask-image:radial-gradient(ellipse 72% 72% at 50% 42%,#000 50%,transparent 90%)}.mountain-backdrop--rank .mountain-backdrop__camera{transform:translate(-22%,42%) scale(3.8)}.mountain-backdrop--rank .mountain-backdrop__detail{opacity:1}.mountain-backdrop__shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b0c1755,#0b0c1710),linear-gradient(180deg,#0b0c174d,#0b0c1690 55%,#0b0c17df 95%)}.mountain-backdrop__wind{position:absolute;inset:0;width:100%;height:100%;opacity:0;mask-image:linear-gradient(90deg,#000,transparent 30%,transparent 80%,#000)}
 @media(max-width:760px){.mountain-backdrop__fit{left:auto;right:-15%;transform:none}.mountain-backdrop__camera{transform-origin:54% 15%}.mountain-backdrop--rank .mountain-backdrop__camera{transform:translate(0%,25%) scale(3.4)}.mountain-backdrop__shade{background:linear-gradient(180deg,#0b0c1680,#0b0c16e0)}}
-.mountain-backdrop__camp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 2200ms cubic-bezier(.45,0,.18,1)}.mountain-backdrop--clans .mountain-backdrop__camp{opacity:1}.mountain-backdrop--clans .mountain-backdrop__shade{background:linear-gradient(180deg,#0b0c1733,#0b0c1666 48%,#0b0c17b3 100%)}
-@media(prefers-reduced-motion:reduce){.mountain-backdrop__camp{transition:none}}
+.mountain-backdrop__camp{position:absolute;left:0;top:20%;width:100%;height:110%;object-fit:fill;mask-image:linear-gradient(180deg,transparent 55%,#000 65%);pointer-events:none}
 </style>
