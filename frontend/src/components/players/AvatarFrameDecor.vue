@@ -985,7 +985,8 @@ const PLANETS = [
 @keyframes singularity-charge { 0% { transform:scale(.97); opacity:0; } 25% { opacity:.65; } 85%,100% { transform:scale(1.16); opacity:0; } }
 @media(prefers-reduced-motion:reduce) { .decor--singularity * { animation:none !important; } .decor__reactor-charge { opacity:.25; } }
 
-.decor__kitten { position:absolute; width:146%; height:146%; left:-23%; top:-23%; max-width:none; object-fit:contain; image-rendering:auto; }
+/* Match the 602 × 552 opening of the 768px artwork to the circular avatar. */
+.decor__kitten { position:absolute; width:128%; height:140%; left:-13.5%; top:-19.3%; max-width:none; object-fit:fill; image-rendering:auto; }
 .decor__kitten-heart { position:absolute; width:13%; height:13%; left:-13%; top:25%; animation:kitten-float 6s ease-in-out infinite; animation-delay:calc(var(--n) * -1.4s); }
 .decor__kitten-heart:nth-of-type(2) { left:auto; right:-14%; top:52%; }
 .decor__kitten-heart:nth-of-type(3) { left:16%; top:auto; bottom:-18%; width:10%; height:10%; }
