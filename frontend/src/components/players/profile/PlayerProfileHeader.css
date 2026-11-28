@@ -3582,3 +3582,8 @@
 .profile-header__avatar-frame--artwork .profile-header__avatar {
   border-radius:50% !important;
 }
+
+.profile-header--lunar-frame .profile-header__avatar-glow{display:none}
+.profile-header--lunar-frame .profile-header__avatar-wrap{width:auto;height:auto;padding:18px;align-items:center}
+.profile-header--lunar-frame .profile-header__compact-avatar-wrap{width:auto;height:auto;padding:12px}
+@media(max-width:600px){.profile-header--lunar-frame .profile-header__avatar-wrap{padding:14px}}

@@ -73,7 +73,15 @@ onUnmounted(() => {
       :class="`entrance--${entrance}`"
       aria-hidden="true"
   >
-    <template v-if="['rift', 'desole_signature'].includes(entrance)">
+    <template v-if="entrance === 'lunar_shadow'">
+      <span class="entrance__lunar-ribbon"></span><span class="entrance__lunar-ribbon entrance__lunar-ribbon--second"></span>
+      <svg v-for="n in 3" :key="`wing-${n}`" class="entrance__lunar-wing" :style="{'--n':n}" viewBox="0 0 64 64" fill="none">
+        <path d="M31 35C10 31 3 17 10 10c8-8 20 9 22 21C34 19 45 3 53 11c8 8-1 21-20 24C50 31 58 40 50 47c-8 7-16-2-18-10C29 48 17 54 12 46c-5-8 6-13 19-11Z" fill="#bba9d52b" stroke="#d9ccef" stroke-width=".9"/>
+        <path d="M32 38V24M30 28 25 21M34 28l6-8M29 35 16 17M35 35l15-18M28 38l-9 5M36 38l9 4" stroke="#d0bfe077" stroke-width=".6"/>
+      </svg>
+      <span v-for="n in 12" :key="`star-${n}`" class="entrance__lunar-star" :style="{'--n':n,'--x':`${(n*29)%100}%`,'--y':`${(n*17)%80}%`,'--delay':`${(n%4)*.08}s`}"></span>
+    </template>
+    <template v-else-if="['rift', 'desole_signature'].includes(entrance)">
       <span class="entrance__rift-shade"></span>
       <span class="entrance__rift-seam"></span>
       <span class="entrance__rift-aperture">
@@ -441,4 +449,13 @@ onUnmounted(() => {
 @keyframes hug-heart { 0%,12% { opacity:0; transform:translate(-50%,-50%) scale(.5) rotate(-8deg); } 38% { opacity:1; transform:translate(-50%,-50%) scale(1.05) rotate(3deg); } 57% { opacity:1; transform:translate(-50%,-50%) scale(1) rotate(0); } 100% { opacity:0; transform:translate(-50%,-65%) scale(1.1); } }
 @keyframes hug-petal { 0% { opacity:0; transform:translate(0,30px) scale(.4) rotate(-12deg); } 25% { opacity:.9; } 100% { opacity:0; transform:translate(var(--drift),-150px) scale(1) rotate(18deg); } }
 @media(prefers-reduced-motion:reduce) { .entrance--cloud_hug { display:none; } }
+.entrance--lunar_shadow{max-height:min(75vh,650px)}
+.entrance__lunar-ribbon{left:-45%;top:10%;width:150%;height:70%;border-top:1px solid #d3c0ed80;border-radius:50%;background:linear-gradient(170deg,#c7b4df0d,transparent 35%);animation:lunar-ribbon 2.2s ease-in-out both}
+.entrance__lunar-ribbon--second{top:20%;animation-delay:.12s;rotate:9deg;border-color:#aac4e166}
+.entrance__lunar-wing{left:calc(12% + var(--n)*22%);top:calc(65% - var(--n)*11%);width:clamp(30px,7%,70px);height:auto;animation:lunar-wing 1.9s ease-out both;animation-delay:calc(var(--n)*.08s)}
+.entrance__lunar-star{left:var(--x);top:var(--y);width:7px;height:7px;background:#d9caef;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:lunar-arrival-star 1.7s ease-out both;animation-delay:var(--delay)}
+@keyframes lunar-ribbon{0%{opacity:0;transform:translate(-35%,15%) rotate(-18deg)}25%{opacity:.7}100%{opacity:0;transform:translate(50%,-25%) rotate(-8deg)}}
+@keyframes lunar-wing{0%{opacity:0;transform:translate(-35px,30px) scale(.7) rotate(-15deg)}25%{opacity:.7}100%{opacity:0;transform:translate(90px,-60px) scale(1.05) rotate(12deg)}}
+@keyframes lunar-arrival-star{0%{opacity:0;transform:translateY(16px) scale(.3)}30%{opacity:.65}100%{opacity:0;transform:translateY(-35px) scale(.7)}}
+@media(prefers-reduced-motion:reduce){.entrance--lunar_shadow{display:none}}
 </style>

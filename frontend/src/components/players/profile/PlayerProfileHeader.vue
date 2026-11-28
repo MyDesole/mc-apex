@@ -526,6 +526,7 @@ const partEmpty = computed(() => {
       class="profile-header"
       :class="{
         'profile-header--compact': compact && !part,
+        'profile-header--lunar-frame': user.avatar_frame === 'lunar_shadow',
         'profile-header--part': !!part,
         'profile-header--slim': slim && !part,
         // Питомцы гуляют по низу шапки: на телефоне им нужна своя полоса

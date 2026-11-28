@@ -1,5 +1,5 @@
 export const AVATAR_FRAMES = [
-    { id:'lunar_shadow', name:'Лунный венец',color:'#c3b7e5',gradient:'transparent',rarity:'epic',decor:{kind:'artwork',image:'/images/cosmetics/lunar-shadow/frame.webp'} },
+    { id:'lunar_shadow', name:'Лунный венец',color:'#c3b7e5',gradient:'transparent',rarity:'epic',decor:{kind:'artwork',image:'/images/cosmetics/lunar-shadow/frame-clean-v2.webp'} },
     { id: 'default', name: 'Обычная', color: 'transparent', rarity: 'common' },
     { id: 'noctis', name: 'Затмение', color: '#b9a0e4', gradient: 'linear-gradient(135deg, #cbd0dc, #39294d, #b9a0e4)', rarity: 'legendary', decor: { kind: 'artwork', image: '/images/cosmetics/noctis/frame.webp' } },
   { id:'singularity', name:'Сингулярность', color:'#80e9f4', gradient:'linear-gradient(135deg,#374453,#9df6ff,#16202e)', rarity:'legendary', decor:{kind:'singularity',image:'/images/cosmetics/singularity/frame.webp'} },
