@@ -146,7 +146,7 @@ async function kick(user) {
 </template>
 
 <style scoped>
-.member-seniority { padding: 2px 7px; border: 1px solid #a88be733; border-radius: 5px; color: #c7b1ee; background: #9a6de90a; font-size: 11px; }
 @import "@/components/clan/dialogs/ClanMembers.css";
 @import "@/components/clan/dialogs/ClanMembersToolbar.css";
+.member-seniority { padding: 2px 7px; border: 1px solid #a88be733; border-radius: 5px; color: #c7b1ee; background: #9a6de90a; font-size: 11px; }
 </style>
