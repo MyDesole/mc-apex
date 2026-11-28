@@ -3,11 +3,12 @@ import { notifyError } from '@/utils/toast.js'
 import { rankLabel } from '@/utils/playerStyling.js'
 import PageLoader from '@/components/core/PageLoader.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { clansApi } from '@/services/clan/clans.js'
 import { myClanApi } from '@/services/clan/myClan.js'
-import { useAuthStore } from '@/stores/core/auth.js'
+import AppIcon from '@/components/core/AppIcon.vue'
+import PlayerHead from '@/components/players/PlayerHead.vue'
 import { userLink } from '@/utils/links.js'
 
 const props = defineProps({
@@ -15,8 +16,16 @@ const props = defineProps({
   myRole: { type: String, default: 'member' },
 })
 
-const auth = useAuthStore()
 const members = ref([])
+const search = ref('')
+const shownMembers = computed(() => {
+  const order = { leader: 0, officer: 1, member: 2 }
+  return members.value.filter(m => m.user?.username?.toLowerCase().includes(search.value.trim().toLowerCase()))
+    .slice().sort((a, b) => (order[a.role] ?? 3) - (order[b.role] ?? 3) || (b.contribution ?? 0) - (a.contribution ?? 0))
+})
+function permissionsLabel(member) {
+  return (member.permissions ?? []).map(key => PERMISSIONS.find(p => p.value === key)?.label ?? key).join(', ')
+}
 const loading = ref(true)
 
 const showRoleModal = ref(false)
@@ -93,8 +102,8 @@ async function transfer(member) {
 }
 
 const roleLabels = {
-  leader: '👑 Лидер',
-  officer: '⚔️ Офицер',
+  leader: 'Лидер',
+  officer: 'Офицер',
   member: 'Участник',
 }
 
@@ -111,58 +120,39 @@ onMounted(load)
   <div class="tab">
     <PageLoader v-if="loading" compact />
 
-    <div v-else class="members-list">
-      <div
-          v-for="m in members"
-          :key="m.id"
-          class="member"
-          :class="`member--${m.role}`"
-      >
+    <section v-else class="roster-list">
+      <div class="roster-toolbar">
+        <span>Состав клана <b>{{ members.length }}</b></span>
+        <label class="roster-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input v-model="search" type="search" placeholder="Найти участника" aria-label="Найти участника" /></label>
+      </div>
+      <div class="roster-columns" aria-hidden="true"><span>Игрок</span><span>Тир</span><span>Вклад</span><span>Стаж в клане</span><span>Роль</span></div>
+      <div v-for="m in shownMembers" :key="m.id" class="member" :class="`member--${m.role}`">
         <RouterLink :to="userLink(m.user)" class="member__main">
-          <div class="avatar">
-            <img v-if="m.user.avatar_url" :src="m.user.avatar_url" />
-            <template v-else>{{ m.user.username?.charAt(0).toUpperCase() }}</template>
-          </div>
-
-          <div class="info">
-            <div class="name">
-              {{ m.user.username }}
-              <span v-if="m.title" class="custom-title">{{ m.title }}</span>
-            </div>
-            <div class="meta">
-              {{ m.user.display_rank?.type === 'bridge' ? 'Звание' : 'Тир' }}: {{ rankLabel(m.user) }} · Вклад: {{ m.contribution }}
-              <span v-if="m.seniority" :title="m.war_eligibility?.reason || 'Допущен к КВ'"> · Ур. {{ m.seniority.level }} {{ m.seniority.title }} · {{ m.seniority.days }} дн. в клане</span>
-              <template v-if="m.permissions?.length">
-                · Права: {{ m.permissions.join(', ') }}
-              </template>
-            </div>
-          </div>
+          <PlayerHead :user="m.user" :size="42" />
+          <div class="info"><span class="name">{{ m.user.username }}</span><span v-if="m.title" class="custom-title">{{ m.title }}</span></div>
         </RouterLink>
-
-        <div class="role-badge" :style="{ color: roleColors[m.role] }">
-          {{ roleLabels[m.role] }}
+        <div class="member-stat member-rank"><small>{{ m.user.display_rank?.type === 'bridge' ? 'Звание' : 'Тир' }}</small><strong>{{ rankLabel(m.user) }}</strong></div>
+        <div class="member-stat"><small>Вклад</small><strong>{{ m.contribution ?? 0 }}</strong></div>
+        <div class="member-stat member-tenure" :title="m.war_eligibility?.reason || 'Допущен к КВ'">
+          <span v-if="m.seniority" class="seniority"><i>{{ m.seniority.level }}</i>{{ m.seniority.title }}</span>
+          <span v-if="m.seniority" class="tenure-days">{{ m.seniority.days }} дн. в клане</span>
         </div>
-
+        <span class="role-badge" :style="{ color: roleColors[m.role] }" :title="permissionsLabel(m) ? `Права: ${permissionsLabel(m)}` : roleLabels[m.role]">{{ roleLabels[m.role] }}</span>
         <div v-if="myRole === 'leader' && m.role !== 'leader'" class="actions">
-          <button
-              class="btn-action btn-action--transfer"
-              @click="transfer(m)"
-              title="Сделать лидером — после этого вы сможете покинуть клан"
-          >
-            👑 Лидер
-          </button>
-          <button class="btn-action" @click="openRoleModal(m)" title="Изменить роль">⚙️</button>
-          <button class="btn-action danger" @click="kick(m)" title="Кикнуть">🗑</button>
+          <button class="btn-action" @click="transfer(m)" :aria-label="`Передать лидерство ${m.user.username}`" title="Передать лидерство"><AppIcon icon="crown" :size="15" /></button>
+          <button class="btn-action" @click="openRoleModal(m)" :aria-label="`Изменить роль ${m.user.username}`" title="Изменить роль"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 4 5 5-11 11H4v-5Z M12 7l5 5" /></svg></button>
+          <button class="btn-action danger" @click="kick(m)" :aria-label="`Удалить ${m.user.username} из клана`" title="Удалить из клана"><AppIcon icon="close" :size="15" /></button>
         </div>
       </div>
-    </div>
+      <p v-if="!shownMembers.length" class="empty">Участник не найден.</p>
+    </section>
 
     <!-- Модалка роли -->
     <div v-if="showRoleModal" class="modal-bg" @click.self="showRoleModal = false">
       <div class="modal">
         <header class="modal-head">
           <h3>Роль: {{ selectedMember?.user.username }}</h3>
-          <button class="close" @click="showRoleModal = false">✕</button>
+          <button class="close" aria-label="Закрыть" @click="showRoleModal = false"><AppIcon icon="close" :size="16" /></button>
         </header>
 
         <div class="modal-body">
