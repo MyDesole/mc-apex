@@ -97,6 +97,13 @@ function drawBackground(ctx, theme, accent) {
     roundRect(ctx, 0, 0, CARD_WIDTH, CARD_HEIGHT, 20)
     ctx.clip()
 
+    if(theme.lunar){
+        const stars=[[35,110],[95,70],[160,145],[215,105],[540,580],[480,650],[530,730],[420,765]]
+        ctx.strokeStyle='#bcaed455';ctx.lineWidth=1
+        ctx.beginPath();stars.forEach(([x,y],index)=>{if(index===0||index===4)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()
+        ctx.fillStyle='#d9c9f0';stars.forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x+1.7,y-1.7);ctx.lineTo(x+5,y);ctx.lineTo(x+1.7,y+1.7);ctx.lineTo(x,y+5);ctx.lineTo(x-1.7,y+1.7);ctx.lineTo(x-5,y);ctx.lineTo(x-1.7,y-1.7);ctx.closePath();ctx.fill()})
+    }
+
     // Полоса сверху: цвет темы или тира
     ctx.fillStyle = accent
     ctx.fillRect(0, 0, CARD_WIDTH, 8)

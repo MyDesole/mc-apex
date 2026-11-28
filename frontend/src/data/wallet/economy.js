@@ -42,6 +42,7 @@ export const TYPE_LABELS = {
 }
 
 export const SOURCE_LABELS = {
+    bundle_royalty: 'Авторская доля с набора',
     tier_test: 'Тир-тесты',
     achievement: 'Ачивки',
     daily_bonus: 'Ежедневный бонус',

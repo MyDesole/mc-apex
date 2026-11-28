@@ -489,6 +489,10 @@ class ShopService
             throw new RuntimeException('Этот предмет больше не продаётся.');
         }
 
+        if (! empty($item->metadata['bundle_only'])) {
+            throw new RuntimeException('Этот предмет доступен только в составе набора.');
+        }
+
         if ($item->isCaseOnly()) {
             throw new RuntimeException('Питомцы не продаются — их можно выбить в «Сундуке питомцев».');
         }

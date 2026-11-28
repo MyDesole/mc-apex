@@ -784,4 +784,7 @@ const PARTY_COLORS = ['#f472b6', '#facc15', '#22d3ee', '#a78bfa', '#4ade80', '#f
     animation: none !important;
   }
 }
+.fx--lunar_shadow .fx__particle{width:105px!important;height:1px!important;background:linear-gradient(90deg,#eee8ff,#cabde780,transparent);border-radius:100%;box-shadow:0 0 3px #b5a4d844;animation-name:lunar-starfall}
+@keyframes lunar-starfall{0%,7%{transform:translate(40px,-50px) rotate(-48deg);opacity:0}12%{opacity:.8}30%,100%{transform:translate(-210px,240px) rotate(-48deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.fx--lunar_shadow .fx__particle{animation:none!important;opacity:0!important}}
 </style>

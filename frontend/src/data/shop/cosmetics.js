@@ -28,6 +28,7 @@ export const SKIN_BACKDROPS = {
  * цвет тира), border — рамка карточки.
  */
 export const CARD_THEMES = {
+    lunar_shadow:{name:'Ночные крылья',bg:'#161521',panel:'#222233',panelAlt:'#29283c',border:'#9a8dbb',accent:'#b9aed8',lunar:true},
     default: {
         name: 'Обычная',
         bg: '#16141c',

@@ -107,7 +107,7 @@ const PLANETS = [
   <span
       v-if="kind"
       class="decor"
-      :class="`decor--${kind}`"
+      :class="[`decor--${kind}`, {'decor--lunar-shadow': frame === 'lunar_shadow'}]"
       :style="{
         '--decor-color': decor.color || decor.colors?.[0],
         '--decor-color-2': decor.color2 || decor.inner || decor.tip || decor.color,
@@ -996,4 +996,6 @@ const PLANETS = [
 @keyframes kitten-float { 0%,100% { transform:translateY(3px) rotate(-9deg) scale(.85); opacity:.55; } 50% { transform:translateY(-4px) rotate(9deg) scale(1); opacity:1; } }
 @keyframes kitten-shimmer { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .decor--cloud-kitten * { animation:none !important; } }
+.decor--lunar-shadow .decor__artwork{width:140%;height:140%;left:-20%;top:-20%;filter:drop-shadow(0 1px 3px #73628f44)}
+.decor--lunar-shadow .decor__artwork-glint{inset:-10%;border-color:#d7cbed99;opacity:.35}
 </style>

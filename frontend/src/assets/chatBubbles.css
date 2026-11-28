@@ -272,3 +272,6 @@
 .msg__bubble.bubble-fx--noctis::before { content:''; position:absolute; top:5px; right:7px; width:13px; height:13px; border-radius:50%; box-shadow:-3px 2px 0 #d8c4ed99; pointer-events:none; animation:noctis-crescent 8s ease-in-out infinite; }
 @keyframes noctis-crescent { 0%,100% { opacity:.4; } 50% { opacity:.85; } }
 @media(prefers-reduced-motion:reduce) { .msg__bubble.bubble-fx--noctis::before { animation:none; } }
+
+.msg__bubble.bubble-fx--lunar_shadow{background:linear-gradient(90deg,#262333f2,#262333ba),url('/images/cosmetics/lunar-shadow/banner.webp') right center/cover!important;border:1px solid #b2a2db66!important;box-shadow:inset 0 1px #e4d9f51c!important;color:#e7e0f0!important}
+.msg__bubble.bubble-fx--lunar_shadow .msg__text{color:#e7e0f0!important}

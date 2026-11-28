@@ -1349,3 +1349,13 @@ body .profile-layout--desole_signature .profile-header__pet { opacity:.9; }
 }
 
 body .profile-layout--desole_signature .profile-header__tier-watermark { display:none; }
+
+.profile-layout.profile-layout--lunar_shadow{--layout-page:#101019;--layout-accent:#baa9da;--layout-edge:#b8a7d938;--layout-radius:10px;--bg-card:#171621;--border:#b8a7d92d;--text:#e6e0ee;--text-muted:#b3a7c1;--layout-heading-font:var(--font-body);background:#101019}
+.profile-layout--lunar_shadow .profile-header{background:#171622!important;min-height:350px}
+.profile-layout--lunar_shadow .profile-header__cover{background-image:url('/images/cosmetics/lunar-shadow/banner.webp')!important;background-position:center top!important;background-size:cover!important;opacity:1!important}
+.profile-layout--lunar_shadow .profile-header__cover::after{background:linear-gradient(180deg,#10101900 20%,#10101930 50%,#101019f5 100%)!important}
+.profile-layout--lunar_shadow .profile-header__content{padding-top:135px;gap:32px}
+.profile-layout--lunar_shadow .profile-header__grid,.profile-layout--lunar_shadow .profile-header__aurora,.profile-layout--lunar_shadow .profile-header__noise,.profile-layout--lunar_shadow .profile-header__peak{display:none}
+.profile-layout--lunar_shadow .side-panel{background:#191722}
+.profile-layout--lunar_shadow .profile-title{text-transform:none;font-weight:500;letter-spacing:.015em;border:1px solid #b7a7e34d;padding:6px 11px;border-radius:20px;background:linear-gradient(110deg,#a995e314,#bcd6f91a)}
+@media(max-width:600px){.profile-layout--lunar_shadow .profile-header__content{padding-top:105px;gap:23px}}

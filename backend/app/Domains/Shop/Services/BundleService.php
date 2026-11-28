@@ -48,6 +48,8 @@ class BundleService
             ? (int) ceil($bundle->price * $missingValue / $value)
             : 0;
 
+        if (! empty($bundle->metadata['fixed_price']) && ! $missing->isEmpty()) $price = (int) $bundle->price;
+
         return [
             'full' => (int) $bundle->price,
             'value' => $value,
@@ -176,6 +178,10 @@ class BundleService
     {
         if (ShopService::ownsAllCosmetics($user)) {
             throw new RuntimeException('Вам вся косметика доступна бесплатно — просто наденьте её в инвентаре.');
+        }
+
+        if (! empty($bundle->metadata['royalty'])) {
+            return CreatorBundlePurchaseService::purchase($user, $bundle);
         }
 
         $items = self::items($bundle);

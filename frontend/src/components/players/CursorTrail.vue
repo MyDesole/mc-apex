@@ -29,6 +29,7 @@ let count = 0
 function spawn(x, y) {
   const el = document.createElement('span')
   el.className = `trail trail--${props.trail}`
+  if (props.trail === 'lunar_shadow' && count % 4 !== 0) el.classList.add('trail--lunar-shadow-thread')
 
   const size = 6 + Math.random() * 8
   el.style.left = `${x}px`
@@ -257,4 +258,6 @@ onUnmounted(() => {
   0% { opacity: 1; transform: translate(0, 0) rotate(0); }
   100% { opacity: 0; transform: translate(var(--dx), 40px) rotate(var(--rot)); }
 }
+.trail--lunar_shadow{width:calc(var(--size)*.7);height:calc(var(--size)*.7);background:linear-gradient(135deg,#f2edff,#baaad8 65%,#a7bedc);clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);filter:drop-shadow(0 0 3px #b2a3d955);animation-duration:.85s}
+.trail--lunar_shadow.trail--lunar-shadow-thread{width:18px;height:1px;clip-path:none;transform-origin:center;background:linear-gradient(90deg,transparent,#d3c4ed,transparent);animation-duration:.7s}
 </style>

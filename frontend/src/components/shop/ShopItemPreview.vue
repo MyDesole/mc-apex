@@ -128,7 +128,7 @@ onMounted(async () => {
     <div
         v-else-if="layout"
         class="preview__page"
-        :class="[`preview__page--${layout.arrangement}`, { 'preview__page--noctis': value === 'noctis' }]"
+        :class="[`preview__page--${layout.arrangement}`, { 'preview__page--noctis': value === 'noctis', 'preview__page--lunar-shadow': value === 'lunar_shadow' }]"
         :style="{
           '--lp-page': layout.preview.page,
           '--lp-card': layout.preview.card,
@@ -1204,4 +1204,5 @@ onMounted(async () => {
 
 .preview__frame--artwork { width:80px; height:80px; padding:0; background:transparent; border-radius:50%; }
 .preview__frame--artwork .preview__avatar { width:100%; height:100%; border-radius:50%; }
+.preview__page--lunar-shadow{background:linear-gradient(#15132055,#15132088),url('/images/cosmetics/lunar-shadow/banner.webp') center/cover!important}
 </style>
