@@ -94,15 +94,19 @@ class ClanWarService
 
         $joined = ClanWarParticipant::where('clan_war_id', $war->id)->pluck('user_id')->all();
 
-        // Только участники своего клана: чужих сюда не подсунуть
-        $recipients = User::query()
+        $members = ClanMember::where('clan_id', $myClan->id)->whereIn('user_id', $userIds)->get();
+        ClanWarEligibility::annotate($members, (bool) $myClan->frozen_at);
+        $eligibleIds = $members->filter(fn ($m) => $m->war_eligibility['can_join'])->pluck('user_id');
+
+        // Только допущенные участники своего клана.
+        $recipients = User::query()->whereIn('id', $eligibleIds)
             ->whereIn('id', array_slice(array_unique(array_map('intval', $userIds)), 0, self::MAX_CALLED))
             ->whereIn('id', ClanMember::where('clan_id', $myClan->id)->select('user_id'))
             ->whereNotIn('id', [...$joined, $user->id])
             ->get();
 
         if ($recipients->isEmpty()) {
-            $this->abortUnprocessable('Некого звать: выбранные игроки уже записались или не состоят в клане.');
+            $this->abortUnprocessable('Некого звать: нужны участники с тир-тестом и стажем в клане от 7 дней, которые ещё не записались.');
         }
 
         $war->loadMissing(['challenger:id,name,tag', 'opponent:id,name,tag']);
@@ -227,11 +231,26 @@ class ClanWarService
             $this->abortUnprocessable('Вы уже участвуете.');
         }
 
-        ClanWarParticipant::create([
-            'clan_war_id' => $war->id,
-            'user_id' => $user->id,
-            'clan_id' => $myClan->id,
-        ]);
+        DB::transaction(function () use ($user, $war, $myClan) {
+            $lockedWar = ClanWar::query()->lockForUpdate()->findOrFail($war->id);
+            if (in_array($lockedWar->status, self::FINISHED_STATUSES, true)) {
+                $this->abortUnprocessable('Война уже завершена.');
+            }
+            $member = ClanMember::query()->where('clan_id', $myClan->id)
+                ->where('user_id', $user->id)->lockForUpdate()->first();
+            $eligibility = ClanWarEligibility::status($member);
+            if (!$eligibility['can_join']) {
+                $this->abortUnprocessable($eligibility['reason']);
+            }
+            if (ClanWarParticipant::where('clan_war_id', $war->id)->where('user_id', $user->id)->exists()) {
+                $this->abortUnprocessable('Вы уже участвуете.');
+            }
+            ClanWarParticipant::create([
+                'clan_war_id' => $war->id,
+                'user_id' => $user->id,
+                'clan_id' => $myClan->id,
+            ]);
+        });
     }
 
     /**
@@ -265,6 +284,7 @@ class ClanWarService
             'war' => $war,
             'my_clan_id' => $myClan->id,
             'is_participant' => $war->participants->contains('user_id', $user->id),
+            'war_eligibility' => ClanWarEligibility::status($user->clanMember),
         ];
     }
 

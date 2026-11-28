@@ -14,6 +14,25 @@ class ClanMember extends Model
         'promoted_at', 'promoted_by',
     ];
 
+    protected $appends = ['seniority'];
+
+    public function getSeniorityAttribute(): array
+    {
+        $joined = $this->joined_at ?? $this->created_at;
+        $days = $joined ? max(0, (int) floor($joined->diffInSeconds(now(), false) / 86400)) : 0;
+        [$level, $title, $nextAt] = match (true) {
+            $days >= 90 => [4, 'Старожил', null],
+            $days >= 30 => [3, 'Ветеран', 90],
+            $days >= 7 => [2, 'Боец', 30],
+            default => [1, 'Новичок', 7],
+        };
+
+        return ['level' => $level, 'title' => $title, 'days' => $days,
+            'war_unlocked' => $days >= 7,
+            'war_unlocks_at' => $joined?->copy()->addDays(7)->toIso8601String(),
+            'next_level_in_days' => $nextAt !== null ? $nextAt - $days : null];
+    }
+
     protected $casts = [
         'joined_at' => 'datetime',
         'promoted_at' => 'datetime',

@@ -12,6 +12,7 @@ import { clanLink, userLink } from '@/utils/links.js'
 
 const props = defineProps({
   war: { type: Object, required: true },
+  eligibility: { type: Object, default: null },
   clan: { type: Object, required: true },
   // Права участника: определяют, какие действия показывать
   permissions: { type: Object, default: () => ({}) },
@@ -423,9 +424,12 @@ function formatDate(value) {
           </div>
         </div>
 
+        <p v-if="!isParticipant(war) && eligibility && !eligibility.can_join" class="war-access-note">
+          {{ eligibility.seniority?.title }} · {{ eligibility.reason }}
+        </p>
         <div class="roster__actions">
           <button
-              v-if="!isParticipant(war)"
+              v-if="!isParticipant(war) && eligibility?.can_join"
               class="roster-button roster-button--join"
               :disabled="processing === `join-${war.id}`"
               @click="joinWar(war)"
@@ -450,7 +454,7 @@ function formatDate(value) {
           </button>
 
           <button
-              v-else
+              v-else-if="isParticipant(war)"
               class="roster-button roster-button--leave"
               :disabled="processing === `leave-${war.id}`"
               @click="leaveWar(war)"

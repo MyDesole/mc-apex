@@ -35,6 +35,13 @@ class ClanWarCallTest extends TestCase
         return $user;
     }
 
+    private function qualify(User $user): void
+    {
+        \App\Domains\Clan\Models\ClanMember::where('user_id', $user->id)->update(['joined_at' => now()->subDays(7)]);
+        \App\Domains\Tiers\Models\TierTest::create(['user_id' => $user->id, 'mode' => 'pvp',
+            'status' => 'completed', 'result_tier' => 'E', 'completed_at' => now()]);
+    }
+
     private function warNotes(User $user, string $type)
     {
         return $user->fresh()->notifications->filter(fn ($n) => ($n->data['type'] ?? null) === $type);
@@ -60,6 +67,7 @@ class ClanWarCallTest extends TestCase
         [$enemy] = $this->clan('BBB');
         $officer = $this->member($clan, 'officer');
         $called = $this->member($clan);
+        $this->qualify($called);
         $joined = $this->member($clan);
         $stranger = $this->member($enemy);
 
@@ -90,6 +98,7 @@ class ClanWarCallTest extends TestCase
         [$clan, $leader] = $this->clan('AAA');
         [$enemy] = $this->clan('BBB');
 
+        $this->qualify($leader);
         $warId = $this->actingAs($leader)
             ->postJson("/api/clans/{$enemy->id}/wars")
             ->assertCreated()

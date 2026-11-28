@@ -131,6 +131,7 @@ onMounted(load)
             </div>
             <div class="meta">
               {{ m.user.display_rank?.type === 'bridge' ? 'Звание' : 'Тир' }}: {{ rankLabel(m.user) }} · Вклад: {{ m.contribution }}
+              <span v-if="m.seniority" :title="m.war_eligibility?.reason || 'Допущен к КВ'"> · Ур. {{ m.seniority.level }} {{ m.seniority.title }} · {{ m.seniority.days }} дн. в клане</span>
               <template v-if="m.permissions?.length">
                 · Права: {{ m.permissions.join(', ') }}
               </template>

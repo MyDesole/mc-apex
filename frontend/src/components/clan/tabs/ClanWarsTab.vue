@@ -18,6 +18,7 @@ const incoming = ref([])
 const outgoing = ref([])
 const loading = ref(true)
 const error = ref('')
+const warEligibility = ref(null)
 
 // Что сейчас отправляется: 'challenge', 'result' или id войны.
 // Переменной не было — кнопки вызова, принятия и отказа падали с ошибкой
@@ -58,7 +59,7 @@ const callLoading = ref(false)
 const callCandidates = computed(() => {
   const joined = new Set((callWar.value?.participants || []).map((p) => p.user_id))
 
-  return callMembers.value.filter((m) => m.user_id !== auth.user?.id && !joined.has(m.user_id))
+  return callMembers.value.filter((m) => m.user_id !== auth.user?.id && !joined.has(m.user_id) && m.war_eligibility?.can_join)
 })
 
 const allCallSelected = computed(() =>
@@ -73,6 +74,7 @@ async function openCall(war) {
 
   try {
     const data = await clansApi.show(props.clan.id)
+    warEligibility.value = data.war_eligibility ?? null
     callMembers.value = data.members || data.clan?.members || []
   } catch (e) {
     await alertDialog(e.message || 'Не удалось загрузить участников.')
@@ -148,6 +150,7 @@ async function load() {
 
   try {
     const data = await clansApi.show(props.clan.id)
+    warEligibility.value = data.war_eligibility ?? null
 
     incoming.value = data.incoming_wars || []
     outgoing.value = data.outgoing_wars || []
@@ -477,6 +480,7 @@ onMounted(load)
 
       <div v-else class="wars-list">
         <ClanWarCard
+            :eligibility="warEligibility"
             v-for="war in allWars"
             :key="`${war.direction}-${war.id}`"
             :war="war"

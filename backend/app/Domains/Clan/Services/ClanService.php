@@ -183,7 +183,10 @@ class ClanService
             'events.author:id,username,avatar',
         ]);
 
+        ClanWarEligibility::annotate($clan->members, (bool) $clan->frozen_at);
+
         return [
+            'war_eligibility' => ClanWarEligibility::status($me?->clanMember),
             'clan' => $clan,
             'is_member' => $me ? $clan->isMember($me->id) : false,
             'my_clan_id' => $me?->clanMember?->clan_id,

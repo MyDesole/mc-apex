@@ -18,6 +18,13 @@ class ClanWarTest extends TestCase
     use ClanFixtures;
     use RefreshDatabase;
 
+    private function qualify(User $user): void
+    {
+        \App\Domains\Clan\Models\ClanMember::where('user_id', $user->id)->update(['joined_at' => now()->subDays(7)]);
+        \App\Domains\Tiers\Models\TierTest::create(['user_id' => $user->id, 'mode' => 'pvp',
+            'status' => 'completed', 'result_tier' => 'E', 'completed_at' => now()]);
+    }
+
     private function war(Clan $challenger, Clan $opponent, User $author, string $status = 'pending', array $attributes = []): ClanWar
     {
         return ClanWar::create(array_merge([
@@ -509,6 +516,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")
             ->assertOk()
@@ -530,6 +538,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertOk();
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertStatus(422);
@@ -592,6 +601,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertOk();
         $this->assertDatabaseCount('clan_war_participants', 1);
@@ -634,6 +644,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $response = $this->actingAs($member)->getJson("/api/wars/{$war->id}")->assertOk();
 

@@ -100,6 +100,23 @@ describe('карточка клановой войны', () => {
   beforeEach(() => { capture = captureWarnings() })
   afterEach(() => { capture.restore() })
 
+  it('скрывает запись без допуска и показывает её только после проверки сервера', async () => {
+    const ClanWarCard = (await import('@/components/clan/ClanWarCard.vue')).default
+    const wrapper = await renderComponent(ClanWarCard, { war: WAR, clan: CLAN })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    expect(wrapper.find('.roster-button--leave').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: false, has_tier_test: false, reason: 'Нужно пройти тир-тест.', seniority: { title: 'Боец' } } })
+    expect(wrapper.text()).toContain('Нужно пройти тир-тест.')
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: false, has_tier_test: true, reason: 'Нужно 7 полных дней.', seniority: { title: 'Новичок' } } })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: true, has_tier_test: true } })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(true)
+    expect(wrapper.find('.war-access-note').exists()).toBe(false)
+    expectNoVueWarnings(capture.messages, 'ClanWarCard допуск')
+    wrapper.unmount()
+  })
+
   it('рисует соперников, счёт и статус', async () => {
     const ClanWarCard = (await import('@/components/clan/ClanWarCard.vue')).default
 
