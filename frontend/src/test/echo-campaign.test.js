@@ -85,7 +85,7 @@ describe('Echo story campaign', () => {
     expect(button('Продолжить историю').attributes('disabled')).toBeDefined()
     await button('Доверить документы Лике').trigger('click')
     await button('Продолжить историю').trigger('click'); await flushPromises()
-    expect(api.get).toHaveBeenCalledWith('/world/echo/scene', { chapter: 5, part: 'outro', choice: 'lika' })
+    expect(api.get).toHaveBeenCalledWith('/world/echo/scene', { params: { chapter: 5, part: 'outro', choice: 'lika' } })
   })
   it('restores scrolling and closes with Escape, leaving the campaign untouched', async () => {
     document.body.style.overflow = 'auto'

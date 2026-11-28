@@ -75,7 +75,7 @@ async function openJournal() {
 
 async function play(chapter, part) {
   await run(async () => {
-    const data = await api.get('/world/echo/scene', { chapter, part, ...(choice.value ? { choice: choice.value } : {}) })
+    const data = await api.get('/world/echo/scene', { params: { chapter, part, ...(choice.value ? { choice: choice.value } : {}) } })
     if (!alive) return
     scene.value = data
     lineIndex.value = 0
