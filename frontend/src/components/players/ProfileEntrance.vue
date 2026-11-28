@@ -16,7 +16,7 @@ const props = defineProps({
 const hugGradientId = useId()
 
 const DURATION = 2200
-const duration = computed(() => props.entrance === 'lunar_shadow' ? 3600 : DURATION)
+const duration = computed(() => props.entrance === 'lunar_shadow' ? 4200 : DURATION)
 
 const visible = ref(false)
 const runKey = ref(0)
@@ -39,19 +39,22 @@ const confetti = computed(() => Array.from({ length: 46 }, (_, i) => ({
   background: COLORS[i % COLORS.length],
 })))
 
-const lunarMeteors = Array.from({length:36},(_,i)=>{
-  const foreground=i%9===0
-  const wave=Math.floor(i/12)
+const lunarButterflies = Array.from({length:48},(_,i)=>{
+  const angle=i*2.399963+spread(i,12)*.35
+  const delay=Math.floor(i/12)*.28+spread(i,13)*.18
+  const dx=`${(Math.cos(angle)*(22+spread(i,14)*36)).toFixed(2)}vw`
+  const dy=`${(Math.sin(angle)*(130+spread(i,15)*220)-25).toFixed(0)}px`
+  const common={
+    '--x':`${43+spread(i,16)*14}%`,
+    '--y':`${30+spread(i,17)*15}%`,
+    '--dx':dx,'--dy':dy,
+    '--bend':`${((spread(i,18)-.5)*95).toFixed(0)}px`,
+    '--turn':`${((spread(i,19)-.5)*70).toFixed(0)}deg`,
+    '--duration':`${(2.55+spread(i,20)*.5).toFixed(2)}s`,
+  }
   return {
-    '--x':`${12+spread(i,13)*110}%`,
-    '--y':`${-12+spread(i,14)*44}%`,
-    '--length':`${foreground?240:80+Math.round(spread(i,15)*110)}px`,
-    '--thickness':foreground?'3px':i%3===0?'2px':'1px',
-    '--delay':`${(wave*.75+spread(i,16)*.5).toFixed(2)}s`,
-    '--duration':`${foreground?1.05:1.15+spread(i,17)*.35}s`,
-    '--travel-x':foreground?'-440px':'-320px',
-    '--travel-y':foreground?'490px':'355px',
-    '--brightness':foreground?1:.8,
+    style:{...common,'--delay':`${delay.toFixed(2)}s`,'--size':`${i%7===0?62:24+Math.round(spread(i,21)*25)}px`,'--flap':`${(.24+spread(i,22)*.2).toFixed(2)}s`,'--wing-fill':['#bdabe14d','#a9c2e14d','#d2b9e84d'][i%3]},
+    spark:{...common,'--delay':`${(delay+.17).toFixed(2)}s`,'--size':`${4+i%4*2}px`},
   }
 })
 
@@ -92,8 +95,24 @@ onUnmounted(() => {
   >
     <template v-if="entrance === 'lunar_shadow'">
       <span class="entrance__lunar-night"></span>
-      <span v-for="(meteor,index) in lunarMeteors" :key="`meteor-${index}`" class="entrance__lunar-meteor" :style="meteor"></span>
-      <span v-for="n in 20" :key="`star-${n}`" class="entrance__lunar-star" :style="{'--x':`${(n*29)%100}%`,'--y':`${(n*17)%88}%`,'--delay':`${.15+(n%5)*.22}s`,'--size':`${8+(n%3)*5}px`}"></span>
+      <span v-for="(butterfly,index) in lunarButterflies" :key="`butterfly-${index}`" class="entrance__lunar-butterfly" :style="butterfly.style">
+        <svg viewBox="0 0 72 64" fill="none">
+          <g class="entrance__lunar-wing entrance__lunar-wing--left">
+            <path d="M35 33C31 19 18 2 9 6 0 11 6 28 31 35 13 29 3 35 9 46c7 11 20 0 26-11Z"/>
+            <path class="entrance__lunar-vein" d="M33 33 10 9M29 29l-14-3M25 23l-6-10M32 36l-20 7M25 39l-8-4"/>
+            <path class="entrance__lunar-wing-star" d="m16 14 1.3 4.7L22 20l-4.7 1.3L16 26l-1.3-4.7L10 20l4.7-1.3Z"/>
+            <circle class="entrance__lunar-wing-star" cx="20" cy="39" r="1.1"/>
+          </g>
+          <g class="entrance__lunar-wing entrance__lunar-wing--right">
+            <path d="M37 33C41 19 54 2 63 6c9 5 3 22-22 29 18-6 28 0 22 11-7 11-20 0-26-11Z"/>
+            <path class="entrance__lunar-vein" d="M39 33 62 9M43 29l14-3M47 23l6-10M40 36l20 7M47 39l8-4"/>
+            <path class="entrance__lunar-wing-star" d="m56 14 1.3 4.7L62 20l-4.7 1.3L56 26l-1.3-4.7L50 20l4.7-1.3Z"/>
+            <circle class="entrance__lunar-wing-star" cx="52" cy="39" r="1.1"/>
+          </g>
+          <path class="entrance__lunar-body" d="M36 27v18M35 29c-1-7-4-9-6-9M37 29c1-7 4-9 6-9"/>
+        </svg>
+      </span>
+      <span v-for="(butterfly,index) in lunarButterflies.slice(0,32)" :key="`spark-${index}`" class="entrance__lunar-star" :style="butterfly.spark"></span>
     </template>
     <template v-else-if="['rift', 'desole_signature'].includes(entrance)">
       <span class="entrance__rift-shade"></span>
@@ -464,13 +483,21 @@ onUnmounted(() => {
 @keyframes hug-petal { 0% { opacity:0; transform:translate(0,30px) scale(.4) rotate(-12deg); } 25% { opacity:.9; } 100% { opacity:0; transform:translate(var(--drift),-150px) scale(1) rotate(18deg); } }
 @media(prefers-reduced-motion:reduce) { .entrance--cloud_hug { display:none; } }
 .entrance--lunar_shadow{max-height:min(100vh,850px)}
-.entrance__lunar-night{inset:0;background:radial-gradient(ellipse at 85% 0%,#37305b80,transparent 70%);animation:lunar-night 3.6s ease-in-out both}
-.entrance__lunar-meteor{left:var(--x);top:var(--y);width:var(--length);height:var(--thickness);border-radius:50%;background:linear-gradient(90deg,#f6f1ff 0%,#ded2ff 10%,#b1bdf0aa 40%,#ab94d930 75%,transparent);filter:drop-shadow(0 0 4px #c6b5ed88);transform-origin:0 50%;animation:lunar-meteor-impact var(--duration) cubic-bezier(.18,.1,.63,.95) both;animation-delay:var(--delay);will-change:transform,opacity}
-.entrance__lunar-meteor::before{content:'';position:absolute;left:-2px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#f9f5ff;border-radius:1px;box-shadow:0 0 9px #d8c3f6aa}
-.entrance__lunar-star{left:var(--x);top:var(--y);width:var(--size);height:var(--size);background:linear-gradient(135deg,#f5f0ff,#c4b5e6);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:lunar-arrival-star 1.6s ease-in-out both;animation-delay:var(--delay)}
-@keyframes lunar-night{0%,100%{opacity:0}18%,65%{opacity:.65}}
-@keyframes lunar-meteor-impact{0%{opacity:0;transform:translate(80px,-85px) rotate(-48deg) scaleX(.55)}12%{opacity:var(--brightness)}72%{opacity:var(--brightness)}100%{opacity:0;transform:translate(var(--travel-x),var(--travel-y)) rotate(-48deg) scaleX(1.15)}}
-@keyframes lunar-arrival-star{0%{opacity:0;transform:scale(.15) rotate(-20deg)}22%{opacity:.95;transform:scale(1) rotate(0)}60%{opacity:.7}100%{opacity:0;transform:translate(-25px,38px) scale(.25) rotate(35deg)}}
-@media(max-width:600px){.entrance__lunar-meteor{width:calc(var(--length)*.7)}}
+.entrance__lunar-night{inset:0;background:radial-gradient(ellipse at 50% 35%,#34244555,transparent 65%);animation:lunar-night 4.2s ease-in-out both}
+.entrance__lunar-butterfly{left:var(--x);top:var(--y);width:var(--size);height:auto;aspect-ratio:72/64;animation:lunar-butterfly-flight var(--duration) cubic-bezier(.12,.35,.26,.95) both;animation-delay:var(--delay);will-change:transform,opacity}
+.entrance__lunar-butterfly>svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 2px #c7b6e688)}
+.entrance__lunar-wing{fill:var(--wing-fill);stroke:#e5d7fa;stroke-width:.8;animation:lunar-wing-flutter var(--flap) ease-in-out infinite alternate}
+.entrance__lunar-wing--left{transform-origin:36px 34px}
+.entrance__lunar-wing--right{transform-origin:36px 34px;animation-name:lunar-wing-flutter-right}
+.entrance__lunar-wing .entrance__lunar-vein{fill:none;stroke:#d9c8f399;stroke-width:.55}
+.entrance__lunar-wing .entrance__lunar-wing-star{fill:#f1e7ff;stroke:none}
+.entrance__lunar-body{stroke:#e8dcf8;stroke-width:1.2;stroke-linecap:round}
+.entrance__lunar-star{left:var(--x);top:var(--y);width:var(--size);height:var(--size);background:#e3d0f6;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:lunar-butterfly-spark var(--duration) ease-out both;animation-delay:var(--delay)}
+@keyframes lunar-night{0%,100%{opacity:0}15%,65%{opacity:.6}}
+@keyframes lunar-wing-flutter{from{transform:rotateY(-12deg)}to{transform:rotateY(65deg)}}
+@keyframes lunar-wing-flutter-right{from{transform:rotateY(12deg)}to{transform:rotateY(-65deg)}}
+@keyframes lunar-butterfly-flight{0%{opacity:0;transform:translate(-50%,-50%) scale(.25) rotate(-12deg)}14%{opacity:.95}45%{opacity:.95;transform:translate(calc(var(--dx)*.42 + var(--bend)),calc(var(--dy)*.3 - 24px)) scale(1) rotate(var(--turn))}80%{opacity:.7}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.75) rotate(var(--turn))}}
+@keyframes lunar-butterfly-spark{0%,8%{opacity:0;transform:scale(.2)}25%{opacity:.9}100%{opacity:0;transform:translate(calc(var(--dx)*.65),calc(var(--dy)*.65 + 25px)) scale(.1)}}
+@media(max-width:600px){.entrance__lunar-butterfly{width:calc(var(--size)*.8)}}
 @media(prefers-reduced-motion:reduce){.entrance--lunar_shadow{display:none}}
 </style>
