@@ -7,6 +7,8 @@ use App\Domains\Players\Requests\RankingRequest;
 use App\Domains\Users\Models\User;
 use App\Domains\Bridge\Services\BridgeService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use App\Domains\Players\Services\RatingService;
 
 class RankingController extends Controller
@@ -86,13 +88,14 @@ class RankingController extends Controller
         $rows = $rows->take($limit)->values();
 
         $offset = $cursor['offset'] ?? 0;
+        $positions = $this->positions($rows, $score, "$score > 0");
         $breakdowns = $mode === 'overall' && $rows->isNotEmpty()
             ? app(RatingService::class)->compute($rows->pluck('id')->all())
             : [];
 
 
         $players = $rows->map(fn (User $user, $i) => [
-            'position' => $offset + $i + 1,
+            'position' => (int) $positions[$user->id],
             'id' => $user->id,
             'username' => $user->username,
             'avatar_url' => $user->avatar_url,
@@ -188,9 +191,10 @@ class RankingController extends Controller
         $rows = $rows->take($limit)->values();
 
         $offset = $cursor['offset'] ?? 0;
+        $positions = $this->positions($rows, $score, "$count > 0");
 
         $players = $rows->map(fn (User $user, $i) => [
-            'position' => $offset + $i + 1,
+            'position' => (int) $positions[$user->id],
             'id' => $user->id,
             'username' => $user->username,
             'avatar_url' => $user->avatar_url,
@@ -226,6 +230,20 @@ class RankingController extends Controller
             ] : null,
             'mode' => 'bridge',
         ]);
+    }
+
+    /** Rank in the entire selected discipline, before search and cursor filters. */
+    private function positions(Collection $rows, string $score, string $eligible): Collection
+    {
+        if ($rows->isEmpty()) return collect();
+
+        $scores = User::query()->excludeStaff()->whereRaw($eligible)->select('users.id')
+            ->selectRaw("$score AS rank_score");
+        $ranked = DB::query()->fromSub($scores, 'ranking_scores')->select('id')
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY rank_score DESC, id DESC) AS ranking_position');
+
+        return DB::query()->fromSub($ranked, 'ranked_players')
+            ->whereIn('id', $rows->pluck('id'))->pluck('ranking_position', 'id');
     }
 
     private function aspectSum(string $table, array $columns): string

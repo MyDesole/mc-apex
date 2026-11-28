@@ -48,7 +48,7 @@ class RankingOrderGuardTest extends TestCase
         $checked = 0;
 
         foreach ($queries as $sql) {
-            if (! preg_match('/order by (.+?)(?:\s+limit|\s+offset|$)/i', $sql, $m)) {
+            if (! preg_match('/order by (.+?)(?:\s+limit|\s+offset|\)\s+as\s+ranking_position|$)/i', $sql, $m)) {
                 continue;
             }
 
