@@ -131,6 +131,8 @@ class MyClanController extends Controller
             'level' => $level,
             'current' => \App\Domains\Clan\Support\ClanStyle::payload($clan),
             'catalog' => \App\Domains\Clan\Support\ClanStyle::catalog($level),
+            'premium' => \App\Domains\Clan\Services\ClanCoutureService::catalog($clan),
+            'balance' => (int) $request->user()->apex_coins,
         ]);
     }
 
@@ -177,6 +179,21 @@ class MyClanController extends Controller
         return response()->json([
             'current' => \App\Domains\Clan\Support\ClanStyle::payload($clan->fresh()),
         ]);
+    }
+
+    public function buyCosmetic(Request $request, \App\Domains\Clan\Services\ClanCoutureService $couture): JsonResponse
+    {
+        $data=$request->validate(['item'=>['required','string','max:40']]);
+        try {$clan=$couture->buy($request->user()->clanMember->clan,$request->user(),$data['item']);}
+        catch(\RuntimeException $e){if($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface)throw $e;return response()->json(['message'=>$e->getMessage()],422);}
+        return response()->json(['premium'=>$couture::catalog($clan),'balance'=>(int)$request->user()->fresh()->apex_coins,'current'=>\App\Domains\Clan\Support\ClanStyle::payload($clan)]);
+    }
+
+    public function equipCosmetics(Request $request, \App\Domains\Clan\Services\ClanCoutureService $couture): JsonResponse
+    {
+        $data=$request->validate(['equipment'=>['required','array:banner,crest_effect,finish'],'equipment.banner'=>['nullable','string','max:40'],'equipment.crest_effect'=>['nullable','string','max:40'],'equipment.finish'=>['nullable','string','max:40']]);
+        $clan=$couture->equip($request->user()->clanMember->clan,$request->user(),$data['equipment']);
+        return response()->json(['current'=>\App\Domains\Clan\Support\ClanStyle::payload($clan),'premium'=>$couture::catalog($clan)]);
     }
 
     /** Бусты за казну: каталог и действующие. */

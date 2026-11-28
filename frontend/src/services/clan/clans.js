@@ -23,7 +23,7 @@ export const clansApi = {
 
             if (key === 'socials') {
                 for (const [k, v] of Object.entries(value)) {
-                    if (v) fd.append(`socials[${k}]`, v)
+                    fd.append(`socials[${k}]`, v ?? '')
                 }
             } else if (key === 'is_highlighted' || key === 'is_open') {
                 fd.append(key, value ? '1' : '0')

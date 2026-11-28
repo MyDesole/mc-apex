@@ -1208,6 +1208,8 @@ Route::middleware(['auth:sanctum', 'clan.member'])->prefix('my-clan')->group(fun
         ->middleware(['clan.member:news', 'throttle:20,1']);
 
     // Оформление клана (эмблема, тема, девиз, набор), бусты за казну, награды за цели недели
+    Route::post('/style/purchase', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'buyCosmetic'])->middleware('throttle:10,1');
+    Route::put('/style/equipment', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'equipCosmetics'])->middleware('throttle:20,1');
     Route::get('/style', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'style']);
     Route::put('/style', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'updateStyle'])->middleware('throttle:20,1');
     Route::get('/boosts', [\App\Domains\Clan\Controllers\Api\MyClanController::class, 'boosts']);

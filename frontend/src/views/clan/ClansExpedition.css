@@ -7,3 +7,5 @@
 .ce-place,.ce-power,.ce-labels>span{white-space:nowrap;overflow-wrap:normal;word-break:normal}.ce-labels{grid-template-columns:36px 56px minmax(130px,1fr) 190px 48px 65px 25px}.ce-labels>span:first-child{font-size:10px}@media(max-width:760px){.ce-power{font-size:22px}.ce-place{font-size:20px}}
 
 .ce-row{position:relative;isolation:isolate}.ce-main,.ce-details{position:relative;z-index:1}
+
+.ce-row.couture-surface{position:relative;isolation:isolate;overflow:hidden}

@@ -67,6 +67,7 @@ final class ClanStyle
         $theme = self::THEMES[$clan->theme] ?? null;
 
         return [
+            'cosmetics' => (object) \App\Domains\Clan\Services\ClanCoutureService::equipped($clan),
             'motto' => $clan->motto,
             'emblem' => $emblem ? ['key' => $clan->emblem, 'glyph' => $emblem[0], 'title' => $emblem[1]] : null,
             'theme' => $theme ? ['key' => $clan->theme, 'title' => $theme[0], 'from' => $theme[1], 'to' => $theme[2]] : null,

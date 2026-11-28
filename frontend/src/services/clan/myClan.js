@@ -25,6 +25,8 @@ export const myClanApi = {
     },
 
     /** Оформление клана: текущее и каталог (что открыто на уровне клана). */
+    buyCosmetic(item) { return api.post('/my-clan/style/purchase', { item }) },
+    equipCosmetics(equipment) { return api.put('/my-clan/style/equipment', { equipment }) },
     style() {
         return api.get('/my-clan/style')
     },

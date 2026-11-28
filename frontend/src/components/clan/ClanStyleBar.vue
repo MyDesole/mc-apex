@@ -31,7 +31,7 @@ const border = computed(() => {
 
 <template>
   <div v-if="visible" class="cstyle" :class="{ 'cstyle--compact': compact }" :style="compact ? { background: gradient, borderColor: border } : null">
-    <ClanCrest v-if="style.emblem" :emblem="style.emblem.key" :size="compact ? 30 : 44" />
+    <ClanCrest v-if="style.emblem" :emblem="style.emblem.key" :effect="style.cosmetics?.crest_effect" :size="compact ? 30 : 44" />
     <span v-if="style.emblem && compact && !style.motto" class="cstyle__label">{{ style.emblem.title }}</span>
     <span v-if="style.motto" class="cstyle__motto">«{{ style.motto }}»</span>
     <span v-if="!compact && style.recruit_text" class="cstyle__recruit">

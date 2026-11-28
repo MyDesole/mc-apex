@@ -22,9 +22,11 @@ class Clan extends Model
     ];
 
     // Объявление клана — только для своих: в публичной карточке его нет
-    protected $hidden = ['motd', 'motd_updated_at', 'motd_by'];
+    protected $hidden = ['motd', 'motd_updated_at', 'motd_by', 'cosmetics_owned', 'cosmetics_equipped'];
 
     protected $casts = [
+        'cosmetics_owned' => 'array',
+        'cosmetics_equipped' => 'array',
         'frozen_at' => 'datetime',
         'last_activity_at' => 'datetime',
         'is_open' => 'boolean',

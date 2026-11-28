@@ -1,4 +1,5 @@
 <script setup>
+import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -166,9 +167,10 @@ onMounted(load)
       <p v-else class="clan-activity-rule">Неделя без отметок — заморозка клана. Разморозка стоит 10 000 ApexCoin.</p>
       <!-- HERO -->
       <section
-          class="clan-hero"
+          class="clan-hero couture-surface"
           :style="{ '--clan-color': clan.banner_color || '#8b5cf6' }"
       >
+        <ClanCoutureDecor :cosmetics="clan.style?.cosmetics" />
         <div class="hero-noise"></div>
         <div class="hero-glow hero-glow--one"></div>
         <div class="hero-glow hero-glow--two"></div>
@@ -260,7 +262,7 @@ onMounted(load)
                 class="action-button action-button--secondary"
                 @click="showStyle = true"
             >
-              Оформление
+              Мастерская
             </button>
 
             <button
@@ -465,6 +467,7 @@ onMounted(load)
           :clan="clan"
           @close="showStyle = false"
           @saved="refresh"
+          @balance="auth.user.apex_coins = $event"
       />
 
       <ClanInviteDialog
@@ -692,4 +695,5 @@ onMounted(load)
 @import "@/views/clan/MyClanStyleHint.css";
 </style>
 
-<style scoped>.clan-freeze-notice{padding:20px 24px;margin-bottom:20px;border:1px solid #7ca4c866;border-radius:10px;background:#172c3bd9;color:#dbe9f5}.clan-freeze-notice strong{font-size:20px}.clan-freeze-notice p{font-size:14px;line-height:1.6;margin:10px 0}.clan-freeze-notice button{padding:11px 16px;background:#3c5270;border:1px solid #9bb4d366;color:#f1f5ff;border-radius:7px;cursor:pointer}.clan-activity-rule{font-size:13px;line-height:1.5;color:#aeb9cd;margin-bottom:18px}</style>
+<style scoped>
+.couture-surface { isolation:isolate; }.clan-freeze-notice{padding:20px 24px;margin-bottom:20px;border:1px solid #7ca4c866;border-radius:10px;background:#172c3bd9;color:#dbe9f5}.clan-freeze-notice strong{font-size:20px}.clan-freeze-notice p{font-size:14px;line-height:1.6;margin:10px 0}.clan-freeze-notice button{padding:11px 16px;background:#3c5270;border:1px solid #9bb4d366;color:#f1f5ff;border-radius:7px;cursor:pointer}.clan-activity-rule{font-size:13px;line-height:1.5;color:#aeb9cd;margin-bottom:18px}</style>

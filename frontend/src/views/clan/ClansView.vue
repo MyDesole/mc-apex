@@ -9,11 +9,11 @@
 <template v-else>
 <div class="ce-labels"><span>Место</span><span></span><span>Клан</span><span>Участники</span><span>Герб</span><span>Сила</span><span></span></div>
 <div class="ce-table">
-<article v-for="clan in clans" :key="clan.id" class="ce-row" :class="lighting(clan).class" :data-place="clan.position" :style="{'--clan':accent(clan),'--clan-color':lighting(clan).style?.['--hl-color'],...lighting(clan).style}">
+<article v-for="clan in clans" :key="clan.id" class="ce-row couture-surface" :class="lighting(clan).class" :data-place="clan.position" :style="{'--clan':accent(clan),'--clan-color':lighting(clan).style?.['--hl-color'],...lighting(clan).style}"><ClanCoutureDecor :cosmetics="clan.style?.cosmetics" compact />
 <div v-if="lighting(clan).color" class="clan-effect" aria-hidden="true"><div class="clan-effect-bg"/><div class="clan-effect-glow"/><div class="clan-effect-shimmer"/></div><div class="ce-main"><span class="ce-place">{{ String(clan.position).padStart(2,'0') }}</span><RouterLink :to="isMine(clan)?'/my-clan':`/clans/${clan.id}`" class="ce-logo"><img v-if="clan.avatar_url" :src="clan.avatar_url" :alt="clan.name" loading="lazy" /><span v-else>{{ clan.tag?.slice(0,2) }}</span></RouterLink>
 <RouterLink class="ce-identity" :to="isMine(clan)?'/my-clan':`/clans/${clan.id}`"><span class="ce-tag" :style="{color:clan.style?.tag_color || accent(clan)}">[{{ clan.tag }}]<i v-if="isMine(clan)">Мой клан</i></span><strong>{{ clan.name }}</strong><small>{{ clan.is_open?'Открытый набор':'По приглашению' }}</small></RouterLink>
 <button type="button" class="ce-members" :aria-label="`Показать состав ${clan.name}`" :aria-expanded="expanded===clan.id" @click="toggle(clan)"><span v-for="m in (clan.members||[]).slice(0,5)" :key="m.id" class="ce-brick" :title="m.username"><PlayerHead :user="m" :size="28" /></span><span v-if="clan.members_count>5" class="ce-more">+{{ clan.members_count-5 }}</span><span v-if="!clan.members?.length" class="ce-muted">Состав пуст</span></button>
-<span class="ce-crest"><ClanCrest :emblem="clan.style?.emblem?.key" :size="43" /></span><strong class="ce-power">{{ clan.power }}</strong><button type="button" class="ce-expand" :aria-expanded="expanded===clan.id" :aria-label="`Состав ${clan.name}`" @click="toggle(clan)"><span :class="{'is-open':expanded===clan.id}">⌄</span></button>
+<span class="ce-crest"><ClanCrest :effect="clan.style?.cosmetics?.crest_effect" :emblem="clan.style?.emblem?.key" :size="43" /></span><strong class="ce-power">{{ clan.power }}</strong><button type="button" class="ce-expand" :aria-expanded="expanded===clan.id" :aria-label="`Состав ${clan.name}`" @click="toggle(clan)"><span :class="{'is-open':expanded===clan.id}">⌄</span></button>
 </div>
 <section v-if="expanded===clan.id" class="ce-details" :aria-label="`Участники ${clan.name}`"><div class="ce-facts"><span><small>Глава клана</small><b>{{ clan.leader?.username || '—' }}</b></span><span><small>Уровень</small><b>{{ clan.level }}</b></span><span><small>Клановые войны</small><b>{{ clan.wins }} побед · {{ clan.losses }} поражений</b></span><RouterLink :to="isMine(clan)?'/my-clan':`/clans/${clan.id}`">Страница клана</RouterLink></div><p v-if="clan.style?.motto" class="ce-motto">{{ clan.style.motto }}</p><div class="ce-roster"><RouterLink v-for="m in clan.members" :key="m.id" :to="`/user/${m.username}`" :data-role="m.role"><PlayerHead :user="m" :size="32" /><span><strong>{{ m.username }}</strong><small>{{ roles[m.role] || 'Участник' }}</small></span></RouterLink></div></section>
 </article>
@@ -24,6 +24,7 @@
 </section>
 </template>
 <script setup>
+import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import { notifyError } from '@/utils/toast.js'
 import { computed, onMounted, onUnmounted, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

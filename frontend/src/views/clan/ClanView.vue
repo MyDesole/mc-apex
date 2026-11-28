@@ -1,4 +1,5 @@
 <script setup>
+import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import ClanCrest from '@/components/clan/ClanCrest.vue'
 /**
  * Публичная страница клана.
@@ -216,9 +217,10 @@ onMounted(load)
       <!-- ================= ОСНОВНАЯ КОЛОНКА ================= -->
       <div class="clan-col">
         <!-- Шапка -->
-        <header class="hero" :class="{ 'hero--cover': clan.cover_url }">
+        <header class="hero couture-surface" :class="{ 'hero--cover': clan.cover_url }">
+          <ClanCoutureDecor :cosmetics="clan.style?.cosmetics" />
           <div
-              v-if="clan.cover_url"
+              v-if="clan.cover_url && !clan.style?.cosmetics?.banner"
               class="hero__cover"
               :style="{ backgroundImage: `url(${clan.cover_url})` }"
               aria-hidden="true"
@@ -241,7 +243,7 @@ onMounted(load)
                 <template v-else>{{ clan.tag?.charAt(0) }}</template>
               </div>
               <span v-if="clan.style?.emblem" class="crest__emblem" :title="clan.style.emblem.title">
-                <ClanCrest :emblem="clan.style.emblem.key" :size="42" />
+                <ClanCrest :emblem="clan.style.emblem.key" :effect="clan.style?.cosmetics?.crest_effect" :size="42" />
               </span>
             </div>
 
