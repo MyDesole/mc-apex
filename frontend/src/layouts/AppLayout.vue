@@ -39,6 +39,27 @@ const sectionBackdrop = computed(() => ({ '/forum': 'forum', '/duels': 'duels', 
 const summitFlight = ref(false)
 const pageTransition = computed(() => summitFlight.value ? 'summit-page' : 'page')
 const menuOpen = ref(false)
+const accountMenuRoot = ref(null)
+const accountMenuPanel = ref(null)
+const accountMenuPosition = ref({})
+function positionAccountMenu() {
+  if (!menuOpen.value || !accountMenuRoot.value) return
+  const trigger = accountMenuRoot.value.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const viewLeft = viewport?.offsetLeft ?? 0
+  const viewTop = viewport?.offsetTop ?? 0
+  const width = viewport?.width ?? window.innerWidth
+  const height = viewport?.height ?? window.innerHeight
+  const menuWidth = Math.min(320, width - 20)
+  const left = width <= 600 ? viewLeft + 10 : Math.max(viewLeft + 10, Math.min(trigger.right - menuWidth, viewLeft + width - menuWidth - 10))
+  const top = Math.max(viewTop + 10, trigger.bottom + 10)
+  accountMenuPosition.value = { position: 'fixed', top: `${top}px`, left: `${left}px`, right: 'auto', width: `${menuWidth}px`, maxHeight: `${Math.max(0, viewTop + height - top - 10)}px` }
+}
+function toggleAccountMenu() {
+  mobileMenuOpen.value = false
+  menuOpen.value = !menuOpen.value
+}
+watch(menuOpen, open => { if (open) positionAccountMenu() })
 const guide = useGuideStore()
 
 /** Открыть путеводитель из меню — даже если его скрывали. */
@@ -167,15 +188,16 @@ watch(() => route.fullPath, () => {
 })
 
 function onResize() {
+  positionAccountMenu()
   if (window.innerWidth > (auth.isAuthenticated ? 1280 : 960)) {
     mobileMenuOpen.value = false
   }
 }
 
 function onClickOutside(e) {
-  if (!e.target.closest('.user-menu')) {
-    menuOpen.value = false
-  }
+  const path = e.composedPath?.() ?? []
+  const inside = element => element && (path.includes(element) || (e.target instanceof Node && element.contains(e.target)))
+  if (!inside(accountMenuRoot.value) && !inside(accountMenuPanel.value)) menuOpen.value = false
 }
 
 watch(latestMessage, (message) => {
@@ -214,7 +236,10 @@ onMounted(() => {
   chatInterval = setInterval(loadChatUnread, 60000)
 
   window.addEventListener('resize', onResize)
-  document.addEventListener('click', onClickOutside)
+  document.addEventListener('pointerdown', onClickOutside, true)
+  document.addEventListener('click', onClickOutside, true)
+  window.visualViewport?.addEventListener('resize', positionAccountMenu)
+  window.visualViewport?.addEventListener('scroll', positionAccountMenu)
   document.addEventListener('keydown', closeMenusOnEscape)
 })
 
@@ -223,7 +248,10 @@ onUnmounted(() => {
   if (chatInterval) clearInterval(chatInterval)
 
   window.removeEventListener('resize', onResize)
-  document.removeEventListener('click', onClickOutside)
+  document.removeEventListener('pointerdown', onClickOutside, true)
+  document.removeEventListener('click', onClickOutside, true)
+  window.visualViewport?.removeEventListener('resize', positionAccountMenu)
+  window.visualViewport?.removeEventListener('scroll', positionAccountMenu)
   document.removeEventListener('keydown', closeMenusOnEscape)
 
   document.body.style.overflow = ''
@@ -238,6 +266,7 @@ function closeMenusOnEscape(event) {
 }
 
 function toggleMobile() {
+  menuOpen.value = false
   mobileMenuOpen.value = !mobileMenuOpen.value
 }
 
@@ -274,7 +303,7 @@ watch(mobileMenuOpen, (open) => {
 
         <!-- ЛОГО -->
         <RouterLink to="/" class="brand" aria-label="APEX TIERS — главная">
-          <img class="brand-logo" src="/favicon-round.svg?v=2" alt="" width="36" height="36" />
+          <img class="brand-logo" :src="'/favicon-round.svg?v=2'" alt="" width="36" height="36" />
 
           <span class="brand-text">
             <span class="brand-main">APEX</span>
@@ -416,12 +445,13 @@ watch(mobileMenuOpen, (open) => {
             </RouterLink>
 
             <!-- ПРОФИЛЬ -->
-            <div class="user-menu">
+            <div ref="accountMenuRoot" class="user-menu">
 
               <button
+                  type="button"
                   class="user-button"
                   :aria-expanded="menuOpen" aria-controls="site-user-menu" aria-label="Меню аккаунта"
-                  @click.stop="menuOpen = !menuOpen"
+                  @click.stop="toggleAccountMenu"
               >
 
                 <!-- На телефоне кнопки клана нет — «есть дела в клане» точкой здесь -->
@@ -477,8 +507,9 @@ watch(mobileMenuOpen, (open) => {
               </button>
 
               <!-- ВЫПАДАЮЩЕЕ МЕНЮ -->
+              <Teleport to="body">
               <Transition name="dropdown">
-                <div v-if="menuOpen" id="site-user-menu" class="dropdown">
+                <div v-if="menuOpen" ref="accountMenuPanel" id="site-user-menu" class="dropdown account-dropdown" :style="accountMenuPosition">
 
                   <RouterLink to="/profile" class="dropdown-head" @click="menuOpen = false">
                     <span class="dropdown-avatar">
@@ -658,6 +689,7 @@ watch(mobileMenuOpen, (open) => {
 
                 </div>
               </Transition>
+              </Teleport>
 
             </div>
 

@@ -54,3 +54,9 @@
 @media(max-width:600px) { .header-inner { width:calc(100% - 24px); gap:8px; } .brand { gap:8px; } .brand-logo { width:32px; height:32px; } .brand-main { font-size:16px; } .header-actions :deep(.coin-badge) { padding:0 5px; width:34px; min-width:34px; justify-content:center; } .header-actions :deep(.coin-badge__content) { display:none; } .header-action { width:32px; height:34px; } .user-menu { margin-left:0; padding-left:5px; } .user-button { gap:4px; padding:3px; min-height:34px; } .user-button .chevron { display:none; } .register-button { padding:8px 10px; font-size:11px; } }
 @media(max-width:380px) { .header-inner { width:calc(100% - 16px); gap:6px; } .header-actions { gap:3px; } .register-button { display:inline-flex; } .brand-text { display:none; } }
 @media(prefers-reduced-transparency:reduce) { .site-header { background:#10111c; backdrop-filter:none; -webkit-backdrop-filter:none; } }
+
+.account-dropdown{z-index:1100;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.account-dropdown :is(a,button):focus-visible{outline:2px solid #ad8fe2;outline-offset:2px}
+.user-button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;flex-shrink:0}
+.user-button>*{pointer-events:none}
+@media(hover:none),(pointer:coarse){.user-button{min-width:44px;min-height:44px;justify-content:center}.user-button:hover{transform:none}.account-dropdown .dropdown-item{min-height:44px}}
