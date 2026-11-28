@@ -17,6 +17,8 @@ import '@/game/battleSkin.css'
 const route = useRoute()
 const router = useRouter()
 
+const EchoCampaign = defineAsyncComponent(() => import('@/game/echo/EchoCampaign.vue'))
+
 const FarmView = defineAsyncComponent(() => import('@/views/pets/FarmView.vue'))
 const HouseScene = defineAsyncComponent(() => import('@/game/HouseScene.vue'))
 const ExpeditionScene = defineAsyncComponent(() => import('@/game/ExpeditionScene.vue'))
@@ -150,6 +152,13 @@ function enter(place) {
   }, 420)
 }
 
+function storyNavigate(id) {
+  const place = PLACES.find((p) => p.id === id)
+  if (!place) return
+  if (place.loc === 'citadel' && !citadelOpen.value) return travel('citadel')
+  enter(place)
+}
+
 function leave() {
   router.replace({ query: locQuery(open.value?.loc) })
   // Вышли на улицу — значки могли измениться
@@ -186,6 +195,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world">
+    <EchoCampaign :place="openId" @navigate="storyNavigate" />
     <div :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
       <!-- Небо и холмы -->
       <div class="w-sky" aria-hidden="true">

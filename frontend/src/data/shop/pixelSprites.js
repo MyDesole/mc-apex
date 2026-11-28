@@ -1,3 +1,4 @@
+import { ECHO_STORY_SPRITES } from './echoStorySprites.js'
 import { DUNGEON_SPRITES } from './dungeonSprites.js'
 import { CLASSIC_SPRITES } from './classicSprites.js'
 import { GEAR_SPRITES } from './gearSprites.js'
@@ -12,6 +13,7 @@ import { NEW_PET_SPRITES } from './newPetSprites.js'
  */
 
 export const PIXEL_SPRITES = {
+    ...ECHO_STORY_SPRITES,
     /* =====================================================
        ПОДЗЕМЕЛЬЯ: мобы и боссы
        ===================================================== */
