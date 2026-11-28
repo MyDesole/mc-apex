@@ -19,6 +19,7 @@ import CommandPalette from '@/components/core/CommandPalette.vue'
 import ReportDialog from '@/components/core/ReportDialog.vue'
 import SiteFooter from '@/components/core/SiteFooter.vue'
 import MountainBackdrop from '@/components/core/MountainBackdrop.vue'
+import SectionBackdrop from '@/components/core/SectionBackdrop.vue'
 import SiteAnnouncement from '@/components/core/SiteAnnouncement.vue'
 import { useCommandPalette, paletteShortcut } from '@/composables/core/useCommandPalette.js'
 import { startSitePresence, stopSitePresence } from '@/composables/chat/presence.js'
@@ -33,6 +34,7 @@ const { startBlink, stopBlink } = useTitleBlink()
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+const sectionBackdrop = computed(() => ({ '/forum': 'forum', '/duels': 'duels', '/tournaments': 'tournaments' })[route.path.replace(/\/$/, '')] ?? null)
 
 const summitFlight = ref(false)
 const pageTransition = computed(() => summitFlight.value ? 'summit-page' : 'page')
@@ -245,9 +247,10 @@ watch(mobileMenuOpen, (open) => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
+  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--section-art': Boolean(sectionBackdrop), 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
 
     <MountainBackdrop @flight="summitFlight = $event" />
+    <SectionBackdrop v-if="sectionBackdrop" :scene="sectionBackdrop" />
 
     <VerifyEmailBanner v-if="auth.isAuthenticated" />
 
