@@ -22,7 +22,7 @@ class LunarShadowCollectionSeeder extends Seeder
             ['card','Карточка «Ночные крылья»','card_theme','Холодный перламутр, созвездия и тонкие серебряные линии.'],
             ['trail','След «Звёздная нить»','cursor_trail','Тонкие серебряные искры и редкие четырёхлучевые звёзды за курсором.'],
             ['scene','Фон скина «Лунная роща»','skin_backdrop','Ночная роща, серебряные бабочки и спокойный центр для 3D-скина.'],
-            ['entrance','Появление «Тихий взмах»','profile_entrance','Серебристая лента, лёгкий взмах крыльев и короткая россыпь звёзд.'],
+            ['entrance','Появление «Лунный звездопад»','profile_entrance','Три волны ярких серебристых метеоров, крупные звёзды и длинные лиловые шлейфы.'],
         ];
 
         DB::transaction(function () use ($parts) {
@@ -40,6 +40,10 @@ class LunarShadowCollectionSeeder extends Seeder
                     'metadata'=>['collection'=>'lunar_shadow','bundle_only'=>true,'icon'=>'sparkles','color'=>'#c3b7e5'],
                 ]);
             }
+            ShopItem::where('slug','lunar-shadow-entrance')->update([
+                'name'=>'Появление «Лунный звездопад»',
+                'description'=>'Три волны ярких серебристых метеоров, крупные звёзды и длинные лиловые шлейфы.',
+            ]);
             $slugs = array_map(fn($part) => 'lunar-shadow-'.$part[0], $parts);
             $description = 'Десять эксклюзивных предметов: серебряные бабочки, звездопад, звёздная нить, лунная роща для скина и появление профиля. По отдельности не продаются. 15% с покупки получает lovekolol.';
             $bundle = ShopItem::firstOrCreate(['slug'=>'bundle-lunar-shadow'],[
