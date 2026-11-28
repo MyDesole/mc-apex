@@ -46,6 +46,7 @@ const clan = computed(() => data.value?.clan)
 const permissions = computed(() => data.value?.my_permissions ?? {})
 
 const isLeader = computed(() => data.value?.my_role === 'leader')
+const myRoleLabel = computed(() => ({ leader: 'Лидер', officer: 'Офицер', member: 'Участник' }[data.value?.my_role] || 'Участник'))
 
 // Сколько всего участников: подсказывает, можно ли распустить клан
 const membersCount = computed(() => data.value?.stats?.members ?? 0)
@@ -234,7 +235,7 @@ onMounted(load)
                     <circle cx="12" cy="7" r="4" />
                   </svg>
 
-                  {{ isLeader ? 'Лидер' : 'Участник' }}
+                  {{ myRoleLabel }}
                 </span>
 
                 <span class="identity-separator"></span>
