@@ -15,7 +15,6 @@ import TierTestBanner from '@/components/tiers/TierTestBanner.vue'
 import GuideCoach from '@/components/guide/GuideCoach.vue'
 import { useGuideStore } from '@/stores/core/guide.js'
 import NotificationToast from '@/components/notifications/NotificationToast.vue'
-import BrandCube from '@/components/core/BrandCube.vue'
 import CommandPalette from '@/components/core/CommandPalette.vue'
 import ReportDialog from '@/components/core/ReportDialog.vue'
 import SiteFooter from '@/components/core/SiteFooter.vue'
@@ -271,8 +270,8 @@ watch(mobileMenuOpen, (open) => {
         </button>
 
         <!-- ЛОГО -->
-        <RouterLink to="/" class="brand">
-          <BrandCube class="brand-cube" />
+        <RouterLink to="/" class="brand" aria-label="APEX TIERS — главная">
+          <img class="brand-logo" src="/favicon-round.svg?v=2" alt="" width="36" height="36" />
 
           <span class="brand-text">
             <span class="brand-main">APEX</span>
@@ -281,37 +280,31 @@ watch(mobileMenuOpen, (open) => {
         </RouterLink>
 
         <!-- НАВИГАЦИЯ -->
-        <nav class="main-nav">
+        <nav class="main-nav" aria-label="Основные разделы">
 
           <RouterLink to="/" class="nav-link">
-            <span class="nav-icon">⌂</span>
             <span>Главная</span>
           </RouterLink>
 
           <RouterLink to="/players" class="nav-link">
-            <span class="nav-icon">♙</span>
             <span>Рейтинг</span>
           </RouterLink>
 
           <RouterLink to="/clans" class="nav-link">
-            <span class="nav-icon">♜</span>
             <span>Кланы</span>
           </RouterLink>
 
           <RouterLink to="/forum" class="nav-link">
-            <span class="nav-icon">✉</span>
             <span>Форум</span>
           </RouterLink>
 
-          <RouterLink to="/duels" class="nav-link"><span class="nav-icon">⚔</span><span>Режимы</span></RouterLink>
+          <RouterLink to="/duels" class="nav-link"><span>Режимы</span></RouterLink>
 
           <RouterLink to="/tournaments" class="nav-link">
-            <span class="nav-icon">♛</span>
             <span>Турниры</span>
           </RouterLink>
 
           <RouterLink to="/news" class="nav-link">
-            <span class="nav-icon">▤</span>
             <span>Новости</span>
           </RouterLink>
 
@@ -374,7 +367,7 @@ watch(mobileMenuOpen, (open) => {
             <RouterLink
                 to="/messages"
                 class="header-action"
-                title="Сообщения"
+                title="Сообщения" aria-label="Сообщения"
             >
               <svg
                   viewBox="0 0 24 24"
@@ -399,7 +392,7 @@ watch(mobileMenuOpen, (open) => {
             <RouterLink
                 to="/notifications"
                 class="header-action"
-                title="Уведомления"
+                title="Уведомления" aria-label="Уведомления"
             >
               <svg
                   viewBox="0 0 24 24"
@@ -845,4 +838,5 @@ watch(mobileMenuOpen, (open) => {
 
 <style scoped>
 @import "@/layouts/AppLayout.css";
+@import "@/layouts/HeaderPolish.css";
 </style>
