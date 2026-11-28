@@ -10,11 +10,12 @@ const props = defineProps({
   clan: { type: Object, required: true },
   // compact — для карточек в списке: без текста набора
   compact: { type: Boolean, default: false },
+  hideEmblem: { type: Boolean, default: false },
 })
 
 const style = computed(() => props.clan?.style ?? null)
 
-const visible = computed(() => Boolean(style.value?.emblem || style.value?.motto || style.value?.theme))
+const visible = computed(() => Boolean(style.value?.motto || (!props.compact && style.value?.recruit_text) || (!props.hideEmblem && (style.value?.emblem || style.value?.theme))))
 
 const gradient = computed(() => {
   const t = style.value?.theme
@@ -31,11 +32,11 @@ const border = computed(() => {
 
 <template>
   <div v-if="visible" class="cstyle" :class="{ 'cstyle--compact': compact }" :style="compact ? { background: gradient, borderColor: border } : null">
-    <ClanCrest v-if="style.emblem" :emblem="style.emblem.key" :effect="style.cosmetics?.crest_effect" :size="compact ? 30 : 44" />
-    <span v-if="style.emblem && compact && !style.motto" class="cstyle__label">{{ style.emblem.title }}</span>
+    <ClanCrest v-if="style.emblem && !hideEmblem" :emblem="style.emblem.key" :effect="style.cosmetics?.crest_effect" :size="compact ? 30 : 44" />
+    <span v-if="style.emblem && !hideEmblem && compact && !style.motto" class="cstyle__label">{{ style.emblem.title }}</span>
     <span v-if="style.motto" class="cstyle__motto">«{{ style.motto }}»</span>
     <span v-if="!compact && style.recruit_text" class="cstyle__recruit">
-      🔎 {{ style.recruit_text }}
+      {{ style.recruit_text }}
       <template v-if="style.min_rating > 0"> · от {{ style.min_rating }} очков рейтинга</template>
     </span>
   </div>

@@ -18,6 +18,7 @@ import ClanTreasuryTab from '@/components/clan/tabs/ClanTreasuryTab.vue'
 import ClanEditModal from '@/components/clan/dialogs/ClanEditModal.vue'
 import TabTransition from '@/components/core/TabTransition.vue'
 import ClanStyleBar from '@/components/clan/ClanStyleBar.vue'
+import ClanCrest from '@/components/clan/ClanCrest.vue'
 import ClanStyleDialog from '@/components/clan/dialogs/ClanStyleDialog.vue'
 import ClanInviteDialog from '@/components/clan/dialogs/ClanInviteDialog.vue'
 
@@ -196,12 +197,12 @@ onMounted(load)
             <!-- Identity -->
             <div class="identity-content">
 
-              <h1 class="clan-name">
-                <span class="clan-tag" :style="clan.style?.tag_color ? { color: clan.style.tag_color } : null">[{{ clan.tag }}]</span>
-                {{ clan.name }}
-              </h1>
-
-              <ClanStyleBar :clan="clan" />
+              <span class="clan-tag" :style="clan.style?.tag_color ? { color: clan.style.tag_color } : null">[{{ clan.tag }}]</span>
+              <div class="clan-title-row">
+                <h1 class="clan-name">{{ clan.name }}</h1>
+                <ClanCrest v-if="clan.style?.emblem" :emblem="clan.style.emblem.key" :effect="clan.style?.cosmetics?.crest_effect" :size="36" class="clan-title-emblem" />
+              </div>
+              <ClanStyleBar :clan="clan" hide-emblem />
               <p v-if="isLeader && !clan.style?.emblem && !clan.style?.motto" class="style-hint">
                 Оформите клан: эмблема, тема и девиз видны всем в списке кланов.
                 <button type="button" class="style-hint__btn" @click="showStyle = true">Настроить</button>
@@ -693,6 +694,7 @@ onMounted(load)
 <style scoped>
 @import "@/views/clan/MyClanView.css";
 @import "@/views/clan/MyClanStyleHint.css";
+@import "@/views/clan/MyClanIdentity.css";
 </style>
 
 <style scoped>
