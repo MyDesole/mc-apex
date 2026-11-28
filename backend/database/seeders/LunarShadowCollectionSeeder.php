@@ -33,7 +33,7 @@ class LunarShadowCollectionSeeder extends Seeder
             }
             ShopItem::firstOrCreate(['slug'=>'bundle-lunar-shadow'],[
                 'name'=>'Набор «Лунная тень»','description'=>'Восемь эксклюзивных предметов: серебряные бабочки, звездопад и звёздная нить за курсором. По отдельности не продаются. 15% с покупки получает lovekolol.',
-                'type'=>ShopItem::TYPE_BUNDLE,'effect_value'=>'lunar_shadow','price'=>65000,'rarity'=>'legendary','is_active'=>true,'is_repeatable'=>false,'is_consumable'=>false,'sort_order'=>-20,
+                'type'=>ShopItem::TYPE_BUNDLE,'effect_value'=>'lunar_shadow','price'=>65000,'rarity'=>'legendary','is_active'=>true,'is_repeatable'=>false,'is_consumable'=>false,'sort_order'=>0,
                 'metadata'=>['theme'=>'lunar_shadow','mood'=>'Только в наборе','icon'=>'sparkles','color'=>'#c3b7e5','fixed_price'=>true,
                     'items'=>array_map(fn($part)=>'lunar-shadow-'.$part[0],$parts),
                     'royalty'=>['user_id'=>$author->id,'username'=>'lovekolol','basis_points'=>1500]],
