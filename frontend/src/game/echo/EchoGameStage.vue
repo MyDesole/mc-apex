@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 import EchoPortrait from './EchoPortrait.vue'
 import {gameSceneArt} from './gameSceneArt.js'
-const props=defineProps({film:String,art:String,actor:String,echo:String,echoVisible:Boolean,memory:Boolean,weather:String})
+const props=defineProps({place:String,film:String,art:String,actor:String,echo:String,echoVisible:Boolean,memory:Boolean,weather:String})
 const image=computed(()=>gameSceneArt(props))
 </script>
 <template><div class="echo-game-stage" :class="{'is-memory':memory}" aria-hidden="true"><Transition name="game-backdrop"><img :key="image" class="echo-game-stage__art" :src="image" alt="" decoding="async"/></Transition><div class="echo-game-stage__light"/><div class="echo-game-stage__motes"><i v-for="n in 9" :key="n" :style="{'--x':n*37%95+'%','--y':n*17%88+'%','--delay':-n*1.2+'s'}"/></div><div class="echo-game-stage__cast"><Transition name="game-character"><EchoPortrait v-if="actor" :key="actor" :person="actor" :size="300" class="echo-game-stage__person"/></Transition><EchoPortrait v-if="echoVisible" :person="echo||'echo'" :size="210" class="echo-game-stage__echo"/></div></div></template>

@@ -77,7 +77,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
   <header class="room__top"><button type="button" class="room__exit" aria-label="Выйти на карту квартала" :disabled="busy" @click="close">← На улицу</button><div class="room__sign">{{selected.title}}</div><div class="room__wallet"><span class="w-chip">₳ {{fmt(props.wallet?.coins)}}</span></div></header>
   <div class="room__wall" aria-hidden="true"><i v-for="n in 6" :key="n"/></div>
   <div class="room__body"><div class="quarter-room__content">
-   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" :style="{backgroundImage:`url(/images/world/game/${({post:'post',pump:'forge',garden:'shelter',bell:'mill',dock:'prison'})[selected.key]}-v1.webp)`}" aria-hidden="true">
+   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" :style="{backgroundImage:`url(/images/world/game/${({post:'post',pump:'forge',garden:'shelter',bell:'mill',dock:'prison'})[selected.key]}-v2.webp)`}" aria-hidden="true">
     <div class="quarter-interior__window"/><div class="quarter-interior__floor"/>
     <template v-if="selected.key==='post'"><div class="quarter-post-shelves"><i v-for="n in 12" :key="n"/></div><div class="quarter-desk"><i/><b/></div><div class="quarter-sack"/></template>
     <template v-else-if="selected.key==='pump'"><div class="quarter-pipe quarter-pipe--a"/><div class="quarter-pipe quarter-pipe--b"/><div class="quarter-pump-wheel" :class="{'is-running':state.drained}"><i/><b/></div><div class="quarter-machine"><i/><i/></div></template>

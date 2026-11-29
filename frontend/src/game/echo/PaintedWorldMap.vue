@@ -12,12 +12,12 @@ const route=computed(()=>goal.value?`M 50 94 L 50 66 L ${goal.value.x} 66 L ${go
 const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
 </script>
 <template>
- <section class="painted-world" :class="{'is-interior':entering}" :aria-label="loc==='citadel'?'Карта Цитадели':'Карта Деревни'">
+ <section class="painted-world" :class="{'is-interior':entering,'is-village':loc==='village'}" :aria-label="loc==='citadel'?'Карта Цитадели':'Карта Деревни'">
   <header class="painted-world__bar"><span class="painted-world__brand"><img src="/favicon-round.svg" alt="" width="27" height="27"/>APEX <small>МИР</small></span><h1>{{loc==='citadel'?'Цитадель':'Деревня'}}</h1><button class="painted-world__menu-button" type="button" :aria-expanded="menu" @click="menu=!menu">Места</button><div class="painted-world__wallet"><span title="ApexCoin">₳ {{fmt(world?.coins)}}</span><span title="Рубли">₽ {{fmt(world?.rubles)}}</span><span title="Жетоны удачи">Жетоны {{fmt(world?.tokens)}}</span></div></header>
   <nav v-if="menu" class="painted-world__menu" aria-label="Места на карте"><button v-for="place in places" :key="place.id" type="button" @click="menu=false;emit('enter',place)">{{place.name}}</button></nav>
   <div class="painted-world__viewport">
    <div class="painted-world__map">
-    <img class="painted-world__art" :src="`/images/world/game/${loc==='citadel'?'citadel':'village'}-v1.webp`" alt="" fetchpriority="high" draggable="false"/>
+    <img class="painted-world__art" :src="`/images/world/game/${loc==='citadel'?'citadel-v1':'village-v2'}.webp`" alt="" fetchpriority="high" draggable="false"/>
     <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>
     <svg v-if="goal" class="painted-world__route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="route"/></svg>
     <button v-for="place in places" :key="place.id" type="button" :data-world-place="place.id" class="painted-world__place" :class="{'is-target':target===place.id,'is-entering':entering===place.id,'is-locked':place.id==='personal'&&world&&!world.personal_unlocked}" :style="{left:place.x+'%',top:place.y+'%'}" :title="place.hint" :aria-label="place.name" @click="emit('enter',place)"><i v-if="target===place.id" class="painted-world__pin" aria-label="Цель сюжетной задачи"/><span>{{place.name}}<b v-if="badge(place)">{{badge(place)}}</b></span></button>

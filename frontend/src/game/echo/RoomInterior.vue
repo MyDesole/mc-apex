@@ -28,7 +28,7 @@ watch(()=>props.place.id,()=>station.value=null)
 onBeforeUnmount(()=>{emit('workspace-change',false);lastOpener.value=null})
 </script>
 <template><section class="world-interior immersive-interior" :class="['interior-'+place.id,station?'station-'+station:'',{'is-talking':talk.active,'has-workspace':!!station}]" :style="{'--interior-art':`url(${gameRoomArt(place.id)})`}" @keydown="keys">
- <div v-if="talk.active" class="room-workspace__talk"><EchoGameStage :actor="talk.actor" :echo="talk.echo" :echo-visible="talk.echoVisible" :art="place.loc==='citadel'?'forge':'village'"/></div>
+ <div v-if="talk.active" class="room-workspace__talk"><EchoGameStage :place="place.id" :actor="talk.actor" :echo="talk.echo" :echo-visible="talk.echoVisible" :art="place.loc==='citadel'?'forge':'village'"/></div>
  <div v-if="place.id==='farm'" v-show="!talk.active" class="farm-live"><div class="farm-live__tools"><button type="button" @click="emit('journal')">Журнал</button><button v-if="encounters?.length" type="button" :title="encounters[0].npc" @click="emit('meet',encounters[0])">Разговор</button></div><slot/></div>
  <div v-else-if="!talk.active" class="room-stage"  :inert="station?true:null" :aria-hidden="station?'true':undefined">
   <img class="room-stage__art" :src="gameRoomArt(place.id)" alt="" fetchpriority="high" draggable="false"/>
