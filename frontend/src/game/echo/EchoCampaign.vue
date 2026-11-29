@@ -1,8 +1,10 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
+
+const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
 const props = defineProps({ place: { type: String, default: null }, initialEdition: { type: String, default: 'season' } })
 const emit = defineEmits(['navigate', 'world-change'])
@@ -381,6 +383,7 @@ onBeforeUnmount(() => {
           <footer><button type="button" :disabled="busy" @click="activity = null; answers = []; error = ''">Вернуться позже</button><button type="button" class="echo-primary" :disabled="busy || !answers.length" @click="solveActivity">{{ busy ? 'Проверяем…' : activity.data.type === 'inspect' ? 'Записать наблюдения' : 'Проверить результат' }}</button></footer>
           <p class="echo-help">Можно пробовать снова. Ошибка не отнимет монеты, предметы или пройденные главы.</p>
         </main>
+        <EchoExpeditions v-else-if="tab === 'expeditions' && edition !== 'legacy'" @back="tab = 'chapters'" />
         <template v-else-if="scene">
           <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
             <Transition name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
@@ -427,7 +430,7 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>
               <div class="echo-page__title"><p class="echo-eyebrow">Глава {{ selected }} из {{ total }} {{ currentCard?.completed ? '· пройдена' : '' }}</p><h2>{{ currentCard?.title }}</h2><p v-if="currentChapter">{{ state.subtitle }}</p></div>
-              <nav class="echo-tabs" aria-label="Разделы журнала"><button type="button" :class="{ 'is-active': tab === 'chapters' }" @click="tab = 'chapters'">Глава</button><button type="button" :class="{ 'is-active': tab === 'evidence' }" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'side' }" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'world' }" @click="tab = 'world'">Состояние мира</button></nav>
+              <nav class="echo-tabs" aria-label="Разделы журнала"><button v-if="edition !== 'legacy'" type="button" @click="tab = 'expeditions'">Вылазки</button><button type="button" :class="{ 'is-active': tab === 'chapters' }" @click="tab = 'chapters'">Глава</button><button type="button" :class="{ 'is-active': tab === 'evidence' }" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'side' }" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'world' }" @click="tab = 'world'">Состояние мира</button></nav>
 
               <template v-if="tab === 'side'">
                 <p class="echo-muted">Личные истории открываются по ходу глав. Работы Брана, Савы и Вель нужны для независимого резерва; все восемь историй могут открыть ещё один путь.</p>
