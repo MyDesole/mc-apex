@@ -11,6 +11,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
+import FarmWorld from '@/game/FarmWorld.vue'
 import PageLoader from '@/components/core/PageLoader.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
@@ -299,6 +300,7 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
       </div>
 
       <div class="farm__hud">
+        <button v-if="!only && scene==='common'" type="button" class="game-btn" @click="scene='personal'">Личная ферма →</button>
         <span class="hud-chip"><AppIcon name="coin" :size="14" />{{ fmt(scene === 'common' ? (farm?.balance ?? 0) : (personal?.balance ?? 0)) }}</span>
         <span v-if="scene === 'personal' && personal?.unlocked" class="hud-chip hud-chip--ruble" title="Рубли: падают только в Рублёвых копях, тратятся на ускорения">₽ {{ fmt(personal.rubles) }}</span>
         <template v-if="scene === 'common' && farm">
@@ -315,49 +317,10 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
     </p>
     <p v-if="notice" class="farm__msg">{{ notice }}</p>
 
-    <!-- ================= Общая ферма ================= -->
-    <section v-if="scene === 'common'" class="field">
-      <PageLoader v-if="!farm" />
-
-      <template v-else>
-        <div class="field__grass">
-          <p v-if="!pens.length" class="field__empty">Загоны пусты — скоро появятся новые питомцы.</p>
-
-          <button
-              v-for="(pet, i) in pens"
-              :key="pet.id"
-              type="button"
-              class="pen"
-              :class="{
-              'pen--ready': isReady(pet) && !pet.reserved,
-              'pen--taken': pet.reserved && !pet.mine,
-              'pen--mine': pet.mine,
-              'is-open': selected === pet.id,
-            }"
-              :style="{ ...pen(pet, i), '--tier': tierColor[pet.tier] }"
-              @click="selected = selected === pet.id ? null : pet.id"
-          >
-            <span class="pen__fence" aria-hidden="true" />
-            <span class="pen__walker">
-              <PetFigure :species="pet.species" :traits="pet.traits" :size="62" />
-            </span>
-            <span class="pen__shadow" aria-hidden="true" />
-            <i v-if="isReady(pet) && !pet.reserved" class="pen__spark" aria-hidden="true" />
-            <span class="pen__plank">
-              <b>{{ pet.name.replace('Питомец ', '').replace(/[«»]/g, '') }}</b>
-              <small v-if="pet.reserved">{{ pet.mine ? 'Твоя бронь' : 'Занят' }}</small>
-              <small v-else-if="!isReady(pet)"><CountdownText :to="pet.ready_at" /></small>
-              <small v-else>{{ fmt(pet.price) }} ₳</small>
-            </span>
-            <span v-if="!isReady(pet)" class="pen__grow"><i :style="{ width: growth(pet) * 100 + '%' }" /></span>
-          </button>
-        </div>
-
-        <!-- Табличка выбранного питомца -->
-        <transition name="board">
-          <aside v-if="current" class="board">
+    <FarmWorld v-if="scene==='common'" :pets="pens" :selected="selected" :loading="!farm" :now="now" @select="selected=$event" @close="selected=null">
+     <template #detail>          <div v-if="current" class="board">
             <button type="button" class="board__x" aria-label="Закрыть" @click="selected = null">×</button>
-            <div class="board__stage"><PetFigure :species="current.species" :traits="current.traits" :size="96" /></div>
+            <div class="board__stage"><PetFigure :species="current.species" :traits="current.traits" :size="96" :backdrop="false" /></div>
             <div class="board__text">
               <h2>{{ current.name }}</h2>
               <p :style="{ color: tierColor[current.tier] }">{{ current.tier_name }}</p>
@@ -386,19 +349,9 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
                   @click="buy(current)"
               >{{ current.mine ? 'Доплатить' : 'Выкупить' }} · {{ fmt(current.to_pay) }} ₳</button>
             </div>
-          </aside>
-        </transition>
-
-        <p class="field__hint">
-          Нажми на питомца в загоне. Бронь — задаток {{ Math.round(farm.deposit_share * 100) }}%, держится {{ farm.hold_hours }} ч,
-          потом слетает вместе с задатком. Выросшего можно купить сразу.
-        </p>
-      </template>
-
-      <button v-if="!only" type="button" class="signpost" @click="scene = 'personal'">
-        <span>Личная ферма</span><i aria-hidden="true">→</i>
-      </button>
-    </section>
+          </div></template>
+     <template #help><p>Нажми на питомца в загоне. Бронь — задаток {{Math.round((farm?.deposit_share||0)*100)}}%, держится {{farm?.hold_hours}} ч. Если не выкупить вовремя, бронь снимается, а задаток сгорает. Когда питомец вырастет, его можно выкупить. Цена и оставшееся время указаны в загоне.</p></template>
+    </FarmWorld>
 
     <!-- ================= Личная ферма ================= -->
     <section v-else class="field field--personal">

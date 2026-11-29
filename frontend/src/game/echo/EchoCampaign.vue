@@ -293,7 +293,7 @@ async function continueJourney(kind){
 function guide(place){emit('guide',place)}
 function reviewChapter(id){if(busy.value)return;scene.value=null;presentation.value='journal';tab.value='chapters';selected.value=id}
 async function openVillageJournal(key) { await openJournal(); if (alive) tab.value = key === 'lantern' ? 'expeditions' : 'side' }
-defineExpose({ meet, openVillageJournal, refresh: load })
+defineExpose({ openJournal, meet, openVillageJournal, refresh: load })
 
 function chooseEnding(key) { ending.value = key; confirmation.value = '' }
 

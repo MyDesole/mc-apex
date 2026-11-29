@@ -14,6 +14,7 @@ import PaintedWorldMap from '@/game/echo/PaintedWorldMap.vue'
 import '@/game/gameKit.css'
 import '@/game/battleSkin.css'
 import '@/game/worldInteriors.css'
+import '@/game/farmLive.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -211,7 +212,7 @@ onBeforeUnmount(() => {
 
 
         <div class="room__body">
-          <RoomInterior :place="open" :encounters="storyWorld.encounters" :talk="talkVisual" @workspace-change="interiorBusy=$event" @meet="storyController?.meet($event)"><component :is="open.view" :key="open.id" v-bind="open.props" /></RoomInterior>
+          <RoomInterior :place="open" :encounters="storyWorld.encounters" :talk="talkVisual" @workspace-change="interiorBusy=$event" @journal="storyController?.openJournal()" @meet="storyController?.meet($event)"><component :is="open.view" :key="open.id" v-bind="open.props" /></RoomInterior>
         </div>
 
         <div class="room__floor" aria-hidden="true" />

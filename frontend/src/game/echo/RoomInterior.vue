@@ -5,7 +5,7 @@ import EchoGameStage from './EchoGameStage.vue'
 import {gameRoomArt} from './gameSceneArt.js'
 import {INTERIOR_PROFILES} from './interiorProfiles.js'
 const props=defineProps({place:Object,encounters:Array,talk:Object})
-const emit=defineEmits(['meet','workspace-change'])
+const emit=defineEmits(['meet','workspace-change','journal'])
 const profile=computed(()=>INTERIOR_PROFILES[props.place.id]||{host:'oren',role:'Мир APEX',spots:[{key:'main',title:props.place.name,x:50,y:55}]})
 const station=ref(null),windowEl=ref(null),lastOpener=ref(null)
 const active=computed(()=>profile.value.spots.find(s=>s.key===station.value))
@@ -22,14 +22,15 @@ function keys(e){
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
 }
-watch(station,value=>emit('workspace-change',!!value),{immediate:true})
+watch([station,()=>props.place.id],([value,id])=>emit('workspace-change',id==='farm'||!!value),{immediate:true})
 watch(()=>props.talk.active,value=>{if(value)station.value=null})
 watch(()=>props.place.id,()=>station.value=null)
 onBeforeUnmount(()=>{emit('workspace-change',false);lastOpener.value=null})
 </script>
 <template><section class="world-interior immersive-interior" :class="['interior-'+place.id,station?'station-'+station:'',{'is-talking':talk.active,'has-workspace':!!station}]" :style="{'--interior-art':`url(${gameRoomArt(place.id)})`}" @keydown="keys">
  <div v-if="talk.active" class="room-workspace__talk"><EchoGameStage :actor="talk.actor" :echo="talk.echo" :echo-visible="talk.echoVisible" :art="place.loc==='citadel'?'forge':'village'"/></div>
- <div v-else class="room-stage" :inert="station?true:null" :aria-hidden="station?'true':undefined">
+ <div v-if="place.id==='farm'" v-show="!talk.active" class="farm-live"><div class="farm-live__tools"><button type="button" @click="emit('journal')">Журнал</button><button v-if="encounters?.length" type="button" :title="encounters[0].npc" @click="emit('meet',encounters[0])">Разговор</button></div><slot/></div>
+ <div v-else-if="!talk.active" class="room-stage"  :inert="station?true:null" :aria-hidden="station?'true':undefined">
   <img class="room-stage__art" :src="gameRoomArt(place.id)" alt="" fetchpriority="high" draggable="false"/>
   <div class="room-stage__shade"/><div class="room-stage__light" aria-hidden="true"/>
   <div class="room-stage__motes" aria-hidden="true"><i v-for="n in 9" :key="n" :style="{'--x':n*37%100+'%','--y':n*19%90+'%','--delay':-n*.9+'s'}"/></div>
@@ -39,7 +40,7 @@ onBeforeUnmount(()=>{emit('workspace-change',false);lastOpener.value=null})
   <nav class="room-stage__dock" aria-label="Действия в здании"><button v-for="spot in profile.spots" :key="spot.key" type="button" @click="open(spot)"><span>{{spot.title}}</span><i aria-hidden="true">↗</i></button><button v-for="person in (encounters||[]).slice(1)" :key="person.key" type="button" @click="emit('meet',person)">{{person.npc}} · разговор</button></nav>
   <p class="room-stage__hint">Нажми на предмет в комнате или выбери действие внизу</p>
  </div>
- <Transition name="room-window"><section v-show="station&&!talk.active" ref="windowEl" class="room-game-window" role="dialog" aria-modal="true" :aria-label="active?.title||place.name">
+ <Transition v-if="place.id!=='farm'" name="room-window"><section v-show="station&&!talk.active" ref="windowEl" class="room-game-window" role="dialog" aria-modal="true" :aria-label="active?.title||place.name">
   <header class="room-game-window__bar"><div><small>{{place.name}}</small><h2>{{active?.title||place.name}}</h2></div><nav aria-label="Разделы здания"><button v-for="spot in profile.spots" :key="spot.key" type="button" :aria-pressed="spot.key===station" @click="station=spot.key">{{spot.title}}</button></nav><button data-room-close type="button" aria-label="Вернуться в комнату" @click="close">×</button></header>
   <div class="room-workspace__content"><slot/></div>
  </section></Transition>

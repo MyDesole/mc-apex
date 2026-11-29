@@ -1,6 +1,6 @@
 const base='/images/world/game/'
-const rooms={expeditions:'camp-room',quests:'quest-room',museum:'museum-room',hall:'hall-room',academy:'academy-room',bag:'warehouse-room',pets:'shelter',farm:'farm-room',personal:'greenhouse-room',lavka:'shop-room',auction:'market-room',market:'market-room',gear:'forge',miner:'mine-room',arena:'arena-room',dungeon:'prison',raid:'prison'}
-export const gameRoomArt=place=>base+(rooms[place]||'post')+'-v1.webp'
+const rooms={expeditions:'camp-room',quests:'quest-room',museum:'museum-room',hall:'hall-room',academy:'academy-room',bag:'warehouse-room',pets:'shelter',farm:'farm-yard',personal:'greenhouse-room',lavka:'shop-room',auction:'auction-room',market:'market-room',gear:'forge',miner:'mine-room',arena:'arena-room',dungeon:'dungeon-room',raid:'rift-room'}
+export const gameRoomArt=place=>base+(rooms[place]||'camp-room')+'-v2.webp'
 export function gameSceneArt({film,art,actor}){
  const films={letters:'post',bowl:'shelter',evacuation:'archive',threshold:'prison',escape:'prison',wheel:'mill',light:'archive',release:'mill',guardian:'prison','guardian-rest':'mill'}
  const people={naya:'post',mart:'archive',ivar:'archive',lika:'shelter',tessa:'shelter',ruta:'shelter',bran:'forge',renar:'forge',vel:'prison',mira:'mill',oren:'mill',sava:'mill'}

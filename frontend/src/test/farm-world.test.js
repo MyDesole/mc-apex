@@ -1,0 +1,56 @@
+import {describe,it,expect} from 'vitest'
+import {mount,flushPromises} from '@vue/test-utils'
+import FarmWorld from '../game/FarmWorld.vue'
+import RoomInterior from '../game/echo/RoomInterior.vue'
+const pets=Array.from({length:25},(_,i)=>({id:i+1,name:'Питомец '+(i+1),price:4000,species:'cat',ready_at:'2026-01-01'}))
+const global={stubs:{PetFigure:true,CountdownText:true,EchoPortrait:true,EchoGameStage:true}}
+describe('Farm courtyard',()=>{
+ it('keeps every pet reachable across pages without changing server data',async()=>{
+ const w=mount(FarmWorld,{props:{pets,now:Date.now()},global})
+ expect(w.findAll('.farm-animal')).toHaveLength(12)
+ await w.get('[aria-label="Следующий участок"]').trigger('click')
+ expect(w.findAll('.farm-animal')[0].attributes('data-farm-pet')).toBe('13')
+ await w.get('[aria-label="Следующий участок"]').trigger('click')
+ expect(w.findAll('.farm-animal')).toHaveLength(1)
+ expect(w.get('[aria-label="Следующий участок"]').attributes('disabled')).toBeDefined()
+ await w.get('.farm-animal').trigger('click')
+ expect(w.emitted('select').at(-1)).toEqual([25])
+ expect(pets).toHaveLength(25)
+ w.unmount()
+ })
+ it('shows authoritative reservation states and closes only the selected detail on Escape',async()=>{
+ const w=mount(FarmWorld,{props:{pets:[{...pets[0],reserved:true,mine:true},{...pets[1],reserved:true,mine:false}],selected:1},slots:{detail:'<button>Действие</button>'},global})
+ expect(w.get('.is-mine').text()).toContain('Твоя бронь')
+ expect(w.get('.is-taken').text()).toContain('Занят')
+ expect(w.get('[role="dialog"]').exists()).toBe(true)
+ await w.get('[role="dialog"] button').trigger('keydown',{key:'Escape'})
+ expect(w.emitted('close')).toHaveLength(1)
+ await w.setProps({selected:null})
+ expect(w.find('[role="dialog"]').exists()).toBe(false)
+ w.unmount()
+ })
+ it('clamps the page after server refresh removes the last page',async()=>{
+ const w=mount(FarmWorld,{props:{pets},global})
+ await w.get('[aria-label="Следующий участок"]').trigger('click')
+ await w.get('[aria-label="Следующий участок"]').trigger('click')
+ await w.setProps({pets:pets.slice(0,5)})
+ await flushPromises()
+ expect(w.findAll('.farm-animal')).toHaveLength(5)
+ expect(w.find('nav').exists()).toBe(false)
+ w.unmount()
+ })
+ it('mounts the live farm once, preserves it through dialogue and hides duplicate workspaces',async()=>{
+ const w=mount(RoomInterior,{props:{place:{id:'farm',name:'Общая ферма',loc:'village'},encounters:[],talk:{active:false}},slots:{default:'<input value="состояние фермы"/>'},global})
+ expect(w.find('.room-game-window').exists()).toBe(false)
+ expect(w.find('.room-stage').exists()).toBe(false)
+ expect(w.findAll('input')).toHaveLength(1)
+ expect(w.emitted('workspace-change').at(-1)).toEqual([true])
+ await w.get('.farm-live__tools button').trigger('click')
+ expect(w.emitted('journal')).toHaveLength(1)
+ await w.setProps({talk:{active:true,actor:'echo'}})
+ expect(w.get('.farm-live').isVisible()).toBe(false)
+ await w.setProps({talk:{active:false}})
+ expect(w.get('input').element.value).toBe('состояние фермы')
+ w.unmount()
+ })
+})
