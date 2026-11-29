@@ -15,7 +15,7 @@ const initial = () => ({
 })
 const button = (text) => w.findAll('button').find((b) => b.text().includes(text))
 async function open() {
-  w = mount(EchoCampaign, { attachTo: document.body, global: { stubs: { Teleport: true } } })
+  w = mount(EchoCampaign, { props: { initialEdition: 'legacy' }, attachTo: document.body, global: { stubs: { Teleport: true } } })
   await flushPromises()
   await w.get('.echo-launch').trigger('click')
   await flushPromises()

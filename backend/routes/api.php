@@ -517,6 +517,18 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Карта-мир: единая сцена со всеми игровыми механиками
+    Route::prefix('world/echo/season')->middleware('throttle:60,1')->group(function () {
+        $controller = \App\Domains\Players\Controllers\Api\EchoAdventureController::class;
+        Route::get('/', [$controller, 'show']);
+        Route::get('/scene', [$controller, 'scene']);
+        Route::post('/start', [$controller, 'start']);
+        Route::post('/visit', [$controller, 'visit']);
+        Route::post('/act', [$controller, 'act']);
+        Route::post('/side', [$controller, 'side']);
+        Route::post('/activity', [$controller, 'activity']);
+        Route::post('/release', [$controller, 'release']);
+    });
+
     Route::prefix('world/echo')->middleware('throttle:60,1')->group(function () {
         $controller = \App\Domains\Players\Controllers\Api\EchoCampaignController::class;
         Route::get('/', [$controller, 'show']);

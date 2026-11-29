@@ -200,6 +200,7 @@ final class EchoCampaignService
 
     private function reward(User $user): void
     {
+        User::whereKey($user->id)->lockForUpdate()->firstOrFail(['id']);
         foreach ([
             ['echo-witness-title', 'Титул «Свидетель»', 'profile_title', 'echo_witness', ['text' => 'Свидетель']],
             ['echo-footprint-badge', 'Значок «След Эхо»', 'badge', 'echo_footprint', ['icon' => 'footprints', 'color' => '#b6c8ed']],

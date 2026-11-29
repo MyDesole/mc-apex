@@ -16,7 +16,7 @@ describe('Echo scene HTTP integration', () => {
       }
       return { ok: true, status: 200, json: async () => state }
     }))
-    const wrapper = mount(EchoCampaign, { attachTo: document.body, global: { stubs: { Teleport: true } } })
+    const wrapper = mount(EchoCampaign, { props: { initialEdition: 'legacy' }, attachTo: document.body, global: { stubs: { Teleport: true } } })
     try {
       await flushPromises()
       await wrapper.get('.echo-launch').trigger('click'); await flushPromises()

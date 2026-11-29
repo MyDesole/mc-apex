@@ -91,6 +91,9 @@ const dusk = computed(() => (hour.value >= 19 && hour.value < 21) || (hour.value
 let clock = null
 
 const world = ref(null)
+const storyWorld = ref({ quests: [], ending: null, encounters: [] })
+const storyController = ref(null)
+const storyRemembered = computed(() => storyWorld.value.ending !== 'silence')
 const error = ref('')
 const entering = ref(null)
 let timer = null
@@ -195,7 +198,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world">
-    <EchoCampaign :place="openId" @navigate="storyNavigate" />
+    <EchoCampaign ref="storyController" :place="openId" @navigate="storyNavigate" @world-change="storyWorld = { ...storyWorld, ...$event }" />
     <div :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
       <!-- Небо и холмы -->
       <div class="w-sky" aria-hidden="true">
@@ -209,6 +212,10 @@ onBeforeUnmount(() => {
       <div class="w-hills" aria-hidden="true"><i /><i /><i /></div>
       <div class="w-ground" aria-hidden="true"><i class="w-path w-path--a" /><i class="w-path w-path--b" /></div>
 
+      <div v-if="loc === 'village' && (storyWorld.quests.length || storyWorld.ending)" class="w-story-landmarks" aria-label="Изменения деревни">
+        <button v-if="storyWorld.quests.includes('mill')" type="button" :aria-label="storyWorld.ending === 'departure' ? 'Прочитать письмо Эхо' : storyWorld.ending === 'keeper' ? 'Навестить Эхо на посту' : storyWorld.ending === 'silence' ? 'Посидеть рядом с горностаем' : 'Зайти к Эхо на мельницу'" @click="storyController?.meet({ kind: 'mill' })" class="w-story-mill" :title="storyRemembered ? 'Мельница восстановлена вместе с Эхо' : 'Старая мельница'"><i class="w-story-mill__tower" /><i class="w-story-mill__sails" /><span>Мельница</span></button>
+        <div v-if="storyRemembered" class="w-story-notes"><span v-if="storyWorld.quests.includes('tessa')">Приют Элины открыт</span><span v-if="storyWorld.quests.includes('naya')">Карта старых дорог восстановлена</span><span v-if="storyWorld.quests.includes('ivar')">Комната памяти открыта</span><span v-if="storyWorld.ending">Архив переходов открыт</span></div>
+      </div>
       <!-- Декор Деревни: растёт и живёт сам по себе -->
       <div v-if="loc === 'village'" class="w-decor" aria-hidden="true">
         <i v-for="[x, y, k] in FLOWERS" :key="`f${x}`" class="w-flower" :class="`w-flower--${k}`" :style="{ left: x + '%', top: y + '%' }" />
@@ -289,6 +296,7 @@ onBeforeUnmount(() => {
         <div class="room__wall" aria-hidden="true"><i v-for="n in 6" :key="n" /></div>
 
         <div class="room__body">
+          <div v-if="storyWorld.encounters?.length" class="w-story-residents" aria-label="Сюжетные встречи здесь"><button v-for="person in storyWorld.encounters" :key="`${person.kind}-${person.key}`" type="button" @click="storyController?.meet(person)"><PixelSprite :sprite="person.portrait === 'echo' ? 'echo' : `echo-npc-${person.portrait}`" :size="38" /><span><b>{{ person.npc }}</b><small>{{ person.title }}</small></span><i>{{ person.ready ? 'Поговорить' : 'Узнать задачу' }}</i></button></div>
           <component :is="open.view" :key="open.id" v-bind="open.props" />
         </div>
 
