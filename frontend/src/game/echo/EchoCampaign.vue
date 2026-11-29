@@ -2,6 +2,8 @@
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import EchoFilm from './EchoFilm.vue'
+import EchoGameStage from './EchoGameStage.vue'
+import EchoPortrait from './EchoPortrait.vue'
 import EchoStoryHUD from './EchoStoryHUD.vue'
 import EchoDialogueDock from './EchoDialogueDock.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
@@ -11,7 +13,7 @@ const EchoChronicle = defineAsyncComponent(() => import('./EchoChronicle.vue'))
 const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
 const props = defineProps({ place: { type: String, default: null }, hideLaunch: Boolean, initialEdition: { type: String, default: 'season' } })
-const emit = defineEmits(['navigate', 'world-change', 'guide', 'hud-change'])
+const emit = defineEmits(['navigate', 'world-change', 'guide', 'hud-change', 'dialogue-change'])
 const state = ref(null)
 const edition = ref(props.initialEdition)
 const endpoint = computed(() => edition.value === 'legacy' ? '/world/echo' : '/world/echo/season')
@@ -350,10 +352,11 @@ function keydown(e) {
 
 watch([state, () => props.place], ([data]) => {
   if (edition.value === 'legacy') { emit('world-change', { encounters: [] }); return }
-  if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], secret_location: data.secret_location ?? {unlocked:false}, encounters: roomEncounters.value })
+  if (data) emit('world-change', { chapter:data.chapter,total:data.total, quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], secret_location: data.secret_location ?? {unlocked:false}, encounters: roomEncounters.value })
 })
 watch(() => props.place, (place) => { if(inlineScene.value)close(); load().then(() => visit(place)) })
 watch(()=>state.value?.chapter,()=>{if(!shown.value)choice.value=state.value?.choice||''})
+watch([inlineScene,actor,echoSprite,echoVisible],()=>emit('dialogue-change',{active:shown.value&&inlineScene.value,actor:actor.value,echo:echoSprite.value,echoVisible:echoVisible.value}),{immediate:true})
 watch([showHUD,hudLayout],()=>emit('hud-change',{visible:!!showHUD.value,expanded:!!showHUD.value&&hudLayout.value.expanded,desktop:hudLayout.value.desktop}),{deep:true,immediate:true})
 watch(inlineScene,async value=>{await nextTick();if(value)document.querySelector('.echo-world-dialogue .echo-primary')?.focus({preventScroll:true});else if(shown.value)dialog.value?.querySelector('.echo-dialogue .echo-primary')?.focus({preventScroll:true})})
 watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {
@@ -408,7 +411,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body"><EchoStoryHUD v-if="showHUD" :state="state" :place="place" :busy="busy||meeting" :reading="inlineScene" :error="error" :choice="choice" @journal="openJournal" @section="openSection" @guide="guide" @continue="continueJourney" @encounter="meet({kind:'main',key:$event.key})" @choice="choice=$event" @refresh="load" @layout="hudLayout=$event"/><div v-if="shown&&worldPending" class="echo-talk-loading" role="status">Открываем разговор…</div><EchoDialogueDock v-if="shown&&inlineScene" :line="line" :index="lineIndex" :total="scene.lines.length" :portrait="actor?`echo-npc-${actor}`:'echo'" :busy="busy" :label="nextLabel" :error="error" @next="nextLine" @back="lineIndex=Math.max(0,lineIndex-1)" @close="close" @expand="expandedTalk=true"/></Teleport>
+  <Teleport to="body"><EchoStoryHUD v-if="showHUD" :state="state" :place="place" :busy="busy||meeting" :reading="inlineScene" :error="error" :choice="choice" @journal="openJournal" @section="openSection" @guide="guide" @continue="continueJourney" @encounter="meet({kind:'main',key:$event.key})" @choice="choice=$event" @refresh="load" @layout="hudLayout=$event"/><div v-if="shown&&worldPending" class="echo-talk-loading" role="status">Открываем разговор…</div><EchoDialogueDock v-if="shown&&inlineScene" :line="line" :index="lineIndex" :total="scene.lines.length" :portrait="actor?`echo-npc-${actor}`:echoSprite" :busy="busy" :label="nextLabel" :error="error" @next="nextLine" @back="lineIndex=Math.max(0,lineIndex-1)" @close="close" @expand="expandedTalk=true"/></Teleport>
   <button v-if="!hideLaunch && !showHUD && !shown" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
     <PixelSprite :sprite="echoSprite" :size="38" />
     <span><b>{{ state?.completed ? 'Эхо' : 'История Эхо' }}</b><small>{{ state?.completed ? 'Архив воспоминаний' : state?.started ? `Глава ${state.chapter} из ${total}` : 'Незваный гость' }}</small></span>
@@ -417,7 +420,7 @@ onBeforeUnmount(() => {
 
   <Teleport to="body">
     <Transition name="echo-reveal">
-      <section v-if="shown&&!inlineScene&&!worldPending" ref="dialog" class="echo-overlay" :class="{'echo-overlay--episode':presentation==='world'&&scene}" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
+      <section v-if="shown&&!inlineScene&&!worldPending" ref="dialog" class="echo-overlay" :class="{'echo-overlay--episode':edition!=='legacy'&&scene}" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
         <div class="echo-backdrop" :style="{ backgroundImage: `url(${art(scene?.art || state?.art)})` }" aria-hidden="true" />
         <header class="echo-toolbar">
           <div><span>История мира APEX</span><b id="echo-heading">{{ edition === 'legacy' ? 'Эхо: право помнить · первая версия' : 'Эхо: Город, которого не было' }}</b></div>
@@ -440,17 +443,19 @@ onBeforeUnmount(() => {
         </main>
         <EchoExpeditions v-else-if="tab === 'expeditions' && edition !== 'legacy'" @back="tab = 'chapters'" @completed="load" />
         <template v-else-if="scene">
-          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--film': !!film, 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
-            <EchoFilm v-if="film" :film="film" :focus="filmShot.focus" :weather="filmShot.weather || 'dust'" :detail="!!filmShot.detail" /><Transition v-else name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
-            <nav v-if="presentation==='world'" class="echo-episode-rail" aria-label="Главы истории"><button v-for="chapter in state.chapters" :key="chapter.id" type="button" :disabled="!chapter.unlocked||busy" :class="{'is-current':chapter.id===scene.chapter,'is-complete':chapter.completed}" :title="chapter.title" :aria-label="`Глава ${chapter.id}: ${chapter.title}`" :aria-current="chapter.id===scene.chapter?'step':undefined" @click="reviewChapter(chapter.id)">{{String(chapter.id).padStart(2,'0')}}</button></nav>
+          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--film': !!film, 'echo-cinema--game':edition!=='legacy', 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
+            <EchoGameStage v-if="edition!=='legacy'" :film="film" :art="shotArt" :actor="actor || (line?.speaker==='Собиратель'?'collector':null)" :echo="echoSprite" :echo-visible="echoVisible" :memory="/Мир|Запись|Голос/.test(line?.speaker || '')" :weather="filmShot.weather"/>
+            <template v-else>            <EchoFilm v-if="film" :film="film" :focus="filmShot.focus" :weather="filmShot.weather || 'dust'" :detail="!!filmShot.detail" /><Transition v-else name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
+</template>
+            <nav v-if="edition!=='legacy'" class="echo-episode-rail" aria-label="Главы истории"><button v-for="chapter in state.chapters" :key="chapter.id" type="button" :disabled="!chapter.unlocked||busy" :class="{'is-current':chapter.id===scene.chapter,'is-complete':chapter.completed}" :title="chapter.title" :aria-label="`Глава ${chapter.id}: ${chapter.title}`" :aria-current="chapter.id===scene.chapter?'step':undefined" @click="reviewChapter(chapter.id)">{{String(chapter.id).padStart(2,'0')}}</button></nav>
             <div class="echo-cinema__mist" aria-hidden="true" />
             <div class="echo-cinema__dust" aria-hidden="true"><i v-for="n in 16" :key="n" :style="{ '--x': `${(n * 37) % 100}%`, '--y': `${(n * 19) % 70}%`, '--delay': `${-n * 0.7}s` }" /></div>
             <div class="echo-cinema__heading"><span>Глава {{ scene.chapter }} / {{ scene.part === 'intro' ? 'Начало' : scene.part === 'epilogue' ? 'После истории' : scene.part === 'side' ? 'История жителя' : scene.part === 'encounter' ? 'Встреча' : scene.part === 'release' ? 'Освобождение' : 'Воспоминание' }}</span><h2>{{ scene.title }}</h2></div>
-            <div v-if="echoVisible && !film" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="echoSize" /></div>
-            <Transition name="echo-actor"><div v-if="actor && !film" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
-            <div v-if="!film" class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
+            <div v-if="edition==='legacy' && echoVisible && !film" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="echoSize" /></div>
+            <Transition name="echo-actor"><div v-if="edition==='legacy' && actor && !film" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
+            <div v-if="edition==='legacy' && !film" class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
             <div ref="dialoguePanel" class="echo-dialogue">
-              <div v-if="presentation==='world'" class="echo-episode-portrait"><PixelSprite :sprite="actor?`echo-npc-${actor}`:echoSprite" :size="64"/></div>
+              <div v-if="edition!=='legacy'" class="echo-episode-portrait"><EchoPortrait :person="actor || (line?.speaker==='Собиратель'?'collector':line?.speaker==='Рассказчик'?'narrator':echoSprite)" :size="112"/></div>
               <div class="echo-dialogue__speaker">{{ line?.speaker }}</div>
               <p :key="lineIndex" class="echo-dialogue__text" aria-live="polite">{{ line?.text }}</p>
               <footer>

@@ -3,13 +3,14 @@ import { computed,nextTick,onBeforeUnmount,onMounted,ref,watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import EchoQuarterPipes from './EchoQuarterPipes.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
+import EchoPortrait from './EchoPortrait.vue'
 const props=defineProps({wallet:{type:Object,default:null}})
 const emit=defineEmits(['leave','updated'])
 const state=ref(null),loading=ref(true),busy=ref(false),error=ref(''),desynced=ref(false),selected=ref(null),line=ref(0),dialog=ref(null)
 let alive=true,opener=null,entryTimer=null
 const entering=ref(null)
 const fmt=n=>Number(n??0).toLocaleString('ru-RU')
-const layout={dock:{x:18,y:59,kind:'dock'},post:{x:50,y:59,kind:'post'},pump:{x:82,y:59,kind:'pump'},garden:{x:27,y:91,kind:'garden'},bell:{x:61,y:91,kind:'bell'}}
+const layout={dock:{x:16,y:49,kind:'dock'},post:{x:50,y:49,kind:'post'},pump:{x:82,y:49,kind:'pump'},garden:{x:25,y:88,kind:'garden'},bell:{x:65,y:88,kind:'bell'}}
 const placed=computed(()=>state.value?.places.map(p=>({...p,...layout[p.key]}))||[])
 const words=computed(()=>selected.value?.lines[line.value])
 const atEnd=computed(()=>selected.value&&line.value===selected.value.lines.length-1)
@@ -59,29 +60,24 @@ onMounted(load)
 onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
 </script>
 <template>
- <section class="echo-quarter world__scene world__scene--quarter" :class="{'is-dim':selected,'is-entering':entering,'is-drained':state?.drained,'has-beacon':state?.choice==='beacon','is-shelter':state?.choice==='shelter'}" :inert="selected?true:null" :aria-hidden="selected?'true':undefined" aria-label="Затопленный квартал">
-  <div class="w-sky quarter-sky" aria-hidden="true"><i class="quarter-shaft"/><i v-for="n in 14" :key="n" class="quarter-drip" :style="{left:(n*37)%100+'%',animationDelay:-(n%6)+'s'}"/></div>
-  <div class="w-hills quarter-ruins" aria-hidden="true"><i/><i/><i/></div>
-  <div class="w-ground"><i class="w-path w-path--a"/><i class="w-path w-path--b"/></div>
-  <div class="w-decor" aria-hidden="true"><i v-for="x in [3,36,66,97]" :key="x" class="w-pillar quarter-pillar" :style="{left:x+'%',top:'49%'}"/><i v-for="n in 13" :key="'m'+n" class="quarter-moss" :style="{left:(n*31)%96+2+'%',top:(n%2?65:94)+'%'}"/><i v-for="x in [9,34,59,84]" :key="'l'+x" class="w-lamp quarter-lamp" :style="{left:x+'%',top:'73%'}"/><div class="quarter-river"><i/><i/><i/></div></div>
-  <header class="w-hud"><div class="w-title"><PixelSprite sprite="paw" :size="22"/><h1>Мир APEX</h1><span class="w-loc">Затопленный квартал</span></div><div class="w-wallet"><span class="w-chip">₳ {{fmt(props.wallet?.coins)}}</span><span class="w-chip">Осмотрено {{state?.visited.length||0}} / 5</span></div></header>
-  <p v-if="loading" class="w-error">Спускаемся к водохранилищу…</p>
-  <p v-if="error" class="w-error" role="alert">{{error}} <button type="button" :disabled="busy" @click="load">Обновить карту</button></p>
-  <template v-if="state">
-   <p v-if="state.outcome" class="quarter-outcome">{{state.outcome.title}}</p>
-   <button v-for="place in placed" :key="place.key" type="button" class="bld quarter-building" :class="[`bld--quarter-${place.kind}`,{'is-locked':place.locked,'is-entering':entering===place.key,'is-visited':place.visited}]" :style="{left:place.x+'%',top:place.y+'%'}" :disabled="busy||desynced||!!entering||place.locked" :aria-label="`Осмотреть: ${place.title}`" @click="enter(place)">
-    <span class="bld__art" aria-hidden="true"><i class="bld__roof"/><i class="bld__wall"/><i class="bld__door"/><i class="bld__deco"/><i class="quarter-building__detail"/></span><span class="bld__name">{{place.title}}</span><small class="quarter-building__hint">{{place.locked?'Мостик под водой':place.visited?'Осмотрено':'Зайти'}}</small>
-   </button>
-  </template>
-  <button type="button" class="bld bld--signpost quarter-exit" :style="{left:'89%',top:'91%'}" :disabled="busy||!!entering" @click="emit('leave')"><span class="bld__art" aria-hidden="true"><i class="bld__roof"/><i class="bld__wall"/><i class="bld__door"/><i class="bld__deco"/></span><span class="bld__name">В деревню</span></button>
-   <p v-if="state" class="w-legend">{{state.drained?'Водоотвод работает. Мостик к оранжерее и башне открыт.':'Вода скрывает нижний мостик. Насосная у восточной стены ещё цела.'}}</p>
+ <section class="echo-quarter painted-world world__scene world__scene--quarter" :class="{'is-dim':selected,'is-entering':entering,'is-drained':state?.drained,'has-beacon':state?.choice==='beacon','is-shelter':state?.choice==='shelter'}" :inert="selected?true:null" :aria-hidden="selected?'true':undefined" aria-label="Затопленный квартал">
+  <header class="painted-world__bar"><button class="quarter-back" type="button" :disabled="busy" @click="emit('leave')">← В деревню</button><h1>Затопленный квартал</h1><div class="painted-world__wallet"><span>₳ {{fmt(props.wallet?.coins)}}</span></div></header>
+  <div class="painted-world__viewport"><div class="painted-world__map">
+   <img class="painted-world__art" src="/images/world/game/quarter-v1.webp" alt="" fetchpriority="high" draggable="false"/>
+   <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>
+   <template v-if="state"><button v-for="place in placed" :key="place.key" type="button" class="painted-world__place quarter-painted-place" :class="{'is-locked':place.locked,'is-entering':entering===place.key,'is-visited':place.visited}" :style="{left:place.x+'%',top:place.y+'%'}" :disabled="busy||desynced||!!entering||place.locked" :aria-label="`Осмотреть: ${place.title}`" @click="enter(place)"><span>{{place.title}}<b v-if="place.visited">✓</b><small v-else-if="place.locked">Закрыто</small></span></button></template>
+   <button type="button" class="painted-world__place" style="left:91%;top:88%" :disabled="busy||!!entering" @click="emit('leave')"><span>В деревню →</span></button>
+  </div></div>
+  <p v-if="loading" class="painted-world__error">Спускаемся к водохранилищу…</p>
+  <p v-if="error" class="painted-world__error" role="alert">{{error}} <button type="button" :disabled="busy" @click="load">Обновить карту</button></p>
+  <footer v-if="state" class="quarter-painted-status"><b>Осмотрено {{state.visited.length}} / 5</b><span>{{state.outcome?.title || (state.drained?'Водоотвод работает. Нижний мостик открыт.':'Нижний мостик под водой. Найдите насосную.')}}</span></footer>
  </section>
  <Teleport to="body"><Transition name="room"><section v-if="selected&&state" ref="dialog" class="room quarter-room" :class="`quarter-room--${selected.key}`" role="dialog" aria-modal="true" :aria-label="selected.title" @keydown="roomKeys">
   <div class="room__doors" aria-hidden="true"><i/><i/></div>
   <header class="room__top"><button type="button" class="room__exit" aria-label="Выйти на карту квартала" :disabled="busy" @click="close">← На улицу</button><div class="room__sign">{{selected.title}}</div><div class="room__wallet"><span class="w-chip">₳ {{fmt(props.wallet?.coins)}}</span></div></header>
   <div class="room__wall" aria-hidden="true"><i v-for="n in 6" :key="n"/></div>
   <div class="room__body"><div class="quarter-room__content">
-   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" aria-hidden="true">
+   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" :style="{backgroundImage:`url(/images/world/game/${({post:'post',pump:'forge',garden:'shelter',bell:'mill',dock:'prison'})[selected.key]}-v1.webp)`}" aria-hidden="true">
     <div class="quarter-interior__window"/><div class="quarter-interior__floor"/>
     <template v-if="selected.key==='post'"><div class="quarter-post-shelves"><i v-for="n in 12" :key="n"/></div><div class="quarter-desk"><i/><b/></div><div class="quarter-sack"/></template>
     <template v-else-if="selected.key==='pump'"><div class="quarter-pipe quarter-pipe--a"/><div class="quarter-pipe quarter-pipe--b"/><div class="quarter-pump-wheel" :class="{'is-running':state.drained}"><i/><b/></div><div class="quarter-machine"><i/><i/></div></template>
@@ -89,7 +85,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
     <template v-else-if="selected.key==='bell'"><div class="quarter-light-post"/><div class="quarter-lantern" :class="{'is-on':state.choice}"><i/><b/></div><div class="quarter-shutters"><i/><i/></div></template>
     <template v-else><div class="quarter-dock-post"/><div class="quarter-crate"><i/></div><div class="quarter-rope"/><div class="quarter-waterline"/></template>
    </div>
-   <article class="quarter-room__dialogue" aria-live="polite"><small>{{words?.speaker}}</small><p>{{words?.text}}</p><footer><span>{{line+1}} / {{selected.lines.length}}</span><button type="button" :disabled="line===0||busy" @click="line--">Назад</button><button v-if="!atEnd" type="button" :disabled="busy" @click="line++">Далее →</button><button v-else type="button" :disabled="busy" @click="close">На улицу</button></footer></article>
+   <article class="quarter-room__dialogue" aria-live="polite"><EchoPortrait person="narrator" :size="85" class="quarter-reader"/><small>{{words?.speaker}}</small><p>{{words?.text}}</p><footer><span>{{line+1}} / {{selected.lines.length}}</span><button type="button" :disabled="line===0||busy" @click="line--">Назад</button><button v-if="!atEnd" type="button" :disabled="busy" @click="line++">Далее →</button><button v-else type="button" :disabled="busy" @click="close">На улицу</button></footer></article>
    <EchoQuarterPipes v-if="selected.key==='pump'" class="quarter-room__puzzle" :pipes="state.pipes" :water="state.water" :drained="state.drained" :busy="busy||desynced" @rotate="act('turn',{cell:$event})" @activate="act('pump')"/>
    <section v-if="selected.key==='bell'" class="quarter-decision"><template v-if="state.outcome"><h3>{{state.outcome.title}}</h3><p>{{state.outcome.text}}</p></template><template v-else><h3>Куда направить свет?</h3><p v-if="!state.can_decide">Сначала осмотрите все пять мест квартала.</p><button type="button" :disabled="busy||desynced||!state.can_decide" @click="act('choose',{choice:'beacon'})"><b>Огонь для возвращающихся</b><span>Направить свет к внешней дороге и передать Нае безопасный маршрут.</span></button><button type="button" :disabled="busy||desynced||!state.can_decide" @click="act('choose',{choice:'shelter'})"><b>Тихое убежище</b><span>Осветить внутренние дома и сохранить укрытие у оранжереи.</span></button></template></section>
    <p v-if="error" class="quarter-room__error" role="alert">{{error}} <button type="button" :disabled="busy" @click="load">Обновить карту</button></p>
@@ -99,4 +95,6 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
 <style scoped>
 @import '../../views/pets/WorldView.css';
 @import './EchoHiddenQuarter.css';
+@import './gameMap.css';
+@import './gameQuarter.css';
 </style>
