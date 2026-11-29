@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
             <div class="echo-cinema__dust" aria-hidden="true"><i v-for="n in 16" :key="n" :style="{ '--x': `${(n * 37) % 100}%`, '--y': `${(n * 19) % 70}%`, '--delay': `${-n * 0.7}s` }" /></div>
             <div class="echo-cinema__heading"><span>Глава {{ scene.chapter }} / {{ scene.part === 'intro' ? 'Начало' : scene.part === 'epilogue' ? 'После истории' : scene.part === 'side' ? 'История жителя' : scene.part === 'encounter' ? 'Встреча' : scene.part === 'release' ? 'Освобождение' : 'Воспоминание' }}</span><h2>{{ scene.title }}</h2></div>
             <div v-if="echoVisible" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="140" /></div>
-            <Transition name="echo-actor"><div v-if="actor" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="150" /><span>{{ line.speaker }}</span></div></Transition>
+            <Transition name="echo-actor"><div v-if="actor" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="150" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
             <div class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
             <div class="echo-dialogue">
               <div class="echo-dialogue__speaker">{{ line?.speaker }}</div>
