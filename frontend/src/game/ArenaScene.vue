@@ -6,6 +6,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/services/core/api.js'
+import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PetBattle from '@/components/pets/PetBattle.vue'
 import { ELEMENTS } from '@/data/players/petArena.js'
@@ -154,21 +155,7 @@ onMounted(async () => {
         </div>
 
         <!-- Хотбар бойцов -->
-        <div class="g-hotbar ar-hotbar">
-          <button
-              v-for="p in freePets"
-              :key="p.inventory_id"
-              type="button"
-              class="g-slot"
-              :class="{ 'is-on': petId === p.inventory_id }"
-              :style="{ '--rar': PET_RARITY[p.traits?.rarity]?.color }"
-              :title="`${p.name} · ур. ${p.level} · рейтинг ${p.rating}`"
-              @click="petId = p.inventory_id"
-          >
-            <PetFigure :species="p.species" :traits="p.traits" :size="34" :backdrop="false" />
-            <i class="g-slot__tag">{{ p.level }}</i>
-          </button>
-        </div>
+    <GamePetRoster v-if="freePets.length" class="game-roster--horizontal" :pets="freePets" :selected="petId" :disabled="!!busy" title="Выбор бойца" @select="petId=$event"/>
       </template>
     </template>
   </div>

@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/services/core/api.js'
+import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import CountdownText from '@/components/core/CountdownText.vue'
 import { chanceLabel, PET_RARITY } from '@/data/players/petTraits.js'
@@ -18,16 +19,16 @@ const now = useNow()
 
 /** Где на карте (проценты) стоит каждая зона. */
 const SPOTS = {
-  meadow: { x: 7, y: 72 },
-  forest: { x: 19, y: 40 },
-  caves: { x: 31, y: 72 },
-  nether: { x: 43, y: 40 },
-  ruins: { x: 55, y: 72 },
-  depths: { x: 67, y: 40 },
-  dragons: { x: 79, y: 72 },
-  edge: { x: 92, y: 40 },
+  meadow: { x: 12, y: 42 },
+  forest: { x: 37, y: 42 },
+  caves: { x: 63, y: 42 },
+  nether: { x: 88, y: 42 },
+  ruins: { x: 12, y: 86 },
+  depths: { x: 37, y: 86 },
+  dragons: { x: 63, y: 86 },
+  edge: { x: 88, y: 86 },
 }
-const TRAIL = '7,72 19,40 31,72 43,40 55,72 67,40 79,72 92,40'
+const TRAIL = '12,42 37,42 63,42 88,42 88,64 12,64 12,86 37,86 63,86 88,86'
 
 const petId = ref(null)
 const zoneKey = ref(null)
@@ -96,6 +97,7 @@ onMounted(load)
     <p v-if="shortage" class="g-msg g-msg--err">Не хватает {{ shortage }} ApexCoin. <RouterLink to="/world?at=miner">Накопай в шахте</RouterLink></p>
     <p v-if="notice" class="g-msg">{{ notice }}</p>
 
+    <div class="ex-workspace"><GamePetRoster :pets="freePets" :selected="petId" :disabled="!!busy" empty="Все питомцы в походах. Дождись возвращения." @select="petId=$event"/><div class="ex-journey">
     <!-- Карта походов -->
     <div class="ex-scroll">
     <div class="ex-map">
@@ -112,6 +114,7 @@ onMounted(load)
           class="ex-spot"
           :class="[`ex-spot--${z.key}`, { 'is-on': zoneKey === z.key, 'is-locked': pet && pet.level < z.min_level }]"
           :style="{ left: SPOTS[z.key]?.x + '%', top: SPOTS[z.key]?.y + '%' }"
+          :aria-pressed="zoneKey===z.key"
           @click="zoneKey = z.key"
       >
         <span class="ex-spot__art" aria-hidden="true"><i /><i /><i /></span>
@@ -143,7 +146,7 @@ onMounted(load)
           </button>
         </div>
       </aside>
-      <p v-else class="g-hint ex-hint">Выбери питомца внизу и нажми на место на карте.</p>
+      <p v-else class="g-hint ex-hint">Выбери питомца и маршрут на карте.</p>
     </transition>
 
     <!-- Кто в пути -->
@@ -165,23 +168,7 @@ onMounted(load)
       </div>
     </section>
 
-    <!-- Хотбар: кого отправить -->
-    <div v-if="freePets.length" class="g-hotbar ex-hotbar">
-      <button
-          v-for="p in freePets"
-          :key="p.inventory_id"
-          type="button"
-          class="g-slot"
-          :class="{ 'is-on': petId === p.inventory_id }"
-          :style="{ '--rar': PET_RARITY[p.traits?.rarity]?.color }"
-          :title="`${p.name} · ур. ${p.level}`"
-          @click="petId = p.inventory_id"
-      >
-        <PetFigure :species="p.species" :traits="p.traits" :size="34" :backdrop="false" />
-        <i class="g-slot__tag">{{ p.level }}</i>
-      </button>
-    </div>
-    <p v-else-if="hub" class="g-hint">Все питомцы заняты — дождись возвращения.</p>
+    </div></div>
 
     <!-- Добыча -->
     <div v-if="loot" class="g-modal" @click.self="loot = null">

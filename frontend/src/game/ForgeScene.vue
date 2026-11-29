@@ -5,11 +5,12 @@
  * усиление. На верстаке три рецепта: обычный крафт, ковка на ядре босса
  * и усиление двух одинаковых предметов.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { dungeonApi } from '@/services/pets/dungeon.js'
 import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
+import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import SellDialog from '@/game/SellDialog.vue'
@@ -27,6 +28,10 @@ const craft = ref(null)
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
+const recipeTab = ref('basic')
+const station=inject('roomStation',ref(null))
+watch(station,key=>{if(key==='craft')recipeTab.value='basic';if(key==='upgrade')recipeTab.value='upgrade'})
+const gearQuery=ref('')
 const petId = ref(null)
 const slot = ref('weapon')
 const sel = ref(null)
@@ -38,7 +43,7 @@ const made = ref(null)
 const pets = computed(() => data.value?.pets ?? [])
 const bag = computed(() => data.value?.gear_bag ?? [])
 const pet = computed(() => pets.value.find((p) => p.inventory_id === petId.value) ?? pets.value[0] ?? null)
-const free = computed(() => bag.value.filter((g) => g.slot === slot.value && !g.worn_by))
+const free = computed(() => bag.value.filter((g) => g.slot === slot.value && !g.worn_by && (!gearQuery.value || String(g.name||'').toLocaleLowerCase('ru').includes(gearQuery.value.toLocaleLowerCase('ru')))))
 const freeAll = computed(() => bag.value.filter((g) => !g.worn_by))
 const cost = computed(() => craft.value?.cost ?? 3)
 const recipes = computed(() => craft.value?.recipes ?? {})
@@ -167,7 +172,7 @@ onMounted(load)
         <!-- Сумка выбранного слота и действия с предметом -->
         <section class="fg-bag g-wood">
           <h3 class="g-title">{{ SLOTS.find(([k]) => k === slot)[1] }} в сумке <small>{{ free.length }}</small></h3>
-          <div class="fg-bag__grid">
+          <input v-model="gearQuery" class="fg-search" type="search" placeholder="Найти предмет" aria-label="Поиск снаряжения"/><div class="fg-bag__grid">
             <button
                 v-for="item in free"
                 :key="item.inventory_id"
@@ -202,8 +207,8 @@ onMounted(load)
       <section class="fg-bench g-stone">
         <h3 class="g-title">Верстак</h3>
 
-        <div class="fg-bench__row">
-          <div class="fg-recipe">
+        <nav class="game-toolbar" aria-label="Операции кузницы"><button v-for="[id,label] in [['basic','Крафт'],['core','Ковка на ядре'],['upgrade','Усиление']]" :key="id" type="button" :aria-pressed="recipeTab===id" @click="recipeTab=id">{{label}}</button></nav><div class="fg-bench__row">
+          <div v-show="recipeTab==='basic'" class="fg-recipe">
             <b>Крафт</b>
             <small>{{ cost }} одинаковых материала → случайный предмет их ступени</small>
             <div class="fg-mats">
@@ -213,7 +218,7 @@ onMounted(load)
             </div>
           </div>
 
-          <div class="fg-recipe">
+          <div v-show="recipeTab==='core'" class="fg-recipe">
             <b>Ковка на ядре</b>
             <small>ядро босса + {{ recipes.core_materials ?? 3 }} материала его ступени → предмет выбранного слота, не ниже эпика</small>
             <div class="fg-mats">
@@ -227,7 +232,7 @@ onMounted(load)
             </div>
           </div>
 
-          <div class="fg-recipe">
+          <div v-show="recipeTab==='upgrade'" class="fg-recipe">
             <b>Усиление</b>
             <small>два свободных предмета одного слота и редкости + монеты → предмет на редкость выше</small>
             <div class="fg-pair">
@@ -245,21 +250,7 @@ onMounted(load)
       </section>
 
       <!-- Хотбар питомцев -->
-      <div class="g-hotbar fg-hotbar">
-        <button
-            v-for="p in pets"
-            :key="p.inventory_id"
-            type="button"
-            class="g-slot"
-            :class="{ 'is-on': pet.inventory_id === p.inventory_id }"
-            :style="{ '--rar': PET_RARITY[p.traits?.rarity]?.color }"
-            :title="`${p.name} · ур. ${p.level}`"
-            @click="petId = p.inventory_id"
-        >
-          <PetFigure :species="p.species" :traits="p.traits" :size="34" :backdrop="false" />
-          <i class="g-slot__tag">{{ Object.keys(p.gear ?? {}).length }}/3</i>
-        </button>
-      </div>
+      <GamePetRoster class="game-roster--horizontal" :pets="pets" :selected="pet?.inventory_id" :disabled="busy" title="Снаряжение питомца" @select="petId=$event"/>
     </template>
 
     <!-- Результат ковки -->

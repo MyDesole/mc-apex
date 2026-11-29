@@ -12,7 +12,7 @@ import AppIcon from '@/components/core/AppIcon.vue'
 const EchoChronicle = defineAsyncComponent(() => import('./EchoChronicle.vue'))
 const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
-const props = defineProps({ place: { type: String, default: null }, hideLaunch: Boolean, initialEdition: { type: String, default: 'season' } })
+const props = defineProps({ place: { type: String, default: null }, hideLaunch: Boolean, suspendHud:Boolean, initialEdition: { type: String, default: 'season' } })
 const emit = defineEmits(['navigate', 'world-change', 'guide', 'hud-change', 'dialogue-change'])
 const state = ref(null)
 const edition = ref(props.initialEdition)
@@ -30,7 +30,7 @@ const meeting=ref(false)
 const worldPending=computed(()=>presentation.value==='world'&&meeting.value&&!scene.value&&!activity.value)
 const hudLayout = ref({expanded:false,desktop:false})
 const inlineScene = computed(()=>presentation.value==='world' && !expandedTalk.value && !activity.value && ['encounter','side'].includes(scene.value?.part))
-const showHUD = computed(()=>!props.hideLaunch && state.value && edition.value==='season' && (!shown.value||inlineScene.value||worldPending.value))
+const showHUD = computed(()=>!props.hideLaunch && !props.suspendHud && state.value && edition.value==='season' && (!shown.value||inlineScene.value||worldPending.value))
 const nextLabel = computed(()=>lineIndex.value < (scene.value?.lines.length||0)-1?'Далее':isReplay.value?'Закрыть разговор':scene.value?.part==='intro'?'Начать поиски':['side','encounter'].includes(scene.value?.part)?(scene.value?.activity&&!scene.value.activity.solved?'Перейти к действию':'Сохранить встречу'):scene.value?.part==='release'?'Освободить Эхо':scene.value?.chapter===total.value?'Завершить историю':'Завершить главу')
 const busy = ref(false)
 const error = ref('')
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body"><EchoStoryHUD v-if="showHUD" :state="state" :place="place" :busy="busy||meeting" :reading="inlineScene" :error="error" :choice="choice" @journal="openJournal" @section="openSection" @guide="guide" @continue="continueJourney" @encounter="meet({kind:'main',key:$event.key})" @choice="choice=$event" @refresh="load" @layout="hudLayout=$event"/><div v-if="shown&&worldPending" class="echo-talk-loading" role="status">Открываем разговор…</div><EchoDialogueDock v-if="shown&&inlineScene" :line="line" :index="lineIndex" :total="scene.lines.length" :portrait="actor?`echo-npc-${actor}`:echoSprite" :busy="busy" :label="nextLabel" :error="error" @next="nextLine" @back="lineIndex=Math.max(0,lineIndex-1)" @close="close" @expand="expandedTalk=true"/></Teleport>
-  <button v-if="!hideLaunch && !showHUD && !shown" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
+  <button v-if="!hideLaunch && !suspendHud && !showHUD && !shown" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
     <PixelSprite :sprite="echoSprite" :size="38" />
     <span><b>{{ state?.completed ? 'Эхо' : 'История Эхо' }}</b><small>{{ state?.completed ? 'Архив воспоминаний' : state?.started ? `Глава ${state.chapter} из ${total}` : 'Незваный гость' }}</small></span>
     <i v-if="state?.ready || (state?.available && !state?.started)" aria-label="Есть продолжение" />

@@ -9,12 +9,11 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
-import EchoGameStage from '@/game/echo/EchoGameStage.vue'
-import EchoPortrait from '@/game/echo/EchoPortrait.vue'
-import {gameRoomArt} from '@/game/echo/gameSceneArt.js'
+import RoomInterior from '@/game/echo/RoomInterior.vue'
 import PaintedWorldMap from '@/game/echo/PaintedWorldMap.vue'
 import '@/game/gameKit.css'
 import '@/game/battleSkin.css'
+import '@/game/worldInteriors.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,6 +78,7 @@ const storyWorld = ref({ quests: [], ending: null, encounters: [], village: [] }
 const storyController = ref(null)
 const storyHUD=ref({visible:false,expanded:false,desktop:false})
 const talkVisual=ref({active:false})
+const interiorBusy=ref(false)
 const guideTarget=ref(null)
 const error = ref('')
 const entering = ref(null)
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world" :class="{'has-story-sidebar':storyHUD.visible&&storyHUD.expanded&&storyHUD.desktop,'has-story-hud':storyHUD.visible,'is-story-conversation':talkVisual.active}">
-    <EchoCampaign ref="storyController" :place="openId" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
+    <EchoCampaign ref="storyController" :place="openId" :suspend-hud="interiorBusy" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
     <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
     <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"/>
 
@@ -211,8 +211,7 @@ onBeforeUnmount(() => {
 
 
         <div class="room__body">
-          <div class="room__illustration"><EchoGameStage v-if="talkVisual.active" :art="({expeditions:'archive',museum:'archive',gear:'forge',pets:'village'})[open.id]||'village'" :actor="talkVisual.actor" :echo="talkVisual.echo" :echo-visible="talkVisual.echoVisible"/><img v-else :src="gameRoomArt(open.id)" alt=""/><div v-if="storyWorld.encounters?.length" class="w-story-residents" aria-label="Сюжетные встречи здесь"><button v-for="person in storyWorld.encounters" :key="`${person.kind}-${person.key}`" type="button" @click="storyController?.meet(person)"><EchoPortrait :person="person.portrait||'echo'" :size="72"/><span><b>{{ person.npc }}</b><small>{{ person.title }}</small></span><i>{{ person.ready ? 'Поговорить' : 'Узнать задачу' }}</i></button></div></div>
-          <component :is="open.view" :key="open.id" v-bind="open.props" />
+          <RoomInterior :place="open" :encounters="storyWorld.encounters" :talk="talkVisual" @workspace-change="interiorBusy=$event" @meet="storyController?.meet($event)"><component :is="open.view" :key="open.id" v-bind="open.props" /></RoomInterior>
         </div>
 
         <div class="room__floor" aria-hidden="true" />

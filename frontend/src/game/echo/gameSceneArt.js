@@ -1,5 +1,5 @@
 const base='/images/world/game/'
-const rooms={expeditions:'post',quests:'post',museum:'archive',hall:'archive',academy:'archive',bag:'archive',pets:'shelter',farm:'shelter',personal:'shelter',lavka:'shelter',auction:'post',market:'post',gear:'forge',miner:'forge',arena:'forge',dungeon:'prison',raid:'prison'}
+const rooms={expeditions:'camp-room',quests:'quest-room',museum:'museum-room',hall:'hall-room',academy:'academy-room',bag:'warehouse-room',pets:'shelter',farm:'farm-room',personal:'greenhouse-room',lavka:'shop-room',auction:'market-room',market:'market-room',gear:'forge',miner:'mine-room',arena:'arena-room',dungeon:'prison',raid:'prison'}
 export const gameRoomArt=place=>base+(rooms[place]||'post')+'-v1.webp'
 export function gameSceneArt({film,art,actor}){
  const films={letters:'post',bowl:'shelter',evacuation:'archive',threshold:'prison',escape:'prison',wheel:'mill',light:'archive',release:'mill',guardian:'prison','guardian-rest':'mill'}

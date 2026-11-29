@@ -15,4 +15,4 @@
 @media(min-width:1180px){.world.has-story-sidebar{right:360px}}
 @media(max-width:760px){.world .room__top{padding:0 12px;gap:8px;flex-wrap:nowrap}.world .room__sign{font-size:14px}.world .room__wallet{display:none}.world .room__body{padding-left:12px;padding-right:12px}.room__illustration{margin-left:-12px;margin-right:-12px;height:250px}.world .room__illustration .w-story-residents{left:12px;right:12px;gap:6px;bottom:0;flex-wrap:nowrap;overflow-x:auto}.world .room__illustration .w-story-residents button{flex:0 0 270px;min-width:0}.world .room__illustration .w-story-residents small{font-size:11px}}
 
-.world.is-story-conversation .room__body{padding-bottom:0;overflow:hidden}.world.is-story-conversation .room__illustration{height:100%;margin-bottom:0}.world.is-story-conversation .room__illustration:after{display:none}.world.is-story-conversation .w-story-residents{display:none}.world.is-story-conversation .room__body>:not(.room__illustration){display:none}
+.world.has-story-hud .room__body,.world .room__body{padding:0}

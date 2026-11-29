@@ -3,9 +3,10 @@
  * Дом питомцев: комната, в которой питомцы стоят на полу. Нажал на
  * питомца — открылась панель: уровень, уход, трюки, перки.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/services/core/api.js'
+import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import { ELEMENTS, MAX_PET_LEVEL, levelXp } from '@/data/players/petArena.js'
 import { PET_RARITY } from '@/data/players/petTraits.js'
@@ -14,6 +15,7 @@ import { CARE, usePets } from '@/game/usePets.js'
 const { auth, hub, pets, error, notice, busy, shortage, playing, say, fail, load, run, care, setTrick, xpPct } = usePets()
 
 const pickedId = ref(null)
+watch(pets,items=>{if(!items.some(p=>p.inventory_id===pickedId.value))pickedId.value=items[0]?.inventory_id??null})
 const picked = computed(() => pets.value.find((p) => p.inventory_id === pickedId.value) ?? null)
 
 const hungryCount = computed(() => hub.value?.bulk?.feed?.count ?? 0)
@@ -83,29 +85,8 @@ onMounted(load)
     <p v-if="shortage" class="g-msg g-msg--err">Не хватает {{ shortage }} ApexCoin. <RouterLink to="/world?at=miner">Накопай в шахте</RouterLink></p>
     <p v-if="notice" class="g-msg">{{ notice }}</p>
 
-    <!-- Комната: пол, ковёр, питомцы -->
-    <div class="hs-room">
-      <div class="hs-room__window" aria-hidden="true"><i /><i /></div>
-      <div class="hs-room__rug" aria-hidden="true" />
-
-      <p v-if="hub && !pets.length" class="hs-empty">В доме пусто. Загляни на Общую ферму — там растут питомцы.</p>
-
-      <button
-          v-for="(pet, i) in crowd"
-          :key="pet.inventory_id"
-          type="button"
-          class="hs-pet"
-          :class="{ 'is-on': pickedId === pet.inventory_id, 'is-busy': pet.busy, 'is-hungry': pet.hungry }"
-          :style="{ '--rar': PET_RARITY[pet.traits?.rarity]?.color ?? '#a8a3b8', '--d': (i % 5) * -0.7 + 's' }"
-          @click="pickedId = pickedId === pet.inventory_id ? null : pet.inventory_id"
-      >
-        <i v-if="pet.hungry && !pet.busy" class="hs-pet__bubble" title="Голодный">!</i>
-        <span class="hs-pet__body"><PetFigure :species="pet.species" :traits="pet.traits" :size="70" :backdrop="false" :trick="playing[pet.inventory_id]" /></span>
-        <i class="hs-pet__shadow" aria-hidden="true" />
-        <span class="g-plank hs-pet__plank"><b>{{ pet.name }}</b><small>ур. {{ pet.level }}{{ pet.busy ? ' · занят' : '' }}</small></span>
-      </button>
-    </div>
-
+    <div class="hs-workspace"><GamePetRoster :pets="crowd" :selected="pickedId" :disabled="!!busy" title="Мои питомцы" empty="В доме пока пусто. Питомцев можно найти на общей ферме." @select="pickedId=$event"/>
+    <section class="hs-display" aria-label="Выбранный питомец"><PetFigure v-if="picked" :species="picked.species" :traits="picked.traits" :size="150" :backdrop="false" :trick="playing[picked.inventory_id]"/><strong>{{picked?.name||'Дом питомцев'}}</strong><small v-if="picked">Уровень {{picked.level}} · {{picked.busy||'Дома'}}</small></section>
     <!-- Панель выбранного питомца -->
     <transition name="g-pop">
       <aside v-if="picked" class="g-board g-wood hs-board">
@@ -181,7 +162,7 @@ onMounted(load)
           </ul>
         </div>
       </aside>
-    </transition>
+    </transition></div>
   </div>
 </template>
 

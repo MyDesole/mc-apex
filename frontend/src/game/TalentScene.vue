@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
+import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import { ELEMENTS } from '@/data/players/petArena.js'
@@ -107,14 +108,7 @@ onMounted(loadRoster)
     <p v-if="error" class="g-msg g-msg--err">{{ error }}</p>
     <p v-if="!roster.length && !error" class="g-hint">У тебя пока нет питомцев. Заведи питомца, и он начнёт копить очки талантов.</p>
 
-    <div v-if="roster.length" class="ta-roster">
-      <button v-for="p in roster" :key="p.inventory_id" type="button" class="ta-roster__pet" :class="{ 'is-on': p.inventory_id === picked }"
-              :style="{ '--ec': ELEMENTS[p.element]?.color }" :title="`${p.name} · ур. ${p.level} · свободно очков: ${p.free}`" @click="pick(p.inventory_id)">
-        <PetFigure :species="p.species" :traits="p.traits" :size="40" :backdrop="false" />
-        <i class="ta-roster__lvl">{{ p.level }}</i>
-        <b v-if="p.free" class="ta-roster__free">{{ p.free }}</b>
-      </button>
-    </div>
+    <GamePetRoster v-if="roster.length" class="game-roster--horizontal" :pets="roster" :selected="picked" :disabled="busy" title="Таланты питомцев" @select="pick"/>
 
     <template v-if="tree">
       <header class="ta-head" :style="{ '--ec': element.color }">

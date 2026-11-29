@@ -8,7 +8,7 @@
  * Список живой: ставки и снятие лотов приходят через Reverb, клик по
  * карточке открывает лот с историей ставок и чатом.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { inject, computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
@@ -30,6 +30,8 @@ const loading = ref(true)
 const error = ref('')
 const notice = ref('')
 const filter = ref('all')
+const roomStation=inject('roomStation',ref(null))
+watch(roomStation,key=>{if(key==='mine'||key==='all')filter.value=key})
 const sort = ref('ending')
 
 /** mine/leading считаем на месте: из сокета лот приходит без зрителя. */
