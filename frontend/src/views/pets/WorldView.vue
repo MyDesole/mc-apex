@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="world">
     <EchoCampaign ref="storyController" :place="openId" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @world-change="storyWorld = { ...storyWorld, ...$event }" />
-    <EchoHiddenQuarter v-if="loc === 'quarter'" @leave="travel('village')" @updated="storyController?.refresh()"/>
+    <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
     <div v-else :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
       <!-- Небо и холмы -->
       <div class="w-sky" aria-hidden="true">
