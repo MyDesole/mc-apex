@@ -5,7 +5,7 @@
  * интерьер (стены, пол, декор), а не вкладка. Выйти можно через дверь.
  * Питомцы игрока бродят по дорожке. Сводка для значков — GET /api/world.
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
@@ -95,6 +95,10 @@ let clock = null
 const world = ref(null)
 const storyWorld = ref({ quests: [], ending: null, encounters: [], village: [] })
 const storyController = ref(null)
+const storyHUD=ref({visible:false,expanded:false,desktop:false})
+const guideTarget=ref(null)
+const routeGoal=computed(()=>PLACES.find(p=>p.id===guideTarget.value&&p.loc===loc.value))
+const routePath=computed(()=>routeGoal.value?`M 50 74 L 50 70 L ${routeGoal.value.x} 70 L ${routeGoal.value.x} ${routeGoal.value.y-7}`:'')
 const storyRemembered = computed(() => storyWorld.value.ending !== 'silence')
 const error = ref('')
 const entering = ref(null)
@@ -146,6 +150,7 @@ async function travel(to) {
 
 /** Открыть дверь и зайти: сначала дверь светится, потом сменяется интерьер. */
 function enter(place) {
+  guideTarget.value=null
   if (entering.value) return
   if (place.gate) return travel(place.gate)
 
@@ -157,6 +162,15 @@ function enter(place) {
   }, 420)
 }
 
+async function showStoryPath(id){
+ const destination=PLACES.find(p=>p.id===id)
+ if(!destination)return
+ const target=destination.loc==='citadel'&&!citadelOpen.value?PLACES.find(p=>p.id==='to-citadel'):destination
+ guideTarget.value=target.id
+ await router.replace({query:locQuery(target.loc)})
+ await nextTick()
+ if(window.matchMedia('(max-width:760px)').matches)document.querySelector(`[data-world-place="${target.id}"]`)?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})
+}
 function storyNavigate(id) {
   if (id === 'quarter') return travel('quarter')
   const place = PLACES.find((p) => p.id === id)
@@ -200,8 +214,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="world">
-    <EchoCampaign ref="storyController" :place="openId" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @world-change="storyWorld = { ...storyWorld, ...$event }" />
+  <div class="world" :class="{'has-story-sidebar':storyHUD.visible&&storyHUD.expanded&&storyHUD.desktop,'has-story-hud':storyHUD.visible}">
+    <EchoCampaign ref="storyController" :place="openId" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
     <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
     <div v-else :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
       <!-- Небо и холмы -->
@@ -258,18 +272,22 @@ onBeforeUnmount(() => {
 
       <p v-if="error" class="w-error">{{ error }}</p>
 
+      <svg v-if="routeGoal" class="w-story-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="routePath"/><circle :cx="routeGoal.x" :cy="routeGoal.y-7" r="1.2"/></svg>
+      <div v-if="routeGoal" class="w-story-guide" role="status"><span>Следующая остановка: <b>{{routeGoal.name}}</b></span><button type="button" @click="guideTarget=null">Убрать маршрут</button></div>
       <!-- Постройки: стоят на земле, дверь открывается при входе -->
       <button
           v-for="place in places"
           :key="place.id"
+          :data-world-place="place.id"
           type="button"
           class="bld"
-          :class="[`bld--${place.kind}`, { 'is-locked': locked(place), 'is-entering': entering === place.id }]"
+          :class="[`bld--${place.kind}`, { 'is-locked': locked(place), 'is-entering': entering === place.id, 'is-story-target':guideTarget===place.id }]"
           :style="{ left: place.x + '%', top: place.y + '%' }"
           :title="place.hint"
           @click="enter(place)"
       >
         <span class="bld__art" aria-hidden="true"><i class="bld__roof" /><i class="bld__wall" /><i class="bld__door" /><i class="bld__deco" /></span>
+        <i v-if="guideTarget===place.id" class="bld__quest-pin" aria-label="Цель сюжетной задачи"/>
         <span class="bld__name">{{ place.name }}</span>
         <b v-if="badge(place) > 0" class="bld__badge">{{ badge(place) }}</b>
       </button>

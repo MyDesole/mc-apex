@@ -2,6 +2,8 @@
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import EchoFilm from './EchoFilm.vue'
+import EchoStoryHUD from './EchoStoryHUD.vue'
+import EchoDialogueDock from './EchoDialogueDock.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 
@@ -9,7 +11,7 @@ const EchoChronicle = defineAsyncComponent(() => import('./EchoChronicle.vue'))
 const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
 const props = defineProps({ place: { type: String, default: null }, hideLaunch: Boolean, initialEdition: { type: String, default: 'season' } })
-const emit = defineEmits(['navigate', 'world-change'])
+const emit = defineEmits(['navigate', 'world-change', 'guide', 'hud-change'])
 const state = ref(null)
 const edition = ref(props.initialEdition)
 const endpoint = computed(() => edition.value === 'legacy' ? '/world/echo' : '/world/echo/season')
@@ -20,6 +22,14 @@ const activity = ref(null)
 const answers = ref([])
 const hasLegacy = ref(false)
 const shown = ref(false)
+const presentation = ref('journal')
+const expandedTalk = ref(false)
+const meeting=ref(false)
+const worldPending=computed(()=>presentation.value==='world'&&meeting.value&&!scene.value&&!activity.value)
+const hudLayout = ref({expanded:false,desktop:false})
+const inlineScene = computed(()=>presentation.value==='world' && !expandedTalk.value && !activity.value && ['encounter','side'].includes(scene.value?.part))
+const showHUD = computed(()=>!props.hideLaunch && state.value && edition.value==='season' && (!shown.value||inlineScene.value||worldPending.value))
+const nextLabel = computed(()=>lineIndex.value < (scene.value?.lines.length||0)-1?'Далее':isReplay.value?'Закрыть разговор':scene.value?.part==='intro'?'Начать поиски':['side','encounter'].includes(scene.value?.part)?(scene.value?.activity&&!scene.value.activity.solved?'Перейти к действию':'Сохранить встречу'):scene.value?.part==='release'?'Освободить Эхо':scene.value?.chapter===total.value?'Завершить историю':'Завершить главу')
 const busy = ref(false)
 const error = ref('')
 const scene = ref(null)
@@ -113,6 +123,7 @@ async function visit(place) {
 }
 
 async function openJournal() {
+  presentation.value='journal'; expandedTalk.value=false
   previousFocus = document.activeElement
   shown.value = true
   scene.value = null
@@ -152,7 +163,7 @@ async function collect(key) {
 
 async function finishScene() {
   if (!scene.value || busy.value) return
-  if (isReplay.value) { scene.value = null; return }
+  if (isReplay.value) { scene.value = null; if(presentation.value==='world')shown.value=false; return }
   const finished = scene.value
   if (['side', 'encounter'].includes(finished.part) && finished.activity && !finished.activity.solved) {
     activity.value = { kind: finished.part === 'side' ? 'side' : 'main', key: finished.part === 'side' ? finished.quest : finished.key, chapter: state.value.chapter, step: finished.step, data: finished.activity }; answers.value = []; scene.value = null; return
@@ -180,6 +191,7 @@ async function finishScene() {
     if (finished.part === 'side' || finished.part === 'release') tab.value = finished.part === 'side' ? 'side' : 'world'
     await visit(props.place)
   })
+  if(presentation.value==='world'&&!scene.value&&!activity.value&&!error.value)shown.value=false
 }
 
 async function switchEdition(next) {
@@ -233,6 +245,10 @@ async function solveActivity() {
 }
 
 async function meet(encounter) {
+  if(busy.value||meeting.value)return
+  meeting.value=true
+  try{
+  presentation.value='world'; expandedTalk.value=false
   previousFocus = document.activeElement
   shown.value = true; scene.value = null; activity.value = null
   await load(); await visit(props.place)
@@ -257,7 +273,23 @@ async function meet(encounter) {
       }
     })
   }
+  }finally{meeting.value=false}
 }
+async function openSection(key){await openJournal();if(alive)tab.value=key}
+async function continueJourney(kind){
+  if(busy.value)return
+  if(kind==='ending'){await openJournal();return}
+  if(kind==='refresh'){await load();return}
+  previousFocus=document.activeElement;presentation.value='world';expandedTalk.value=false;shown.value=true
+  selected.value=state.value?.chapter||1;activity.value=null;scene.value=null;tab.value='chapters'
+  if(kind==='start')await start()
+  else if(kind==='release')await play(total.value,'release')
+  else if(kind==='epilogue')await play(total.value,'epilogue')
+  else if(kind==='intro')await play(state.value.chapter,'intro')
+  else if(kind==='outro'&&(!state.value.decision||choice.value))await play(state.value.chapter,'outro')
+}
+function guide(place){emit('guide',place)}
+function reviewChapter(id){if(busy.value)return;scene.value=null;presentation.value='journal';tab.value='chapters';selected.value=id}
 async function openVillageJournal(key) { await openJournal(); if (alive) tab.value = key === 'lantern' ? 'expeditions' : 'side' }
 defineExpose({ meet, openVillageJournal, refresh: load })
 
@@ -295,6 +327,14 @@ function close() { shown.value = false; scene.value = null; activity.value = nul
 function go(place) { close(); emit('navigate', place) }
 function keydown(e) {
   if (!shown.value) return
+  if (inlineScene.value) {
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!busy.value)close();return}
+    if(e.key==='Tab')return
+    if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return
+    if(e.key==='ArrowRight'){e.preventDefault();nextLine()}
+    if(e.key==='ArrowLeft'){e.preventDefault();lineIndex.value=Math.max(0,lineIndex.value-1)}
+    return
+  }
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); const nested = dialog.value?.querySelector('[data-echo-dismiss]'); if(nested){nested.click();return} activity.value ? activity.value = null : scene.value ? scene.value = null : close(); return }
   if (e.key === 'Tab') {
     const scope = dialog.value?.querySelector('[data-echo-modal]') || dialog.value
@@ -312,7 +352,10 @@ watch([state, () => props.place], ([data]) => {
   if (edition.value === 'legacy') { emit('world-change', { encounters: [] }); return }
   if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], secret_location: data.secret_location ?? {unlocked:false}, encounters: roomEncounters.value })
 })
-watch(() => props.place, (place) => { load().then(() => visit(place)) })
+watch(() => props.place, (place) => { if(inlineScene.value)close(); load().then(() => visit(place)) })
+watch(()=>state.value?.chapter,()=>{if(!shown.value)choice.value=state.value?.choice||''})
+watch([showHUD,hudLayout],()=>emit('hud-change',{visible:!!showHUD.value,expanded:!!showHUD.value&&hudLayout.value.expanded,desktop:hudLayout.value.desktop}),{deep:true,immediate:true})
+watch(inlineScene,async value=>{await nextTick();if(value)document.querySelector('.echo-world-dialogue .echo-primary')?.focus({preventScroll:true});else if(shown.value)dialog.value?.querySelector('.echo-dialogue .echo-primary')?.focus({preventScroll:true})})
 watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {
   stageObserver?.disconnect()
   if (!frame) return
@@ -328,7 +371,7 @@ watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {
 watch(activity, async () => { await nextTick(); if (activity.value) dialog.value?.querySelector('.echo-activity button')?.focus({ preventScroll: true }) })
 watch(scene, async () => {
   await nextTick()
-  if (shown.value) dialog.value?.querySelector(scene.value ? '.echo-dialogue .echo-primary' : '.echo-tabs button, .echo-primary, button')?.focus({ preventScroll: true })
+  if (shown.value && !inlineScene.value) dialog.value?.querySelector(scene.value ? '.echo-dialogue .echo-primary' : '.echo-tabs button, .echo-primary, button')?.focus({ preventScroll: true })
 })
 watch([selected, shown], async () => {
   await nextTick()
@@ -365,7 +408,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <button v-if="!hideLaunch" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
+  <Teleport to="body"><EchoStoryHUD v-if="showHUD" :state="state" :place="place" :busy="busy||meeting" :reading="inlineScene" :error="error" :choice="choice" @journal="openJournal" @section="openSection" @guide="guide" @continue="continueJourney" @encounter="meet({kind:'main',key:$event.key})" @choice="choice=$event" @refresh="load" @layout="hudLayout=$event"/><div v-if="shown&&worldPending" class="echo-talk-loading" role="status">Открываем разговор…</div><EchoDialogueDock v-if="shown&&inlineScene" :line="line" :index="lineIndex" :total="scene.lines.length" :portrait="actor?`echo-npc-${actor}`:'echo'" :busy="busy" :label="nextLabel" :error="error" @next="nextLine" @back="lineIndex=Math.max(0,lineIndex-1)" @close="close" @expand="expandedTalk=true"/></Teleport>
+  <button v-if="!hideLaunch && !showHUD && !shown" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
     <PixelSprite :sprite="echoSprite" :size="38" />
     <span><b>{{ state?.completed ? 'Эхо' : 'История Эхо' }}</b><small>{{ state?.completed ? 'Архив воспоминаний' : state?.started ? `Глава ${state.chapter} из ${total}` : 'Незваный гость' }}</small></span>
     <i v-if="state?.ready || (state?.available && !state?.started)" aria-label="Есть продолжение" />
@@ -373,7 +417,7 @@ onBeforeUnmount(() => {
 
   <Teleport to="body">
     <Transition name="echo-reveal">
-      <section v-if="shown" ref="dialog" class="echo-overlay" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
+      <section v-if="shown&&!inlineScene&&!worldPending" ref="dialog" class="echo-overlay" :class="{'echo-overlay--episode':presentation==='world'&&scene}" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
         <div class="echo-backdrop" :style="{ backgroundImage: `url(${art(scene?.art || state?.art)})` }" aria-hidden="true" />
         <header class="echo-toolbar">
           <div><span>История мира APEX</span><b id="echo-heading">{{ edition === 'legacy' ? 'Эхо: право помнить · первая версия' : 'Эхо: Город, которого не было' }}</b></div>
@@ -398,6 +442,7 @@ onBeforeUnmount(() => {
         <template v-else-if="scene">
           <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--film': !!film, 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
             <EchoFilm v-if="film" :film="film" :focus="filmShot.focus" :weather="filmShot.weather || 'dust'" :detail="!!filmShot.detail" /><Transition v-else name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
+            <nav v-if="presentation==='world'" class="echo-episode-rail" aria-label="Главы истории"><button v-for="chapter in state.chapters" :key="chapter.id" type="button" :disabled="!chapter.unlocked||busy" :class="{'is-current':chapter.id===scene.chapter,'is-complete':chapter.completed}" :title="chapter.title" :aria-label="`Глава ${chapter.id}: ${chapter.title}`" :aria-current="chapter.id===scene.chapter?'step':undefined" @click="reviewChapter(chapter.id)">{{String(chapter.id).padStart(2,'0')}}</button></nav>
             <div class="echo-cinema__mist" aria-hidden="true" />
             <div class="echo-cinema__dust" aria-hidden="true"><i v-for="n in 16" :key="n" :style="{ '--x': `${(n * 37) % 100}%`, '--y': `${(n * 19) % 70}%`, '--delay': `${-n * 0.7}s` }" /></div>
             <div class="echo-cinema__heading"><span>Глава {{ scene.chapter }} / {{ scene.part === 'intro' ? 'Начало' : scene.part === 'epilogue' ? 'После истории' : scene.part === 'side' ? 'История жителя' : scene.part === 'encounter' ? 'Встреча' : scene.part === 'release' ? 'Освобождение' : 'Воспоминание' }}</span><h2>{{ scene.title }}</h2></div>
@@ -405,6 +450,7 @@ onBeforeUnmount(() => {
             <Transition name="echo-actor"><div v-if="actor && !film" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
             <div v-if="!film" class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
             <div ref="dialoguePanel" class="echo-dialogue">
+              <div v-if="presentation==='world'" class="echo-episode-portrait"><PixelSprite :sprite="actor?`echo-npc-${actor}`:echoSprite" :size="64"/></div>
               <div class="echo-dialogue__speaker">{{ line?.speaker }}</div>
               <p :key="lineIndex" class="echo-dialogue__text" aria-live="polite">{{ line?.text }}</p>
               <footer>
@@ -415,7 +461,7 @@ onBeforeUnmount(() => {
                 </div>
               </footer>
             </div>
-            <button class="echo-cinema__skip" type="button" :disabled="busy" @click="finishScene">{{ isReplay ? 'Вернуться в журнал' : 'Пропустить сцену' }}</button>
+            <button class="echo-cinema__skip" type="button" :disabled="busy" @click="presentation==='world'?close():finishScene()">{{presentation==='world'?'Вернуться в мир':isReplay?'Вернуться в журнал':'Пропустить сцену'}}</button>
           </div>
         </template>
 
