@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 const props=defineProps({film:{type:String,required:true},focus:{type:Array,default:()=>[50,45]},weather:{type:String,default:'dust'},detail:{type:Boolean,default:false}})
-const allowed=['escape','bowl','evacuation','threshold','letters','wheel','light','release']
+const allowed=['escape','bowl','evacuation','threshold','letters','wheel','light','release','guardian','guardian-rest']
 const src=computed(()=>`/images/world/echo/film/${allowed.includes(props.film)?props.film:'letters'}.webp`)
 </script>
 <template><div class="echo-film" :class="[`weather-${weather}`,{'is-detail':detail}]" :style="{'--film-x':`${focus[0]}%`,'--film-y':`${focus[1]}%`}" aria-hidden="true"><div class="echo-film__backdrop"><img :src="src" alt="" decoding="async"/></div><div class="echo-film__image"><img :key="film" :src="src" alt="" decoding="async" fetchpriority="high"/></div><div class="echo-film__haze"/><div class="echo-film__particles"><i v-for="n in 14" :key="n" :style="{'--x':`${n*37%100}%`,'--d':`${-n*.8}s`,'--size':`${1+n%3}px`}"/></div><div class="echo-film__vignette"/></div></template>

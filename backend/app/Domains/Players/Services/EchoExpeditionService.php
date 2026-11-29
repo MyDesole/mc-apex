@@ -34,8 +34,11 @@ final class EchoExpeditionService
         $list = [];
         foreach ($this->maps() as $key => $m) {
             $done = (bool) ($rows[$key]->completed_at ?? false);
-            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $previous && $chapter >= ($m['unlock_chapter'] ?? 1), 'act' => $m['act'] ?? 'Первые находки', 'chapter' => $m['unlock_chapter'] ?? 1, 'completed' => $done, 'started' => isset($rows[$key])];
-            $previous = $done;
+            $prior = isset($m['prerequisite']) ? (bool) ($rows[$m['prerequisite']]->completed_at ?? false) : $previous;
+            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $prior && $chapter >= ($m['unlock_chapter'] ?? 1), 'act' => $m['act'] ?? 'Первые находки', 'chapter' => $m['unlock_chapter'] ?? 1, 'completed' => $done, 'started' => isset($rows[$key])];
+            if (! isset($m['prerequisite'])) {
+                $previous = $done;
+            }
         }
 
         return ['missions' => $list];
@@ -62,7 +65,8 @@ final class EchoExpeditionService
         }
         $keys = array_keys($maps);
         $i = array_search($key, $keys, true);
-        if ($i > 0 && ! DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', $keys[$i - 1])->whereNotNull('completed_at')->exists()) {
+        $prerequisite = $maps[$key]['prerequisite'] ?? ($i > 0 ? $keys[$i - 1] : null);
+        if ($prerequisite && ! DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', $prerequisite)->whereNotNull('completed_at')->exists()) {
             $this->deny('Сначала завершите предыдущую вылазку.');
         }
         DB::table('echo_expeditions')->insertOrIgnore(['user_id' => $user->id, 'mission' => $key, 'state' => json_encode($this->initial($maps[$key]), JSON_UNESCAPED_UNICODE), 'created_at' => now(), 'updated_at' => now()]);

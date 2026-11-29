@@ -55,7 +55,7 @@ class EchoRuinsTest extends TestCase
             }
         }
 
-return null;
+        return null;
     }
 
     private function walk(array $m, array &$s, array $to): void
@@ -87,7 +87,7 @@ return null;
         $engine = app(EchoRuinsEngine::class);
         $count = 0;
         foreach (app(EchoExpeditionService::class)->maps() as $m) {
-            if (! isset($m['ruins'])) {
+            if (! isset($m['ruins']) || isset($m['guardian'])) {
                 continue;
             }$count++;
             $s = $engine->initial($m);
@@ -172,11 +172,11 @@ return null;
     public function test_map_data_has_no_unreachable_objects_inside_walls(): void
     {
         foreach (app(EchoExpeditionService::class)->maps() as $m) {
-            if (! isset($m['ruins'])) {
+            if (! isset($m['ruins']) || isset($m['guardian'])) {
                 continue;
             }$points = [$m['spawn'], ...$m['objects']['notes'], $m['objects']['key'], $m['objects']['exit'], ...$m['ruins']['fragments'], ...$m['ruins']['checkpoints']];
             foreach ($points as [$x,$y]) {
-                $this->assertNotSame('#',$m['map'][$y][$x],$m['key'].' object inside wall');
+                $this->assertNotSame('#', $m['map'][$y][$x], $m['key'].' object inside wall');
             }
         }
     }

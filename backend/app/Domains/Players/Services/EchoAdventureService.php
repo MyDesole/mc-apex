@@ -175,6 +175,9 @@ final class EchoAdventureService
                 'memories' => $unlocked ? array_map(fn ($s, $index) => ['step' => $index, 'title' => $s['title']], array_slice($quest['steps'], 0, $step), array_keys(array_slice($quest['steps'], 0, $step))) : []];
         }
         $ending = $row?->ending ? EchoSeason::endings()[$row->ending] : null;
+        $post = DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', 'guardian_post')->whereNotNull('completed_at')->value('state');
+        $postOutcome = $post ? (json_decode($post, true)['guardian']['outcome'] ?? null) : null;
+        $postRecord = $postOutcome ? ['title' => 'Смотритель последней смены', 'outcome' => $postOutcome, 'text' => $postOutcome === 'restored' ? 'Служебная память поста восстановлена. Смотритель снова считает вышедших, не вычёркивая ожидающих. Исходный приказ сохранён в общей описи.' : 'Боевой контур поста отключён. Машина больше не удерживает людей из-за неполной ведомости. Журнал скопирован; повреждённая служебная память отмечена отдельно.'] : null;
 
         return ['edition' => 'season', 'campaign_title' => EchoSeason::data()['title'], 'total' => EchoSeason::TOTAL,
             'started' => (bool) $row, 'available' => true, 'chapter' => $shown, 'completed' => (bool) $row?->completed_at,
@@ -182,6 +185,7 @@ final class EchoAdventureService
             'seals' => $row?->completed_at ? ($row->ending === 'keeper' ? 1 : 0) : $data['seals'],
             'ready' => (bool) $row?->intro_seen_at && count($objectives) > 0 && collect($objectives)->every('collected'),
             'choice' => $decisions[$shown] ?? null, 'decision' => $row && ! $row->completed_at ? $data['decision'] : null,
+            'post_record' => $postRecord,
             'objectives' => $objectives, 'journal' => $journal, 'side_quests' => $quests,
             'chronicle' => app(EchoChronicleService::class)->state($user, $row),
             'chapters' => collect(EchoSeason::chapters())->map(fn ($c, $n) => ['id' => (int) $n, 'title' => $row && $n <= $chapter ? $c['title'] : "Глава {$n}", 'unlocked' => (bool) $row && $n <= $chapter, 'completed' => $n < $chapter])->values()->all(),

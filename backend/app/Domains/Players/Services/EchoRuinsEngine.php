@@ -6,7 +6,7 @@ final class EchoRuinsEngine
 {
     public function initial(array $m): array
     {
-        return ['player' => $m['spawn'], 'phase' => 'present', 'crate' => $m['objects']['crate'], 'mirror' => 0, 'mirrors' => [], 'gate' => false, 'door' => false, 'key' => false, 'fragment' => false, 'fragments' => [], 'notes' => [], 'seen' => [], 'turn' => 0, 'patrol_tick' => 0, 'hearts' => 3, 'pulse_at' => -6, 'frozen_until' => 0, 'completed' => false, 'message' => $m['intro'], 'gates' => [], 'switches' => [], 'anchor' => null, 'escort' => null, 'checkpoint' => $m['spawn'], 'sequence' => []];
+        return ['player' => $m['spawn'], 'phase' => 'present', 'crate' => $m['objects']['crate'], 'mirror' => 0, 'mirrors' => [], 'gate' => false, 'door' => false, 'key' => false, 'fragment' => false, 'fragments' => [], 'notes' => [], 'seen' => [], 'turn' => 0, 'patrol_tick' => 0, 'hearts' => 3, 'pulse_at' => -6, 'frozen_until' => 0, 'completed' => false, 'message' => $m['intro'], 'gates' => [], 'switches' => [], 'anchor' => null, 'escort' => null, 'checkpoint' => $m['spawn'], 'sequence' => [], 'shortcut' => false, 'guardian' => isset($m['guardian']) ? app(EchoGuardianEncounter::class)->initial() : null];
     }
 
     private function tile(array $m, array $p): string
@@ -22,6 +22,12 @@ final class EchoRuinsEngine
     private function pass(array $m, array $s, array $p): bool
     {
         $t = $this->tile($m, $p);
+        if (isset($m['guardian']) && $p === $m['guardian']['at'] && ! app(EchoGuardianEncounter::class)->done($s)) {
+            return false;
+        }
+        if (($m['ruins']['shortcut'] ?? null) === $p && count($s['notes']) < 2) {
+            return false;
+        }
         if ($t === '#' || ($t === '~' && $s['phase'] !== 'memory') || ($t === '%' && $s['phase'] !== 'present')) {
             return false;
         }
@@ -67,7 +73,7 @@ final class EchoRuinsEngine
             }
         }
 
-return $ray;
+        return $ray;
     }
 
     private function updateGates(array $m, array &$s): void
@@ -154,6 +160,15 @@ return $ray;
                 $s['message'] = 'Фонарь зажжён. Здесь сохранена точка возвращения.';
             }
         }
+        if (($m['ruins']['shortcut'] ?? null) === $s['player']) {
+            $s['shortcut'] = true;
+            $s['message'] = 'Эхо подтвердил старый путь. Вы обошли световой затвор по тропе памяти.';
+        }
+        if (isset($m['guardian'])) {
+            app(EchoGuardianEncounter::class)->tick($m, $s, function ($text) use ($m, &$s) {
+                $this->hurt($m, $s, $text);
+            });
+        }
         $o = $m['objects'];
         if (! $s['key'] && ! $s['door'] && $o['key'] === $s['player']) {
             $s['key'] = true;
@@ -172,7 +187,7 @@ return $ray;
                 $s['message'] = $m['note_texts'][$i];
             }
         }
-        if ($o['exit'] === $s['player'] && $s['fragment'] && (! $m['ruins']['escort'] || $s['escort'] !== null && $this->near($s['escort'], $s['player']))) {
+        if ($o['exit'] === $s['player'] && $s['fragment'] && (! isset($m['guardian']) || app(EchoGuardianEncounter::class)->done($s)) && (! $m['ruins']['escort'] || $s['escort'] !== null && $this->near($s['escort'], $s['player']))) {
             $s['completed'] = true;
             $s['message'] = $m['outro'];
         }
@@ -190,7 +205,10 @@ return $ray;
             $before = $s['player'];
             $valid = true;
             $s['message'] = '';
-            if (in_array($cmd, ['up', 'right', 'down', 'left'], true)) {
+            $special = app(EchoGuardianEncounter::class)->command($m, $s, $cmd, fn ($p) => $this->pass($m, $s, $p));
+            if ($special !== null) {
+                $valid = $special;
+            } elseif (in_array($cmd, ['up', 'right', 'down', 'left'], true)) {
                 [$dx,$dy] = match ($cmd) {
                     'up' => [0, -1],'right' => [1, 0],'down' => [0, 1],'left' => [-1, 0]
                 };
@@ -219,6 +237,9 @@ return $ray;
                     $s['message'] = 'Эхо может удерживать плиту только в настоящем.';
                 } else {
                     $s['anchor'] = $s['player'];
+                    if (isset($m['guardian'])) {
+                        $s['guardian']['anchor_pulse'] = true;
+                    }
                     $s['message'] = 'Эхо остаётся на этой клетке. Он удерживает плиту, но не может помогать с памятью и пульсом. Нажмите R, чтобы позвать его.';
                 }
             } elseif ($cmd === 'shift') {
@@ -296,6 +317,11 @@ return $ray;
                 $s['hearts'] = 3;
                 $s['sequence'] = [];
                 $s['completed'] = false;
+                if (isset($m['guardian']) && ! app(EchoGuardianEncounter::class)->done($s)) {
+                    $s['guardian']['mode'] = 'dormant';
+                    $s['guardian']['warning'] = [];
+                    $s['guardian']['exposed'] = 0;
+                }
                 $s['message'] = 'Вы у фонаря. Противовес возвращён на место; находки, рычаги и фиксаторы сохранены.';
             } elseif ($cmd !== 'wait') {
                 $valid = false;
@@ -310,7 +336,7 @@ return $ray;
             }
         }
 
-return [$s, $frames];
+        return [$s, $frames];
     }
 
     public function present(array $m, array $s): array
@@ -321,10 +347,23 @@ return [$s, $frames];
         $s['beam'] = $this->beam($m, $s);
         $s['pulse_ready'] = max(0, 6 - ($s['turn'] - $s['pulse_at']));
         $s['blocked'] = array_values(array_map(fn ($g) => $g['at'], array_filter($m['ruins']['gates'], fn ($g) => ! in_array($g['id'], $s['gates'], true))));
+        if (isset($m['ruins']['shortcut']) && count($s['notes']) < 2) {
+            $s['blocked'][] = $m['ruins']['shortcut'];
+        }
+        if (isset($m['guardian'])) {
+            $s['guardian'] = app(EchoGuardianEncounter::class)->view($m, $s);
+            if (! app(EchoGuardianEncounter::class)->done($s)) {
+                $s['blocked'][] = $m['guardian']['at'];
+            }
+        }
         $s['hazards'] = array_map(fn ($h) => ['at' => $h['at'], 'active' => ($s['turn'] + $h['offset']) % 6 < 3, 'next' => ($s['turn'] + 1 + $h['offset']) % 6 < 3], $m['ruins']['hazards']);
-        $s['tasks'] = [['label' => 'Открыть западный фиксатор', 'done' => in_array('west', $s['gates'], true)], ['label' => 'Достать ключ за мостом памяти', 'done' => $s['key'] || $s['door']], ['label' => 'Открыть восточный проход', 'done' => in_array('east', $s['gates'], true)], ['label' => 'Открыть служебную комнату', 'done' => $s['door']], ['label' => 'Собрать фрагменты: '.count($s['fragments']).'/'.count($m['ruins']['fragments']), 'done' => $s['fragment']]];
+        $s['tasks'] = [['label' => 'Открыть западный фиксатор', 'done' => in_array('west', $s['gates'], true)], ['label' => 'Достать ключ за мостом памяти', 'done' => $s['key'] || $s['door']], ['label' => 'Восточный затвор или тропа памяти', 'done' => in_array('east', $s['gates'], true) || $s['shortcut']], ['label' => 'Открыть служебную комнату', 'done' => $s['door']], ['label' => 'Собрать фрагменты: '.count($s['fragments']).'/'.count($m['ruins']['fragments']), 'done' => $s['fragment']]];
         if ($m['ruins']['escort']) {
             $s['tasks'][] = ['label' => 'Привести проводника к выходу', 'done' => $s['completed']];
+        }
+
+        if (isset($m['guardian'])) {
+            $s['tasks'] = [['label' => 'Пройти на площадку поста', 'done' => $s['guardian']['awakened']], ['label' => 'Остановить Смотрителя: бой или восстановление', 'done' => app(EchoGuardianEncounter::class)->done($s)], ['label' => 'Забрать журнал поста', 'done' => $s['fragment']]];
         }
 
         return $s;
