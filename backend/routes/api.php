@@ -516,6 +516,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{listing}/cancel', 'cancel')->whereNumber('listing')->middleware(['citadel', 'throttle:30,1']);
     });
 
+    Route::prefix('world/echo/quarter')->middleware('throttle:120,1')->group(function () {
+        Route::get('/', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'show']);
+        Route::post('/act', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'act']);
+    });
+
     Route::prefix('world/echo/expeditions')->middleware('throttle:300,1')->group(function () {
         $controller = \App\Domains\Players\Controllers\Api\EchoExpeditionController::class;
         Route::get('/', [$controller, 'index']);

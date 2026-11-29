@@ -18,6 +18,7 @@ import '@/game/battleSkin.css'
 const route = useRoute()
 const router = useRouter()
 
+const EchoHiddenQuarter = defineAsyncComponent(() => import('@/game/echo/EchoHiddenQuarter.vue'))
 const EchoCampaign = defineAsyncComponent(() => import('@/game/echo/EchoCampaign.vue'))
 
 const FarmView = defineAsyncComponent(() => import('@/views/pets/FarmView.vue'))
@@ -104,7 +105,7 @@ const openId = computed(() => (PLACES.some((p) => p.id === route.query.at && p.v
 const open = computed(() => PLACES.find((p) => p.id === openId.value) ?? null)
 
 // Локация: открытое здание определяет её само, иначе берём из адреса
-const loc = computed(() => open.value?.loc ?? (route.query.loc === 'citadel' ? 'citadel' : 'village'))
+const loc = computed(() => open.value?.loc ?? (route.query.loc === 'quarter' ? 'quarter' : route.query.loc === 'citadel' ? 'citadel' : 'village'))
 const places = computed(() => PLACES.filter((p) => p.loc === loc.value))
 const citadelOpen = computed(() => !!world.value?.citadel?.unlocked)
 
@@ -119,7 +120,7 @@ async function load() {
   }
 }
 
-const locQuery = (to) => (to === 'citadel' ? { loc: 'citadel' } : {})
+const locQuery = (to) => (to === 'quarter' ? { loc: 'quarter' } : to === 'citadel' ? { loc: 'citadel' } : {})
 
 /** Ворота между локациями: в Цитадель пускают после единоразовой покупки. */
 async function travel(to) {
@@ -157,6 +158,7 @@ function enter(place) {
 }
 
 function storyNavigate(id) {
+  if (id === 'quarter') return travel('quarter')
   const place = PLACES.find((p) => p.id === id)
   if (!place) return
   if (place.loc === 'citadel' && !citadelOpen.value) return travel('citadel')
@@ -199,8 +201,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world">
-    <EchoCampaign ref="storyController" :place="openId" @navigate="storyNavigate" @world-change="storyWorld = { ...storyWorld, ...$event }" />
-    <div :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
+    <EchoCampaign ref="storyController" :place="openId" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @world-change="storyWorld = { ...storyWorld, ...$event }" />
+    <EchoHiddenQuarter v-if="loc === 'quarter'" @leave="travel('village')" @updated="storyController?.refresh()"/>
+    <div v-else :key="loc" class="world__scene" :class="[`world__scene--${loc}`, { 'is-dim': open, 'is-entering': entering, 'is-night': night, 'is-dusk': dusk }]">
       <!-- Небо и холмы -->
       <div class="w-sky" aria-hidden="true">
         <i class="w-cloud w-cloud--a" /><i class="w-cloud w-cloud--b" /><i class="w-cloud w-cloud--c" />
@@ -218,6 +221,7 @@ onBeforeUnmount(() => {
         <div v-if="storyRemembered" class="w-story-notes"><span v-if="storyWorld.quests.includes('tessa')">Приют Элины открыт</span><span v-if="storyWorld.quests.includes('naya')">Карта старых дорог восстановлена</span><span v-if="storyWorld.quests.includes('ivar')">Комната памяти открыта</span><span v-if="storyWorld.ending">Архив переходов открыт</span></div>
       </div>
       <EchoVillage v-if="loc === 'village'" :places="storyWorld.village" @journal="storyController?.openVillageJournal($event)"/>
+      <button v-if="loc === 'village' && storyWorld.secret_location?.unlocked" type="button" class="w-quarter-entry" @click="travel('quarter')"><svg viewBox="0 0 90 65" aria-hidden="true"><path d="M9 58V25l12-13h48l12 13v33z" fill="#526e75"/><path d="M27 58V31a18 18 0 0 1 36 0v27" fill="#142f42"/><path d="M5 58h80" stroke="#91a899" stroke-width="6"/><path d="M33 32v26m12-32v32m12-26v26" stroke="#859e9b" stroke-width="3"/><path d="m15 8 11-4 9 4" fill="none" stroke="#b7b08d" stroke-width="3"/></svg><span>Спуск у водохранилища</span><small>{{storyWorld.secret_location.completed?'Вернуться в квартал':'Найдено по старой почте'}}</small></button>
       <!-- Декор Деревни: растёт и живёт сам по себе -->
       <div v-if="loc === 'village'" class="w-decor" aria-hidden="true">
         <i v-for="[x, y, k] in FLOWERS" :key="`f${x}`" class="w-flower" :class="`w-flower--${k}`" :style="{ left: x + '%', top: y + '%' }" />

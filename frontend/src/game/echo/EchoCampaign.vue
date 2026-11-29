@@ -8,7 +8,7 @@ import AppIcon from '@/components/core/AppIcon.vue'
 const EchoChronicle = defineAsyncComponent(() => import('./EchoChronicle.vue'))
 const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
-const props = defineProps({ place: { type: String, default: null }, initialEdition: { type: String, default: 'season' } })
+const props = defineProps({ place: { type: String, default: null }, hideLaunch: Boolean, initialEdition: { type: String, default: 'season' } })
 const emit = defineEmits(['navigate', 'world-change'])
 const state = ref(null)
 const edition = ref(props.initialEdition)
@@ -259,7 +259,7 @@ async function meet(encounter) {
   }
 }
 async function openVillageJournal(key) { await openJournal(); if (alive) tab.value = key === 'lantern' ? 'expeditions' : 'side' }
-defineExpose({ meet, openVillageJournal })
+defineExpose({ meet, openVillageJournal, refresh: load })
 
 function chooseEnding(key) { ending.value = key; confirmation.value = '' }
 
@@ -310,7 +310,7 @@ function keydown(e) {
 
 watch([state, () => props.place], ([data]) => {
   if (edition.value === 'legacy') { emit('world-change', { encounters: [] }); return }
-  if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], encounters: roomEncounters.value })
+  if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], secret_location: data.secret_location ?? {unlocked:false}, encounters: roomEncounters.value })
 })
 watch(() => props.place, (place) => { load().then(() => visit(place)) })
 watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {
@@ -365,7 +365,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <button class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
+  <button v-if="!hideLaunch" class="echo-launch" type="button" :class="{ 'echo-launch--ready': state?.ready || (state?.available && !state?.started) }" @click="openJournal">
     <PixelSprite :sprite="echoSprite" :size="38" />
     <span><b>{{ state?.completed ? 'Эхо' : 'История Эхо' }}</b><small>{{ state?.completed ? 'Архив воспоминаний' : state?.started ? `Глава ${state.chapter} из ${total}` : 'Незваный гость' }}</small></span>
     <i v-if="state?.ready || (state?.available && !state?.started)" aria-label="Есть продолжение" />
@@ -460,6 +460,7 @@ onBeforeUnmount(() => {
                 </article>
               </template>
               <template v-else-if="tab === 'world'">
+                <article v-if="state.secret_location?.unlocked" class="echo-entry"><p class="echo-eyebrow">Найденная локация</p><h3>{{state.secret_location.record?.title || state.secret_location.title}}</h3><p>{{state.secret_location.record?.text || state.secret_location.hint}}</p><button type="button" class="echo-secondary" @click="shown=false;emit('navigate','quarter')">Спуститься в квартал</button></article>
                 <article v-if="state.post_record" class="echo-entry"><p class="echo-eyebrow">Особая встреча · {{ state.post_record.outcome === 'restored' ? 'Пост восстановлен' : 'Боевой контур отключён' }}</p><h3>{{ state.post_record.title }}</h3><p>{{ state.post_record.text }}</p></article>
                 <p class="echo-muted">Доверие Эхо: {{ state.trust >= 2 ? 'крепкое' : state.trust ? 'он начинает доверять' : 'вы ещё узнаёте друг друга' }}. Его укрепляют уважение к его решениям, помощь Саве и восстановление мельницы.</p><div class="echo-stations"><h3>Защита перехода <span>{{ state.preparation?.count }}/5</span></h3><p class="echo-muted">Для снятия ошейника все пять частей системы должны работать независимо от Эхо.</p><div v-for="station in state.preparation?.stations" :key="station.name"><AppIcon :icon="station.ready ? 'check' : 'clock'" :size="16" /><span>{{ station.name }}</span><small>{{ station.ready ? 'Готово' : 'Нужна подготовка' }}</small></div><button v-if="state.chapter >= 5 && !state.preparation?.ready" type="button" @click="tab = 'side'">К историям Брана, Савы и Вель</button></div>
                 <article v-if="state.ending" class="echo-entry"><p class="echo-eyebrow">Выбранный финал</p><h3>{{ state.ending.title }}</h3><p>{{ state.ending.world }}</p><p>В журнале: {{ state.ending.memento }}</p><button type="button" :disabled="busy" @click="play(total, 'outro')">Пересмотреть финал</button><button v-if="state.ending_history?.includes('keeper') && state.ending.key !== 'keeper'" type="button" :disabled="busy" @click="play(total, 'outro', 'keeper')">Прежний финал: Хранитель</button></article>
