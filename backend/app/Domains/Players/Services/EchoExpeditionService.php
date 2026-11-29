@@ -29,11 +29,12 @@ final class EchoExpeditionService
     {
         $this->access($user);
         $rows = DB::table('echo_expeditions')->where('user_id', $user->id)->get()->keyBy('mission');
+        $chapter = (int) DB::table('echo_adventures')->where('user_id', $user->id)->value('chapter');
         $previous = true;
         $list = [];
         foreach ($this->maps() as $key => $m) {
             $done = (bool) ($rows[$key]->completed_at ?? false);
-            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $previous, 'completed' => $done, 'started' => isset($rows[$key])];
+            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $previous && $chapter >= ($m['unlock_chapter'] ?? 1), 'act' => $m['act'] ?? 'Первые находки', 'chapter' => $m['unlock_chapter'] ?? 1, 'completed' => $done, 'started' => isset($rows[$key])];
             $previous = $done;
         }
 
@@ -42,6 +43,10 @@ final class EchoExpeditionService
 
     private function initial(array $m): array
     {
+        if (isset($m['ruins'])) {
+            return app(EchoRuinsEngine::class)->initial($m);
+        }
+
         return ['player' => $m['spawn'], 'phase' => 'present', 'crate' => $m['objects']['crate'] ?? null, 'mirror' => 0, 'gate' => false, 'door' => false, 'key' => false, 'fragment' => false, 'notes' => [], 'seen' => [], 'turn' => 0, 'patrol_tick' => 0, 'hearts' => 3, 'pulse_at' => -6, 'frozen_until' => 0, 'completed' => false, 'message' => $m['intro']];
     }
 
@@ -52,6 +57,9 @@ final class EchoExpeditionService
         if (! isset($maps[$key])) {
             $this->deny('Такого маршрута нет.');
         }
+        if ((int) DB::table('echo_adventures')->where('user_id', $user->id)->value('chapter') < ($maps[$key]['unlock_chapter'] ?? 1)) {
+            $this->deny('Этот маршрут откроется в главе '.$maps[$key]['unlock_chapter'].'.');
+        }
         $keys = array_keys($maps);
         $i = array_search($key, $keys, true);
         if ($i > 0 && ! DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', $keys[$i - 1])->whereNotNull('completed_at')->exists()) {
@@ -60,7 +68,9 @@ final class EchoExpeditionService
         DB::table('echo_expeditions')->insertOrIgnore(['user_id' => $user->id, 'mission' => $key, 'state' => json_encode($this->initial($maps[$key]), JSON_UNESCAPED_UNICODE), 'created_at' => now(), 'updated_at' => now()]);
         $row = DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', $key)->first();
         $s = json_decode($row->state, true);
-        $this->reveal($s, 4);
+        if (! isset($maps[$key]['ruins'])) {
+            $this->reveal($s, 4);
+        }
 
         return $this->present($maps[$key], $s, $row->revision);
     }
@@ -188,6 +198,9 @@ final class EchoExpeditionService
 
     public function simulate(array $m, array $s, array $commands): array
     {
+        if (isset($m['ruins'])) {
+            return app(EchoRuinsEngine::class)->simulate($m, $s, $commands);
+        }
         $frames = [];
         foreach ($commands as $cmd) {
             if ($s['completed'] && $cmd !== 'explore') {
@@ -281,6 +294,9 @@ final class EchoExpeditionService
 
     private function present(array $m, array $s, int $revision, bool $withMap = true): array
     {
+        if (isset($m['ruins'])) {
+            return ['mission' => $withMap ? $m : null, 'state' => app(EchoRuinsEngine::class)->present($m, $s), 'revision' => $revision];
+        }
         $s['patrols'] = $this->patrols($m, $s);
         $s['beam'] = $this->beam($m, $s);
         $s['pulse_ready'] = max(0, 6 - ($s['turn'] - $s['pulse_at']));

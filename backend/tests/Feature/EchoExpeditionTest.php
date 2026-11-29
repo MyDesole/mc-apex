@@ -73,7 +73,7 @@ class EchoExpeditionTest extends TestCase
     {
         $u = $this->player();
         $engine = app(EchoExpeditionService::class);
-        foreach ($engine->maps() as $key => $m) {
+        foreach (array_intersect_key($engine->maps(), array_flip(['mill', 'archive', 'prison'])) as $key => $m) {
             $opened = $engine->open($u, $key);
             $s = $opened['state'];
             if ($m['plate']) {
@@ -177,5 +177,19 @@ class EchoExpeditionTest extends TestCase
         $this->step($engine, $m, $s, 'pulse');
         $this->assertSame([4, 5], $s['player']);
         $this->assertSame(2, $s['hearts']);
+    }
+
+    public function test_large_routes_require_previous_locations_and_the_story_chapter(): void
+    {
+        $u = $this->player();
+        foreach (['mill', 'archive', 'prison'] as $key) {
+            DB::table('echo_expeditions')->insert(['user_id' => $u->id, 'mission' => $key, 'state' => '{}', 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->postJson($this->url.'/open', ['mission' => 'ruins_01'])->assertUnprocessable();
+        DB::table('echo_adventures')->where('user_id', $u->id)->update(['chapter' => 3]);
+        $data = $this->postJson($this->url.'/open', ['mission' => 'ruins_01'])->assertOk()->json();
+        $this->assertCount(19, $data['mission']['map']);
+        $this->postJson($this->url.'/command', ['mission' => 'ruins_01', 'revision' => 0, 'request_id' => (string) Str::uuid(), 'commands' => ['anchor']])->assertOk()->assertJsonPath('state.anchor', [2, 9]);
+        $this->postJson($this->url.'/open', ['mission' => 'ruins_02'])->assertUnprocessable();
     }
 }

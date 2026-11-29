@@ -6,7 +6,7 @@ export function routeTo(map, state, target) {
     if (route.length >= 24) continue
     for (const [name, dx, dy] of [['up',0,-1],['right',1,0],['down',0,1],['left',-1,0]]) {
       const x = p[0]+dx, y = p[1]+dy, k = `${x},${y}`, t = map[y]?.[x]
-      if (!t || seen.has(k) || !state.seen.includes(k) || t === '#' || t === '~' && state.phase !== 'memory' || t === 'G' && !state.gate || t === 'D' && !state.door || state.crate?.[0] === x && state.crate?.[1] === y) continue
+      if (state.blocked?.some(p=>p[0]===x&&p[1]===y) || t==='%'&&state.phase!=='present' || !t || seen.has(k) || !state.seen.includes(k) || t === '#' || t === '~' && state.phase !== 'memory' || t === 'G' && !state.gate || t === 'D' && !state.door || state.crate?.[0] === x && state.crate?.[1] === y) continue
       seen.add(k); queue.push([[x,y],[...route,name]])
     }
   }

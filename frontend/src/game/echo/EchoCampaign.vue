@@ -1,6 +1,7 @@
 <script setup>
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
+import EchoFilm from './EchoFilm.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 
@@ -51,6 +52,8 @@ const echoSprite = computed(() => {
 })
 const line = computed(() => scene.value?.lines?.[lineIndex.value])
 const actorMap = { Лика:'lika', Бран:'bran', Ренар:'renar', Ная:'naya', Тесса:'tessa', Ивар:'ivar', Сава:'sava', Рута:'ruta', Вель:'vel', Март:'mart', Мира:'mira', Орен:'oren', 'Запись Миры':'mira', 'Голос Миры':'mira' }
+const filmShot = computed(() => [...(scene.value?.lines?.slice(0,lineIndex.value+1) || [])].reverse().find(l=>l.shot && Object.hasOwn(l.shot,'film'))?.shot || {})
+const film = computed(() => filmShot.value.film || null)
 const shotArt = computed(() => line.value?.shot?.art || scene.value?.art)
 const actor = computed(() => actorMap[line.value?.speaker] ?? null)
 const echoVisible = computed(() => edition.value === 'legacy' || !(scene.value?.part === 'epilogue' && state.value?.ending?.key === 'departure') && ((scene.value?.chapter ?? 1) > 1 || scene.value?.part === 'outro'))
@@ -291,11 +294,12 @@ function close() { shown.value = false; scene.value = null; activity.value = nul
 function go(place) { close(); emit('navigate', place) }
 function keydown(e) {
   if (!shown.value) return
-  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); activity.value ? activity.value = null : scene.value ? scene.value = null : close(); return }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); const nested = dialog.value?.querySelector('[data-echo-dismiss]'); if(nested){nested.click();return} activity.value ? activity.value = null : scene.value ? scene.value = null : close(); return }
   if (e.key === 'Tab') {
-    const controls = [...(dialog.value?.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]') ?? [])].filter((el) => !el.hidden && el.getClientRects().length > 0)
+    const scope = dialog.value?.querySelector('[data-echo-modal]') || dialog.value
+    const controls = [...(scope?.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]') ?? [])].filter((el) => !el.hidden && el.getClientRects().length > 0)
     const first = controls[0], last = controls.at(-1)
-    if (!dialog.value?.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus({ preventScroll: true }); return }
+    if (!scope?.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus({ preventScroll: true }); return }
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus({ preventScroll: true }) }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus({ preventScroll: true }) }
   }
@@ -382,6 +386,7 @@ onBeforeUnmount(() => {
 
         <main v-else-if="activity" class="echo-activity">
           <header><p class="echo-eyebrow">{{ activity.kind === 'main' ? 'Исследование находки' : 'История жителя' }}</p><h2>{{ activity.data.title }}</h2><p>{{ activity.data.prompt }}</p></header>
+          <div v-if="activity.data.visual" class="echo-study"><img :src="`/images/world/echo/film/${activity.data.visual.film}.webp`" alt="Иллюстрация исследуемого места"/><button v-for="pin in activity.data.visual.pins" :key="pin.key" type="button" :style="{left:`${pin.x}%`,top:`${pin.y}%`}" :aria-pressed="answers.includes(pin.key)" :disabled="busy" @click="pickAnswer(pin.key)"><span>{{ answers.includes(pin.key)?'✓':'+' }}</span><b>{{ activity.data.options.find(o=>o.key===pin.key)?.title }}</b></button></div>
           <p class="echo-activity__instruction">{{ activity.data.type === 'order' ? 'Выберите карточки по порядку. Нажмите выбранную карточку ещё раз, чтобы убрать её.' : activity.data.type === 'inspect' ? 'Осмотрите предметы. К каждому можно вернуться.' : 'Отметьте все подходящие выводы.' }}</p>
           <ol v-if="activity.data.type === 'order'" class="echo-activity__slots"><li v-for="(_, i) in activity.data.targets || activity.data.options" :key="i"><small>{{ activity.data.targets?.[i] || `Шаг ${i + 1}` }}</small><b>{{ activity.data.options.find(o => o.key === answers[i])?.title || 'Выберите ниже' }}</b></li></ol>
           <div class="echo-activity__options" :class="{ 'is-inspection': activity.data.type === 'inspect' }"><button v-for="option in activity.data.options" :key="option.key" type="button" :disabled="busy" :aria-pressed="answers.includes(option.key)" @click="pickAnswer(option.key)"><span class="echo-activity__marker">{{ answers.includes(option.key) ? activity.data.type === 'order' ? answers.indexOf(option.key) + 1 : '✓' : '·' }}</span><span><b>{{ option.title }}</b><small v-if="activity.data.type !== 'inspect' || answers.includes(option.key)">{{ option.text }}</small><small v-else>Осмотреть предмет</small></span></button></div>
@@ -390,14 +395,14 @@ onBeforeUnmount(() => {
         </main>
         <EchoExpeditions v-else-if="tab === 'expeditions' && edition !== 'legacy'" @back="tab = 'chapters'" />
         <template v-else-if="scene">
-          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
-            <Transition name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
+          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--film': !!film, 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
+            <EchoFilm v-if="film" :film="film" :focus="filmShot.focus" :weather="filmShot.weather || 'dust'" :detail="!!filmShot.detail" /><Transition v-else name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
             <div class="echo-cinema__mist" aria-hidden="true" />
             <div class="echo-cinema__dust" aria-hidden="true"><i v-for="n in 16" :key="n" :style="{ '--x': `${(n * 37) % 100}%`, '--y': `${(n * 19) % 70}%`, '--delay': `${-n * 0.7}s` }" /></div>
             <div class="echo-cinema__heading"><span>Глава {{ scene.chapter }} / {{ scene.part === 'intro' ? 'Начало' : scene.part === 'epilogue' ? 'После истории' : scene.part === 'side' ? 'История жителя' : scene.part === 'encounter' ? 'Встреча' : scene.part === 'release' ? 'Освобождение' : 'Воспоминание' }}</span><h2>{{ scene.title }}</h2></div>
-            <div v-if="echoVisible" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="echoSize" /></div>
-            <Transition name="echo-actor"><div v-if="actor" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
-            <div class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
+            <div v-if="echoVisible && !film" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="echoSize" /></div>
+            <Transition name="echo-actor"><div v-if="actor && !film" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
+            <div v-if="!film" class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
             <div ref="dialoguePanel" class="echo-dialogue">
               <div class="echo-dialogue__speaker">{{ line?.speaker }}</div>
               <p :key="lineIndex" class="echo-dialogue__text" aria-live="polite">{{ line?.text }}</p>
