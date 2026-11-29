@@ -258,7 +258,8 @@ async function meet(encounter) {
     })
   }
 }
-defineExpose({ meet })
+async function openVillageJournal(key) { await openJournal(); if (alive) tab.value = key === 'lantern' ? 'expeditions' : 'side' }
+defineExpose({ meet, openVillageJournal })
 
 function chooseEnding(key) { ending.value = key; confirmation.value = '' }
 
@@ -309,7 +310,7 @@ function keydown(e) {
 
 watch([state, () => props.place], ([data]) => {
   if (edition.value === 'legacy') { emit('world-change', { encounters: [] }); return }
-  if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, encounters: roomEncounters.value })
+  if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, village: data.village ?? [], encounters: roomEncounters.value })
 })
 watch(() => props.place, (place) => { load().then(() => visit(place)) })
 watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {

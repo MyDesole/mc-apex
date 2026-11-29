@@ -29,13 +29,14 @@ final class EchoExpeditionService
     {
         $this->access($user);
         $rows = DB::table('echo_expeditions')->where('user_id', $user->id)->get()->keyBy('mission');
-        $chapter = (int) DB::table('echo_adventures')->where('user_id', $user->id)->value('chapter');
+        $story = DB::table('echo_adventures')->where('user_id', $user->id)->first();
+        $chapter = (int) $story->chapter;
         $previous = true;
         $list = [];
         foreach ($this->maps() as $key => $m) {
             $done = (bool) ($rows[$key]->completed_at ?? false);
             $prior = isset($m['prerequisite']) ? (bool) ($rows[$m['prerequisite']]->completed_at ?? false) : $previous;
-            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $prior && $chapter >= ($m['unlock_chapter'] ?? 1), 'act' => $m['act'] ?? 'Первые находки', 'chapter' => $m['unlock_chapter'] ?? 1, 'completed' => $done, 'started' => isset($rows[$key])];
+            $list[] = ['key' => $key, 'title' => $m['title'], 'art' => $m['art'], 'intro' => $m['intro'], 'unlocked' => $prior && $chapter >= ($m['unlock_chapter'] ?? 1) && (! isset($m['duo']) || ! in_array($story->ending, ['departure', 'silence', 'keeper'], true)), 'act' => $m['act'] ?? 'Первые находки', 'chapter' => $m['unlock_chapter'] ?? 1, 'completed' => $done, 'started' => isset($rows[$key])];
             if (! isset($m['prerequisite'])) {
                 $previous = $done;
             }
@@ -46,6 +47,9 @@ final class EchoExpeditionService
 
     private function initial(array $m): array
     {
+        if (isset($m['duo'])) {
+            return app(EchoDuoEngine::class)->initial($m);
+        }
         if (isset($m['ruins'])) {
             return app(EchoRuinsEngine::class)->initial($m);
         }
@@ -63,6 +67,9 @@ final class EchoExpeditionService
         if ((int) DB::table('echo_adventures')->where('user_id', $user->id)->value('chapter') < ($maps[$key]['unlock_chapter'] ?? 1)) {
             $this->deny('Этот маршрут откроется в главе '.$maps[$key]['unlock_chapter'].'.');
         }
+        if (isset($maps[$key]['duo']) && in_array(DB::table('echo_adventures')->where('user_id', $user->id)->value('ending'), ['departure', 'silence', 'keeper'], true)) {
+            $this->deny('Совместный путь доступен, пока Эхо может путешествовать рядом с вами. Этот финал сохранён; его последствия не отменяются.');
+        }
         $keys = array_keys($maps);
         $i = array_search($key, $keys, true);
         $prerequisite = $maps[$key]['prerequisite'] ?? ($i > 0 ? $keys[$i - 1] : null);
@@ -72,7 +79,7 @@ final class EchoExpeditionService
         DB::table('echo_expeditions')->insertOrIgnore(['user_id' => $user->id, 'mission' => $key, 'state' => json_encode($this->initial($maps[$key]), JSON_UNESCAPED_UNICODE), 'created_at' => now(), 'updated_at' => now()]);
         $row = DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', $key)->first();
         $s = json_decode($row->state, true);
-        if (! isset($maps[$key]['ruins'])) {
+        if (! isset($maps[$key]['ruins']) && ! isset($maps[$key]['duo'])) {
             $this->reveal($s, 4);
         }
 
@@ -202,6 +209,9 @@ final class EchoExpeditionService
 
     public function simulate(array $m, array $s, array $commands): array
     {
+        if (isset($m['duo'])) {
+            return app(EchoDuoEngine::class)->simulate($m, $s, $commands);
+        }
         if (isset($m['ruins'])) {
             return app(EchoRuinsEngine::class)->simulate($m, $s, $commands);
         }
@@ -298,6 +308,9 @@ final class EchoExpeditionService
 
     private function present(array $m, array $s, int $revision, bool $withMap = true): array
     {
+        if (isset($m['duo'])) {
+            return ['mission' => $withMap ? $m : null, 'state' => app(EchoDuoEngine::class)->present($m, $s), 'revision' => $revision];
+        }
         if (isset($m['ruins'])) {
             return ['mission' => $withMap ? $m : null, 'state' => app(EchoRuinsEngine::class)->present($m, $s), 'revision' => $revision];
         }
@@ -318,6 +331,9 @@ final class EchoExpeditionService
                 $this->deny('Сначала откройте маршрут.');
             }
             $m = $this->maps()[$key];
+            if (isset($m['duo']) && in_array(DB::table('echo_adventures')->where('user_id', $user->id)->value('ending'), ['departure', 'silence', 'keeper'], true)) {
+                $this->deny('Эхо сейчас не может путешествовать рядом. Последствия финала сохранены.');
+            }
             $s = json_decode($row->state, true);
             if ($row->request_id === $requestId) {
                 return $this->present($m, $s, $row->revision) + ['frames' => []];

@@ -186,6 +186,7 @@ final class EchoAdventureService
             'ready' => (bool) $row?->intro_seen_at && count($objectives) > 0 && collect($objectives)->every('collected'),
             'choice' => $decisions[$shown] ?? null, 'decision' => $row && ! $row->completed_at ? $data['decision'] : null,
             'post_record' => $postRecord,
+            'village' => app(EchoVillageState::class)->build($quests, $row?->ending, DB::table('echo_expeditions')->where('user_id', $user->id)->where('mission', 'duo_lantern')->whereNotNull('completed_at')->exists(), $postOutcome),
             'objectives' => $objectives, 'journal' => $journal, 'side_quests' => $quests,
             'chronicle' => app(EchoChronicleService::class)->state($user, $row),
             'chapters' => collect(EchoSeason::chapters())->map(fn ($c, $n) => ['id' => (int) $n, 'title' => $row && $n <= $chapter ? $c['title'] : "Глава {$n}", 'unlocked' => (bool) $row && $n <= $chapter, 'completed' => $n < $chapter])->values()->all(),

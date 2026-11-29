@@ -11,6 +11,7 @@ import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
+import EchoVillage from '@/game/echo/EchoVillage.vue'
 import '@/game/gameKit.css'
 import '@/game/battleSkin.css'
 
@@ -91,7 +92,7 @@ const dusk = computed(() => (hour.value >= 19 && hour.value < 21) || (hour.value
 let clock = null
 
 const world = ref(null)
-const storyWorld = ref({ quests: [], ending: null, encounters: [] })
+const storyWorld = ref({ quests: [], ending: null, encounters: [], village: [] })
 const storyController = ref(null)
 const storyRemembered = computed(() => storyWorld.value.ending !== 'silence')
 const error = ref('')
@@ -216,6 +217,7 @@ onBeforeUnmount(() => {
         <button v-if="storyWorld.quests.includes('mill')" type="button" :aria-label="storyWorld.ending === 'departure' ? 'Прочитать письмо Эхо' : storyWorld.ending === 'keeper' ? 'Навестить Эхо на посту' : storyWorld.ending === 'silence' ? 'Посидеть рядом с горностаем' : 'Зайти к Эхо на мельницу'" @click="storyController?.meet({ kind: 'mill' })" class="w-story-mill" :title="storyRemembered ? 'Мельница восстановлена вместе с Эхо' : 'Старая мельница'"><i class="w-story-mill__tower" /><i class="w-story-mill__sails" /><span>Мельница</span></button>
         <div v-if="storyRemembered" class="w-story-notes"><span v-if="storyWorld.quests.includes('tessa')">Приют Элины открыт</span><span v-if="storyWorld.quests.includes('naya')">Карта старых дорог восстановлена</span><span v-if="storyWorld.quests.includes('ivar')">Комната памяти открыта</span><span v-if="storyWorld.ending">Архив переходов открыт</span></div>
       </div>
+      <EchoVillage v-if="loc === 'village'" :places="storyWorld.village" @journal="storyController?.openVillageJournal($event)"/>
       <!-- Декор Деревни: растёт и живёт сам по себе -->
       <div v-if="loc === 'village'" class="w-decor" aria-hidden="true">
         <i v-for="[x, y, k] in FLOWERS" :key="`f${x}`" class="w-flower" :class="`w-flower--${k}`" :style="{ left: x + '%', top: y + '%' }" />
