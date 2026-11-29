@@ -183,6 +183,7 @@ final class EchoAdventureService
             'ready' => (bool) $row?->intro_seen_at && count($objectives) > 0 && collect($objectives)->every('collected'),
             'choice' => $decisions[$shown] ?? null, 'decision' => $row && ! $row->completed_at ? $data['decision'] : null,
             'objectives' => $objectives, 'journal' => $journal, 'side_quests' => $quests,
+            'chronicle' => app(EchoChronicleService::class)->state($user, $row),
             'chapters' => collect(EchoSeason::chapters())->map(fn ($c, $n) => ['id' => (int) $n, 'title' => $row && $n <= $chapter ? $c['title'] : "Глава {$n}", 'unlocked' => (bool) $row && $n <= $chapter, 'completed' => $n < $chapter])->values()->all(),
             'preparation' => $this->preparation($row), 'trust' => $this->trust($row),
             'endings' => $row && $chapter >= 9 && ! $row->completed_at ? $this->endingOptions($row) : [],
@@ -402,7 +403,7 @@ final class EchoAdventureService
             }
             $ending = EchoSeason::endings()[$row->ending];
 
-            return ['chapter' => 10, 'part' => $part, 'title' => $ending['title'], 'art' => EchoSeason::data()['epilogues'][$row->ending]['art'], 'seals' => $state['seals'], 'lines' => EchoSeason::data()['epilogues'][$row->ending]['lines']];
+            return ['chapter' => 10, 'part' => $part, 'title' => $ending['title'], 'art' => EchoSeason::data()['epilogues'][$row->ending]['art'], 'seals' => $state['seals'], 'lines' => array_merge(EchoSeason::data()['epilogues'][$row->ending]['lines'], app(EchoChronicleService::class)->echoes($row, 10, 'epilogue', $row->ending))];
         }
         if ($chapter > (int) $row->chapter) {
             $this->deny('Эта глава ещё не открыта.');
@@ -415,14 +416,17 @@ final class EchoAdventureService
             $this->assertEndingForReplay($row, $ending);
             $data = EchoSeason::endings()[$ending];
 
-            return ['chapter' => 10, 'part' => 'outro', 'ending' => $ending, 'title' => $data['title'], 'art' => $data['art'] ?? ($ending === 'silence' ? 'prison' : 'village'), 'seals' => $ending === 'keeper' ? 1 : 0, 'lines' => $data['lines'], 'free_at' => $data['free_at']];
+            return ['chapter' => 10, 'part' => 'outro', 'ending' => $ending, 'title' => $data['title'], 'art' => $data['art'] ?? ($ending === 'silence' ? 'prison' : 'village'), 'seals' => $ending === 'keeper' ? 1 : 0, 'lines' => array_merge($data['lines'], app(EchoChronicleService::class)->echoes($row, 10, 'outro', $ending)), 'free_at' => $data['free_at']];
         }
         $decisions = $this->json($row, 'decisions');
         if ($part === 'outro' && $chapter === (int) $row->chapter) {
             $decisions = $this->decision($row, $chapter, $input['choice'] ?? null);
         }
 
-        return EchoSeason::dialogue($chapter, $part, $decisions);
+        $scene = EchoSeason::dialogue($chapter, $part, $decisions);
+        $scene['lines'] = array_merge($scene['lines'], app(EchoChronicleService::class)->echoes($row, $chapter, $part));
+
+        return $scene;
     }
 
     private function assertEndingForReplay(object $row, ?string $ending): void

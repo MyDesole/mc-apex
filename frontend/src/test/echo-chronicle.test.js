@@ -1,0 +1,10 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import EchoChronicle from '../game/echo/EchoChronicle.vue'
+const story=()=>({key:'ivar',title:'Смена',npc:'Ивар',portrait:'ivar',unlocked:true,can_choose:true,lines:[{speaker:'Ивар',text:'Я уходил.'},{speaker:'Эхо',text:'Я ждал.'}],options:[{key:'testimony',title:'Дать показания',text:'Записать целиком.'}],response:[],choice:null})
+describe('Personal story conversations',()=>{
+ it('shows choices only after listening to the scene and emits one selected answer',async()=>{const t=story(),w=mount(EchoChronicle,{props:{threads:[t]}});await w.find('button').trigger('click');expect(w.find('fieldset').exists()).toBe(false);await w.findAll('button').find(b=>b.text()==='Далее').trigger('click');expect(w.text()).toContain('Я ждал.');await w.find('fieldset button').trigger('click');expect(w.emitted('choose')).toEqual([['ivar','testimony']]);w.unmount()})
+ it('shows saved consequences after the server confirms a choice',async()=>{const t=story(),w=mount(EchoChronicle,{props:{threads:[t]}});await w.find('button').trigger('click');await w.setProps({threads:[{...t,can_choose:false,choice:'testimony',response:[{speaker:'Ивар',text:'Запишите и дверь.'}],world:'Показания сохранены.'}]});expect(w.text()).toContain('Запишите и дверь.');expect(w.text()).toContain('Показания сохранены.');expect(w.find('fieldset').exists()).toBe(false);w.unmount()})
+ it('replays the opening before a previously saved answer',async()=>{const t={...story(),choice:'testimony',can_choose:false,response:[{speaker:'Ивар',text:'Ответ сохранён.'}]},w=mount(EchoChronicle,{props:{threads:[t]}});await w.find('button').trigger('click');expect(w.text()).toContain('Я уходил.');expect(w.text()).not.toContain('Ответ сохранён.');w.unmount()})
+ it('does not open a locked story',()=>{const t={...story(),unlocked:false,lines:[],options:[],premise:null,hint:'Глава 3'},w=mount(EchoChronicle,{props:{threads:[t]}});expect(w.text()).toContain('Глава 3');expect(w.text()).not.toContain('Я уходил.');w.unmount()})
+})

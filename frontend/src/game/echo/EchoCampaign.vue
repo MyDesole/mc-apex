@@ -4,6 +4,7 @@ import { api } from '@/services/core/api.js'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 
+const EchoChronicle = defineAsyncComponent(() => import('./EchoChronicle.vue'))
 const EchoExpeditions = defineAsyncComponent(() => import('./EchoExpeditions.vue'))
 
 const props = defineProps({ place: { type: String, default: null }, initialEdition: { type: String, default: 'season' } })
@@ -73,6 +74,10 @@ const isReplay = computed(() => ['side', 'encounter'].includes(scene.value?.part
 const journal = computed(() => state.value?.journal?.filter((e) => e.chapter === selected.value) ?? [])
 const seals = computed(() => scene.value?.ending ? (freedInScene.value ? 0 : 1) : scene.value?.seals ?? (scene.value?.part === 'epilogue' ? 0 : edition.value === 'legacy' && scene.value?.part === 'outro' ? Math.max(0, 6 - scene.value.chapter) : state.value?.seals ?? 5))
 const ringing = computed(() => /звон|замок|печать|печати/i.test(line.value?.text ?? ''))
+
+async function chooseConversation(key, choice) {
+  await run(async () => { state.value = await api.post('/world/echo/season/conversation', { key, choice }) })
+}
 
 async function load() {
   const version = ++loadVersion
@@ -430,9 +435,10 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>
               <div class="echo-page__title"><p class="echo-eyebrow">Глава {{ selected }} из {{ total }} {{ currentCard?.completed ? '· пройдена' : '' }}</p><h2>{{ currentCard?.title }}</h2><p v-if="currentChapter">{{ state.subtitle }}</p></div>
-              <nav class="echo-tabs" aria-label="Разделы журнала"><button v-if="edition !== 'legacy'" type="button" @click="tab = 'expeditions'">Вылазки</button><button type="button" :class="{ 'is-active': tab === 'chapters' }" @click="tab = 'chapters'">Глава</button><button type="button" :class="{ 'is-active': tab === 'evidence' }" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'side' }" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'world' }" @click="tab = 'world'">Состояние мира</button></nav>
+              <nav class="echo-tabs" aria-label="Разделы журнала"><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'chronicle' }" @click="tab = 'chronicle'">Между строк</button><button v-if="edition !== 'legacy'" type="button" @click="tab = 'expeditions'">Вылазки</button><button type="button" :class="{ 'is-active': tab === 'chapters' }" @click="tab = 'chapters'">Глава</button><button type="button" :class="{ 'is-active': tab === 'evidence' }" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'side' }" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'world' }" @click="tab = 'world'">Состояние мира</button></nav>
 
-              <template v-if="tab === 'side'">
+              <EchoChronicle v-if="tab === 'chronicle'" :threads="state.chronicle || []" :busy="busy" @choose="chooseConversation" @expeditions="tab = 'expeditions'" />
+              <template v-else-if="tab === 'side'">
                 <p class="echo-muted">Личные истории открываются по ходу глав. Работы Брана, Савы и Вель нужны для независимого резерва; все восемь историй могут открыть ещё один путь.</p>
                 <article v-for="quest in state.side_quests" :key="quest.key" class="echo-side" :class="{ 'is-locked': !quest.unlocked }">
                   <div class="echo-side__head"><span>{{ quest.npc }}</span><small>{{ quest.done ? 'Завершено' : quest.unlocked ? `${quest.step}/${quest.total}` : `С главы ${quest.unlock}` }}</small></div>

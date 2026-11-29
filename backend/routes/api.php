@@ -533,6 +533,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/act', [$controller, 'act']);
         Route::post('/side', [$controller, 'side']);
         Route::post('/activity', [$controller, 'activity']);
+        Route::post('/conversation', [$controller, 'conversation']);
         Route::post('/release', [$controller, 'release']);
     });
 

@@ -3,6 +3,7 @@
 namespace App\Domains\Players\Controllers\Api;
 
 use App\Domains\Players\Services\EchoAdventureService;
+use App\Domains\Players\Services\EchoChronicleService;
 use App\Domains\Players\Support\EchoSeason;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -54,6 +55,14 @@ final class EchoAdventureController extends Controller
         $v = $r->validate(['kind' => ['required', Rule::in(['main', 'side'])], 'key' => ['required', 'string', 'max:40'], 'chapter' => ['required', 'integer', 'between:1,10'], 'step' => ['nullable', 'integer', 'between:0,2'], 'answers' => ['required', 'array', 'min:1', 'max:6'], 'answers.*' => ['required', 'string', 'max:32', 'distinct']]);
 
         return response()->json($s->activity($r->user(), $v));
+    }
+
+    public function conversation(Request $r, EchoAdventureService $s, EchoChronicleService $chronicle): JsonResponse
+    {
+        $v = $r->validate(['key' => ['required', 'string', 'max:24'], 'choice' => ['required', 'string', 'max:24']]);
+        $chronicle->choose($r->user(), $v['key'], $v['choice']);
+
+        return response()->json($s->state($r->user()));
     }
 
     public function release(Request $r, EchoAdventureService $s): JsonResponse
