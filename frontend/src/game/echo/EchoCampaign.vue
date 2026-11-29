@@ -25,6 +25,13 @@ const choice = ref('')
 const tab = ref('chapters')
 const dialog = ref(null)
 const sound = ref(false)
+const cinemaFrame = ref(null)
+const dialoguePanel = ref(null)
+const dialogueHeight = ref(220)
+const stageViewport = ref({ width: 1280, height: 720 })
+const actorSize = computed(() => stageViewport.value.height <= 570 ? 128 : stageViewport.value.width <= 760 ? (stageViewport.value.height <= 700 ? 144 : 168) : 300)
+const echoSize = computed(() => stageViewport.value.height <= 570 ? 128 : stageViewport.value.width <= 760 ? (stageViewport.value.height <= 700 ? 132 : 150) : 280)
+let stageObserver = null
 let alive = true
 let previousFocus = null
 let audio = null
@@ -294,6 +301,18 @@ watch([state, () => props.place], ([data]) => {
   if (data) emit('world-change', { quests: data.side_quests?.filter(q => q.done).map(q => q.key) ?? [], ending: data.ending?.key ?? null, encounters: roomEncounters.value })
 })
 watch(() => props.place, (place) => { load().then(() => visit(place)) })
+watch([cinemaFrame, dialoguePanel], ([frame, panel]) => {
+  stageObserver?.disconnect()
+  if (!frame) return
+  const measure = () => {
+    stageViewport.value = { width: window.innerWidth, height: window.innerHeight }
+    if (panel) dialogueHeight.value = Math.ceil(panel.getBoundingClientRect().height)
+  }
+  measure()
+  stageObserver = new ResizeObserver(measure)
+  stageObserver.observe(frame)
+  if (panel) stageObserver.observe(panel)
+})
 watch(activity, async () => { await nextTick(); if (activity.value) dialog.value?.querySelector('.echo-activity button')?.focus({ preventScroll: true }) })
 watch(scene, async () => {
   await nextTick()
@@ -325,6 +344,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   alive = false
+  stageObserver?.disconnect()
   clearInterval(polling)
   document.removeEventListener('keydown', keydown, true)
   if (shown.value) document.body.style.overflow = oldOverflow
@@ -362,15 +382,15 @@ onBeforeUnmount(() => {
           <p class="echo-help">Можно пробовать снова. Ошибка не отнимет монеты, предметы или пройденные главы.</p>
         </main>
         <template v-else-if="scene">
-          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" class="echo-cinema" :class="{ 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
+          <div :key="`${scene.chapter}-${scene.part}-${scene.quest || ''}-${scene.step ?? ''}`" ref="cinemaFrame" class="echo-cinema" :style="{ '--echo-dialogue-height': `${dialogueHeight}px` }" :class="{ 'echo-cinema--ringing': ringing, 'echo-cinema--memory': /Мир|Запись|Голос/.test(line?.speaker || ''), 'echo-cinema--threat': line?.speaker === 'Собиратель' }">
             <Transition name="echo-shot"><div :key="shotArt" class="echo-cinema__camera" :style="{ backgroundImage: `url(${art(shotArt)})`, ...shot }" aria-hidden="true" /></Transition>
             <div class="echo-cinema__mist" aria-hidden="true" />
             <div class="echo-cinema__dust" aria-hidden="true"><i v-for="n in 16" :key="n" :style="{ '--x': `${(n * 37) % 100}%`, '--y': `${(n * 19) % 70}%`, '--delay': `${-n * 0.7}s` }" /></div>
             <div class="echo-cinema__heading"><span>Глава {{ scene.chapter }} / {{ scene.part === 'intro' ? 'Начало' : scene.part === 'epilogue' ? 'После истории' : scene.part === 'side' ? 'История жителя' : scene.part === 'encounter' ? 'Встреча' : scene.part === 'release' ? 'Освобождение' : 'Воспоминание' }}</span><h2>{{ scene.title }}</h2></div>
-            <div v-if="echoVisible" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="140" /></div>
-            <Transition name="echo-actor"><div v-if="actor" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="150" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
+            <div v-if="echoVisible" class="echo-cinema__character" :class="{ 'is-speaking': line?.speaker === 'Эхо' }" aria-hidden="true"><PixelSprite :sprite="echoSprite" :size="echoSize" /></div>
+            <Transition name="echo-actor"><div v-if="actor" :key="actor" class="echo-cinema__actor" :class="{ 'is-memory': /Мир|Запись|Голос/.test(line?.speaker || '') }" aria-hidden="true"><PixelSprite :sprite="`echo-npc-${actor}`" :size="actorSize" /><span class="echo-cinema__actor-name">{{ line.speaker }}</span></div></Transition>
             <div class="echo-cinema__seals" aria-label="Печати ошейника"><i v-for="n in 5" :key="n" :class="{ 'is-lit': n <= seals }" /></div>
-            <div class="echo-dialogue">
+            <div ref="dialoguePanel" class="echo-dialogue">
               <div class="echo-dialogue__speaker">{{ line?.speaker }}</div>
               <p :key="lineIndex" class="echo-dialogue__text" aria-live="polite">{{ line?.text }}</p>
               <footer>

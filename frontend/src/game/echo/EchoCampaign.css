@@ -22,3 +22,9 @@
 
 /* The camera may extend beyond the frame; focus must never scroll that frame. */
 .echo-cinema{overflow:clip}
+
+/* Keep the enlarged figures above the measured dialogue panel. */
+.echo-cinema{--echo-dialogue-offset:5%}.echo-dialogue{bottom:var(--echo-dialogue-offset)}.echo-cinema__character,.echo-cinema__actor{bottom:calc(var(--echo-dialogue-offset) + var(--echo-dialogue-height,220px) + 12px);line-height:0}.echo-cinema__actor-name{line-height:1.4}.echo-cinema__actor{transform:none}
+@media(min-width:1500px){.echo-cinema{--echo-dialogue-offset:7%}}
+@media(max-width:760px){.echo-cinema{--echo-dialogue-offset:3%}.echo-cinema__character{left:5%;transform:none}.echo-cinema__actor{right:5%;transform:none}.echo-cinema__seals{left:6%;bottom:calc(var(--echo-dialogue-offset) + var(--echo-dialogue-height,220px) + 4px)}}
+@media(max-height:570px){.echo-cinema{--echo-dialogue-offset:4%}.echo-cinema__heading{max-width:28%}.echo-cinema__heading h2{font-size:20px}.echo-cinema__character,.echo-cinema__actor{display:block;left:6%;right:auto;bottom:10%;transform:none}.echo-cinema:has(.echo-cinema__actor) .echo-cinema__character{display:none}.echo-cinema__actor{display:flex}.echo-cinema__seals{display:none}}
