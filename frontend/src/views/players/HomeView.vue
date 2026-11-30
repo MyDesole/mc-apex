@@ -11,6 +11,7 @@ import { tierColors } from '@/data/players/profileCustomization.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import UserName from '@/components/players/UserName.vue'
 import HomeDashboard from '@/components/players/HomeDashboard.vue'
+import HomeForumPanel from '@/components/players/HomeForumPanel.vue'
 import HomeHonorCard from '@/components/players/HomeHonorCard.vue'
 
 const TierTestForm = defineAsyncComponent(() => import('@/components/tiers/TierTestForm.vue'))
@@ -114,6 +115,7 @@ onMounted(loadHome)
       </template>
       <div class="home-hall__invitation"><span>Получи тир и место в рейтинге.</span><button type="button" :disabled="!auth.initialized || openingTest" @click="openTest">Пройти тир-тест <span aria-hidden="true">→</span></button></div>
     </section>
+    <HomeForumPanel />
     <section v-if="topClans.length" class="home-hall home-hall--clans" aria-labelledby="clans-title"><header class="home-hall__head"><div><h2 id="clans-title">Топ кланов</h2></div><RouterLink to="/clans" class="home-hall__all">Все кланы <span aria-hidden="true">↗</span></RouterLink></header><ol class="home-hall__podium"><li v-for="(clan, index) in topClans" :key="clan.id" :class="`home-hall__place--${index + 1}`"><HomeHonorCard :entry="clan" :position="index + 1" clan /></li></ol><div class="home-hall__invitation"><span>Создай клан или вступи в существующий.</span><RouterLink to="/clans/create">Создать клан <span aria-hidden="true">→</span></RouterLink></div></section>
     <section v-if="visibleNews.length" class="home-news" aria-labelledby="news-title">
       <header class="home-section-head"><div><h2 id="news-title">Новости</h2></div><RouterLink to="/news">Все новости ↗</RouterLink></header>
