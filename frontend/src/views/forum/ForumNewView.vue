@@ -28,6 +28,7 @@ const attachments = ref([])
  * во вложения темы. Обычный текст вставляется как раньше.
  */
 const attachInput = ref(null)
+const uploadState=ref({uploading:false,errors:false})
 
 function onPaste(event) {
   const files = filesFromClipboard(event)
@@ -107,6 +108,7 @@ async function load() {
 }
 
 async function submit() {
+  if(sending.value||uploadState.value.uploading||uploadState.value.errors||attachInput.value?.uploading||attachInput.value?.hasErrors)return
   error.value = ''
 
   if (!ready.value) {
@@ -457,6 +459,8 @@ onMounted(load)
           <ForumAttachmentsInput
               ref="attachInput"
               v-model="attachments"
+              :disabled="sending"
+              @state-change="uploadState=$event"
           />
         </div>
       </section>
@@ -494,7 +498,7 @@ onMounted(load)
         <button
             class="publish-button"
             type="submit"
-            :disabled="sending"
+            :disabled="sending||uploadState.uploading||uploadState.errors"
         >
           <span class="publish-button__icon">
             <AppIcon

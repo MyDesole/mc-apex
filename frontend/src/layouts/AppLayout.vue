@@ -857,9 +857,9 @@ watch(mobileMenuOpen, (open) => {
 
   </div>
 
-  <TierTestBanner />
+  <TierTestBanner v-if="!['forum-topic','forum-new'].includes(route.name)" />
   <!-- Путеводитель для новичков: гид-питомец, первые шаги и подсветка -->
-  <GuideCoach />
+  <GuideCoach v-if="!['forum-topic','forum-new'].includes(route.name)||route.query.guide==='1'" />
 
   <CommandPalette />
   <!-- Окно жалобы: открывается из профиля, чата и форума через openReport() -->
