@@ -34,7 +34,7 @@ const { startBlink, stopBlink } = useTitleBlink()
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
-const sectionBackdrop = computed(() => ({ '/forum': 'forum', '/duels': 'duels', '/tournaments': 'tournaments' })[route.path.replace(/\/$/, '')] ?? null)
+const sectionBackdrop = computed(() => ({ '/duels': 'duels', '/tournaments': 'tournaments' })[route.path.replace(/\/$/, '')] ?? null)
 
 const summitFlight = ref(false)
 const pageTransition = computed(() => summitFlight.value ? 'summit-page' : 'page')

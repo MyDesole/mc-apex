@@ -325,7 +325,7 @@ onMounted(load)
     <div class="topic-page__container">
       <!-- Навигация -->
       <div class="topic-nav">
-        <RouterLink class="back-link" :to="{ name: 'forum' }">
+        <RouterLink class="back-link" :to="{ name: 'forum', query: route.query }">
           <span class="back-link__icon">
             <AppIcon icon="send" :size="14" />
           </span>
