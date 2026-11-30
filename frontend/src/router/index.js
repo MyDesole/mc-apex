@@ -83,7 +83,7 @@ const router = createRouter({
     { path: '/shop', name: 'shop', component: ShopView, meta: { title: 'Магазин' } },
     { path: '/inventory', name: 'inventory', component: InventoryView, meta: { title: 'Инвентарь', auth: true } },
     { path: '/cases', name: 'cases', component: CasesView, meta: { title: 'Кейсы' } },
-    { path: '/world', name: 'world', component: () => import('@/views/pets/WorldView.vue'), meta: { title: 'Мир APEX', auth: true } },
+    { path: '/world', name: 'world', component: () => import('@/views/pets/WorldAccessView.vue'), meta: { title: 'Мир APEX' } },
     { path: '/farm', name: 'farm', redirect: (to) => ({ name: 'world', query: { at: to.query.tab === 'personal' ? 'personal' : 'farm' } }) },
     { path: '/pets', name: 'pets', redirect: (to) => ({ name: 'world', query: { at: PET_TABS[to.query.tab] ?? 'pets' } }) },
     { path: '/pets/dungeon', name: 'dungeons', redirect: { name: 'world', query: { at: 'dungeon' } } },
