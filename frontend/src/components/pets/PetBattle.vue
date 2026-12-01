@@ -5,7 +5,7 @@
  * только показ: удар подсвечивается, урон всплывает над целью, а над
  * соперником видно, что он готовит.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
@@ -41,8 +41,9 @@ const emit = defineEmits(['update', 'close'])
 const auth = useAuthStore()
 const busy = ref(false)
 const error = ref('')
-const hit = ref({ me: null, foe: null })
-const shake = ref(false)
+const cue = ref(null)
+let cueTimer
+let cueId = 0
 const logEl = ref(null)
 
 const me = computed(() => props.battle.me)
@@ -50,6 +51,7 @@ const foe = computed(() => props.battle.foe)
 const over = computed(() => props.battle.status !== 'active')
 const skill = computed(() => props.battle.skills?.[me.value?.element] ?? { name: 'Умение' })
 const ultimate = computed(() => props.battle.ultimates?.[me.value?.element] ?? { name: 'Ультимейт' })
+const skillDescription = computed(() => ELEMENTS[me.value?.element]?.skill.split(': ')[1])
 const rageMax = computed(() => props.battle.rage_max ?? 100)
 const rageFull = computed(() => (me.value?.rage ?? 0) >= rageMax.value)
 const stunned = computed(() => (me.value?.fx?.stun ?? 0) > 0)
@@ -58,13 +60,25 @@ const theme = computed(() => ARENA_THEMES[arena.value?.key] ?? ARENA_THEMES.colo
 const streak = computed(() => me.value?.streak ?? 0)
 
 const SIDES = ['me', 'foe']
+const ELEMENT_ICONS = {
+  fire: 'flame', water: 'waves', nature: 'leaf', shadow: 'moon',
+  beast: 'footprints', light: 'sun', wind: 'wind', earth: 'mountain',
+}
+const elementIcon = key => ELEMENT_ICONS[key] ?? 'sparkles'
+const elementColor = key => ELEMENTS[key]?.color ?? '#dfc087'
+const actionName = computed(() => {
+  const entry = cue.value?.entry
+  if (!entry || !cue.value.element) return ''
+  const abilities = entry.move === 'ultimate' ? props.battle.ultimates : props.battle.skills
+  return abilities?.[cue.value.element]?.name ?? (entry.move === 'ultimate' ? 'Ультимейт' : 'Умение')
+})
 
 // Подпись внизу сцены: что случилось в последнем раунде
 const caption = ref((props.battle.log ?? []).slice(-2))
 const logOpen = ref(false)
 
 function pct(f) {
-  return Math.max(0, Math.round((f.hp / f.max) * 100))
+  return f.max > 0 ? Math.min(100, Math.max(0, (f.hp / f.max) * 100)) : 0
 }
 
 function hpColor(f) {
@@ -85,38 +99,44 @@ function statuses(f) {
   }))
 }
 
-// Новые записи журнала — всплывающий урон над целью и тряска на ультимейте
-watch(() => props.battle.log?.length, (now, before) => {
-  const fresh = (props.battle.log ?? []).slice(before ?? 0)
-  if (fresh.length) caption.value = fresh.slice(-3)
-  let delay = 0
+function playEntries(entries) {
+  clearTimeout(cueTimer)
+  cue.value = null
+  const queue = entries.filter(entry => entry.damage || ['skill', 'ultimate'].includes(entry.move))
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  for (const entry of fresh) {
-    if (entry.move === 'ultimate' || entry.target === 'both') {
-      setTimeout(() => {
-        shake.value = false
-        requestAnimationFrame(() => { shake.value = true })
-      }, delay)
+  function playNext() {
+    const entry = queue.shift()
+    if (!entry) {
+      cue.value = null
+      return
     }
 
-    if (entry.damage) {
-      const targets = entry.target === 'both' ? SIDES
-        : entry.target ? [entry.target]
-          : [entry.who === 'me' ? 'foe' : 'me']
-
-      for (const target of targets) {
-        setTimeout(() => {
-          hit.value = { ...hit.value, [target]: { value: entry.damage, crit: entry.crit, tick: entry.move === 'status', id: Math.random() } }
-        }, delay)
-      }
-      delay += 420
+    const elemental = ['skill', 'ultimate'].includes(entry.move) && SIDES.includes(entry.who)
+    const targets = entry.target === 'both' ? SIDES : [entry.target ?? (entry.who === 'me' ? 'foe' : 'me')]
+    cue.value = {
+      entry, targets, id: ++cueId,
+      element: elemental ? props.battle[entry.who]?.element : null,
     }
+    const duration = reducedMotion ? 230 : entry.move === 'ultimate' ? 780 : entry.move === 'skill' ? 540 : 320
+    cueTimer = setTimeout(playNext, duration)
   }
 
+  playNext()
+}
+
+watch(() => props.battle.log?.length, (now, before) => {
+  const fresh = (props.battle.log ?? []).slice(before ?? 0)
+  if (fresh.length) {
+    caption.value = fresh.slice(-3)
+    playEntries(fresh)
+  }
   nextTick(() => { if (logEl.value) logEl.value.scrollTop = logEl.value.scrollHeight })
 })
+onBeforeUnmount(() => clearTimeout(cueTimer))
 
 async function move(kind) {
+  if (busy.value || cue.value || over.value) return
   busy.value = true
   error.value = ''
   try {
@@ -152,14 +172,15 @@ async function forfeit() {
   >
     <header class="pb__head">
       <span class="pb__round">Раунд {{ battle.round }}</span>
-      <strong v-if="!over">{{ stunned ? 'Ты оглушён' : 'Твой ход' }}</strong>
+      <strong v-if="cue">Раунд разыгрывается</strong>
+      <strong v-else-if="!over">{{ stunned ? 'Ты оглушён' : 'Твой ход' }}</strong>
       <strong v-else-if="battle.status === 'won'" class="pb__win">Победа!</strong>
       <strong v-else class="pb__lose">Поражение</strong>
       <button v-if="!over" type="button" class="pb__forfeit" :disabled="busy" @click="forfeit">Сдаться</button>
     </header>
 
     <!-- Сцена: одна арена на двоих, HUD по углам, подпись снизу -->
-    <div class="pb-scene" :class="{ 'is-shaking': shake }">
+    <div class="pb-scene">
       <div v-if="arena" class="pb-scene__arena" :title="arena.about">
         <b>{{ arena.name }}</b>
         <small>{{ arena.about }}</small>
@@ -167,17 +188,26 @@ async function forfeit() {
 
       <div v-for="side in SIDES" :key="`hud-${side}`" class="pb-hud" :class="`pb-hud--${side}`">
         <div class="pb-hud__top">
-          <i class="pb-hud__el" :style="{ background: ELEMENTS[battle[side].element]?.color, color: ELEMENTS[battle[side].element]?.color }" :title="ELEMENTS[battle[side].element]?.name"></i>
           <strong>{{ battle[side].name }}</strong>
           <span>ур. {{ battle[side].level }}</span>
         </div>
-        <div class="pb-hp">
-          <i :style="{ width: `${pct(battle[side])}%`, background: hpColor(battle[side]) }"></i>
-          <span>{{ battle[side].hp }} / {{ battle[side].max }}</span>
+        <span class="pb-element" :style="{ '--el': elementColor(battle[side].element) }">
+          <AppIcon :icon="elementIcon(battle[side].element)" :size="15" />
+          {{ ELEMENTS[battle[side].element]?.name ?? 'Стихия неизвестна' }}
+        </span>
+        <div class="pb-vitals">
+          <div class="pb-vitals__value">
+            <span>Здоровье</span>
+            <b>{{ battle[side].hp }} / {{ battle[side].max }}</b>
+          </div>
+          <div class="pb-hp" aria-hidden="true">
+            <i :style="{ width: `${pct(battle[side])}%`, background: hpColor(battle[side]) }"></i>
+          </div>
         </div>
-        <div class="pb-rage" :class="{ 'is-full': ragePct(battle[side]) >= 100 }" :title="`Ярость ${ragePct(battle[side])}%`">
-          <AppIcon icon="flame" :size="11" />
-          <span class="pb-rage__bar"><i :style="{ width: `${ragePct(battle[side])}%` }"></i></span>
+        <div class="pb-rage" :class="{ 'is-full': ragePct(battle[side]) >= 100 }">
+          <AppIcon icon="flame" :size="13" />
+          <span class="pb-rage__bar" aria-hidden="true"><i :style="{ width: `${ragePct(battle[side])}%` }"></i></span>
+          <span class="pb-rage__value">{{ ragePct(battle[side]) >= 100 ? 'Ульта готова' : `Ярость ${ragePct(battle[side])}%` }}</span>
         </div>
         <div class="pb-gear" :title="gearTitle(side)">
           <span
@@ -201,30 +231,37 @@ async function forfeit() {
         </div>
       </div>
 
-      <div v-for="side in SIDES" :key="`f-${side}`" class="pb-fighter" :class="`pb-fighter--${side}`">
-        <p v-if="side === 'foe' && battle.tell && !over" class="pb-tell" :class="`pb-tell--${battle.tell.kind}`">
+      <div v-for="side in SIDES" :key="`f-${side}`" class="pb-fighter" :class="`pb-fighter--${side}`" :style="{ '--fighter-element': elementColor(battle[side].element) }">
+        <p v-if="side === 'foe' && battle.tell && !over && !cue" class="pb-tell" :class="`pb-tell--${battle.tell.kind}`">
           {{ battle.tell.text }}
         </p>
-        <span
-            v-if="hit[side]"
-            :key="hit[side].id"
-            class="pb-dmg"
-            :class="{ 'is-crit': hit[side].crit, 'is-tick': hit[side].tick }"
-        >−{{ hit[side].value }}</span>
+        <div v-if="cue?.element && cue.targets.includes(side)" :key="cue.id" class="pb-impact"
+          :class="['pb-impact--' + cue.element, { 'pb-impact--ult': cue.entry.move === 'ultimate' }]"
+          :style="{ '--impact': elementColor(cue.element) }" aria-hidden="true">
+          <span class="pb-impact__shape" />
+          <i v-for="spark in 8" :key="spark" :style="{ '--angle': `${spark * 45}deg` }" />
+        </div>
+        <span v-if="cue?.targets.includes(side) && cue.entry.damage" :key="'damage-' + cue.id" class="pb-dmg"
+          :class="{ 'is-crit': cue.entry.crit, 'is-tick': cue.entry.move === 'status' }">−{{ cue.entry.damage }}</span>
         <div class="pb-fighter__body">
           <PetFigure
               :species="battle[side].species"
               :traits="battle[side].traits"
               :size="108"
               :flip="side === 'foe'"
-              :class="{ 'is-ko': battle[side].hp <= 0, 'is-hit': hit[side], 'is-stunned': (battle[side].fx?.stun ?? 0) > 0 }"
-              :key="`${side}-${hit[side]?.id}`"
+              :class="{ 'is-ko': battle[side].hp <= 0, 'is-hit': cue?.targets.includes(side) && cue.entry.damage, 'is-stunned': (battle[side].fx?.stun ?? 0) > 0 }"
+              :key="cue?.targets.includes(side) ? cue.id : side"
           />
         </div>
         <i class="pb-fighter__pad" aria-hidden="true"></i>
       </div>
 
       <span class="pb-vs" aria-hidden="true">VS</span>
+      <p v-if="actionName" :key="cue.id" class="pb-cast" :class="{ 'pb-cast--ult': cue.entry.move === 'ultimate' }"
+        :style="{ '--impact': elementColor(cue.element) }">
+        <AppIcon :icon="elementIcon(cue.element)" :size="18" />
+        <span><small>{{ cue.entry.move === 'ultimate' ? 'Ультимейт' : ELEMENTS[cue.element]?.name }}</small><b>{{ actionName }}</b></span>
+      </p>
 
       <ul v-if="caption.length" class="pb-caption" aria-live="polite">
         <li v-for="(entry, i) in caption" :key="`${battle.round}-${i}`" :class="`is-${entry.who}`">{{ entry.text }}</li>
@@ -235,21 +272,21 @@ async function forfeit() {
 
     <div v-if="!over && stunned" class="pb__stunned">
       <span>Твой питомец оглушён — этот ход он пропустит.</span>
-      <button type="button" class="pb-move pb-move--attack" :disabled="busy" @click="move('attack')">Прийти в себя</button>
+      <button type="button" class="pb-move pb-move--attack" :disabled="busy || !!cue" @click="move('attack')">Прийти в себя</button>
     </div>
 
     <div v-else-if="!over" class="pb__moves">
-      <button type="button" class="pb-move pb-move--attack" :disabled="busy" @click="move('attack')">
+      <button type="button" class="pb-move pb-move--attack" :disabled="busy || !!cue" @click="move('attack')">
         <AppIcon icon="sword" :size="18" />
         <b>Атака</b>
         <small>{{ streak >= 2 ? 'следующая — серия' : `серия ${streak}/3` }}</small>
       </button>
-      <button type="button" class="pb-move pb-move--defend" :disabled="busy" @click="move('defend')">
+      <button type="button" class="pb-move pb-move--defend" :disabled="busy || !!cue" @click="move('defend')">
         <AppIcon icon="shield" :size="18" />
         <b>Защита</b>
         <small>−60% урона</small>
       </button>
-      <button type="button" class="pb-move pb-move--counter" :disabled="busy || me.ccd > 0" @click="move('counter')">
+      <button type="button" class="pb-move pb-move--counter" :disabled="busy || !!cue || me.ccd > 0" @click="move('counter')">
         <AppIcon icon="bolt" :size="18" />
         <b>Контратака</b>
         <small>{{ me.ccd > 0 ? `через ${me.ccd}` : 'ловит удар' }}</small>
@@ -258,30 +295,32 @@ async function forfeit() {
           type="button"
           class="pb-move pb-move--skill"
           :style="{ '--el': ELEMENTS[me.element]?.color }"
-          :disabled="busy || me.cd > 0"
+          :disabled="busy || !!cue || me.cd > 0"
           :title="ELEMENTS[me.element]?.skill"
           @click="move('skill')"
       >
-        <AppIcon icon="sparkles" :size="18" />
+        <AppIcon :icon="elementIcon(me.element)" :size="20" />
         <b>{{ skill.name }}</b>
-        <small>{{ me.cd > 0 ? `через ${me.cd}` : 'умение' }}</small>
+        <small>{{ me.cd > 0 ? `Умение · через ${me.cd} х.` : 'Умение · готово' }}</small>
+        <small v-if="skillDescription" class="pb-move__description">{{ skillDescription }}</small>
       </button>
       <button
           type="button"
           class="pb-move pb-move--ult"
           :class="{ 'is-ready': rageFull }"
           :style="{ '--el': ELEMENTS[me.element]?.color, '--fill': `${ragePct(me)}%` }"
-          :disabled="busy || !rageFull"
+          :disabled="busy || !!cue || !rageFull"
           :title="ultimate.about"
           @click="move('ultimate')"
       >
         <AppIcon icon="flame" :size="18" />
         <b>{{ ultimate.name }}</b>
-        <small>{{ rageFull ? 'готово!' : `ярость ${ragePct(me)}%` }}</small>
+        <small>{{ rageFull ? 'Ультимейт · готов' : `Ультимейт · ${ragePct(me)}%` }}</small>
+        <small v-if="ultimate.about" class="pb-move__description">{{ ultimate.about }}</small>
       </button>
     </div>
 
-    <div v-else class="pb__result">
+    <div v-else-if="!cue" class="pb__result">
       <p>
         Рейтинг питомца: <b :class="battle.rating_change >= 0 ? 'is-up' : 'is-down'">{{ battle.rating_change >= 0 ? '+' : '' }}{{ battle.rating_change }}</b>
         <template v-if="battle.coins"> · награда <b class="is-coins">₳ {{ battle.coins }}</b></template>
@@ -385,15 +424,6 @@ async function forfeit() {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
 }
 
-.pb-scene.is-shaking { animation: pb-shake 0.45s linear; }
-
-@keyframes pb-shake {
-  20% { translate: -5px 2px; }
-  40% { translate: 5px -2px; }
-  60% { translate: -3px -1px; }
-  80% { translate: 2px 2px; }
-}
-
 .pb-scene__arena {
   grid-area: arena;
   justify-self: center;
@@ -443,40 +473,18 @@ async function forfeit() {
 .pb-hud__top strong { overflow: hidden; color: #fff; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .pb-hud__top span { flex-shrink: 0; margin-left: auto; color: #a8a3b8; font-size: 11.5px; font-weight: 700; }
 
-.pb-hud__el {
-  width: 9px;
-  height: 9px;
-  flex-shrink: 0;
-
-  border-radius: 2px;
-  box-shadow: 0 0 6px currentColor;
+.pb-element {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  color:color-mix(in srgb,var(--el) 62%,#fff);
+  font-size:12px;
 }
-
-.pb-hp {
-  position: relative;
-
-  height: 14px;
-  overflow: hidden;
-
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 5px;
-}
-
-.pb-hp i { display: block; height: 100%; transition: width 0.45s ease, background 0.45s ease; }
-
-.pb-hp span {
-  position: absolute;
-  inset: 0;
-
-  display: grid;
-  place-items: center;
-
-  color: #fff;
-  text-shadow: 0 1px 2px #000;
-
-  font-size: 10.5px;
-  font-weight: 800;
-}
+.pb-vitals { display:grid; gap:4px; }
+.pb-vitals__value { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; color:#f1eee5; font-size:12px; }
+.pb-vitals__value b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pb-hp { height:8px; overflow:hidden; background:#141a17; border-radius:3px; }
+.pb-hp i { display:block; height:100%; transition:width .32s ease, background-color .32s ease; }
 
 .pb-rage { display: flex; align-items: center; gap: 5px; color: #f59e0b; }
 
@@ -946,6 +954,116 @@ async function forfeit() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pb-scene.is-shaking, .pb-rage.is-full .pb-rage__bar, .pb-move--ult.is-ready, .pb-tell--ultimate, .is-stunned, .pb-caption li { animation: none; }
+  .pb-rage.is-full .pb-rage__bar, .pb-move--ult.is-ready, .pb-tell--ultimate, .is-stunned, .pb-caption li { animation: none; }
 }
+
+.pb-rage__value { font-size:11px; color:#f6d79d; white-space:nowrap; }
+.pb-rage.is-full .pb-rage__value { color:#ffe09f; font-weight:700; }
+.pb-cast {
+  grid-row: me-start / me-end;
+  grid-column:1 / -1;
+  place-self:start center;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  max-width:min(90%,320px);
+  margin:4px 0 0;
+  padding:6px 12px;
+  background:#1b211e;
+  color:color-mix(in srgb,var(--impact) 68%,#fff);
+  border:1px solid var(--impact);
+  z-index:5!important;
+  pointer-events:none;
+}
+.pb-cast small, .pb-cast b { display:block; line-height:1.15; }
+.pb-cast small { font-size:10px; }
+.pb-cast b { margin-top:3px; font-size:14px; color:#fff5da; }
+.pb-cast--ult { border-width:2px; padding:7px 14px; }
+.pb-impact {
+  position:absolute;
+  z-index:2;
+  bottom:12px;
+  left:50%;
+  width:104px;
+  height:104px;
+  translate:-50% 0;
+  pointer-events:none;
+  color:var(--impact);
+  --burst-duration:520ms;
+}
+.pb-impact--ult { width:160px; height:160px; --burst-duration:760ms; }
+.pb-impact--ult::before {
+  content:'';
+  position:absolute;
+  inset:10%;
+  border:3px solid currentColor;
+  border-radius:50%!important;
+  animation:pb-impact-shape var(--burst-duration) ease-out both;
+}
+.pb-impact__shape {
+  position:absolute;
+  inset:4%;
+  background:currentColor;
+  animation:pb-impact-shape var(--burst-duration) ease-out both;
+}
+.pb-impact i {
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:9px;
+  height:4px;
+  background:currentColor;
+  rotate:var(--angle);
+  animation:pb-impact-spark var(--burst-duration) ease-out both;
+}
+.pb-impact--ult i { width:15px; height:5px; }
+.pb-impact--fire .pb-impact__shape {
+  clip-path:polygon(47% 0,58% 33%,71% 21%,75% 51%,92% 39%,90% 78%,72% 100%,26% 100%,5% 76%,12% 48%,26% 64%,30% 31%,39% 46%);
+}
+.pb-impact--water .pb-impact__shape {
+  clip-path:polygon(0 79%,17% 71%,30% 54%,40% 29%,56% 16%,72% 15%,88% 27%,92% 43%,79% 35%,68% 38%,71% 53%,89% 58%,100% 52%,90% 72%,72% 84%,45% 88%,19% 93%);
+}
+.pb-impact--nature .pb-impact__shape {
+  clip-path:polygon(0 90%,16% 40%,24% 71%,38% 13%,49% 62%,63% 28%,70% 66%,89% 45%,100% 90%,76% 100%,22% 100%);
+}
+.pb-impact--shadow .pb-impact__shape {
+  clip-path:polygon(51% 0,55% 40%,96% 21%,72% 50%,100% 64%,63% 69%,59% 100%,44% 73%,13% 96%,27% 62%,0 39%,36% 44%);
+}
+.pb-impact--beast .pb-impact__shape {
+  clip-path:polygon(25% 1%,36% 12%,2% 72%,10% 47%,25% 1%,49% 27%,60% 37%,22% 90%,31% 62%,49% 27%,76% 48%,87% 57%,56% 100%,62% 76%,76% 48%);
+}
+.pb-impact--light .pb-impact__shape {
+  clip-path:polygon(50% 0,59% 37%,86% 16%,69% 46%,100% 50%,69% 56%,86% 85%,58% 66%,50% 100%,41% 65%,13% 87%,31% 56%,0 50%,32% 43%,14% 15%,42% 37%);
+}
+.pb-impact--wind .pb-impact__shape {
+  clip-path:polygon(0 38%,27% 20%,82% 18%,100% 32%,56% 30%,20% 54%,68% 47%,88% 55%,43% 66%,14% 78%,39% 56%,0 63%);
+}
+.pb-impact--earth .pb-impact__shape {
+  clip-path:polygon(0 82%,12% 66%,20% 29%,44% 13%,53% 59%,65% 42%,79% 49%,82% 72%,100% 84%,93% 100%,8% 100%);
+}
+@keyframes pb-impact-shape {
+  0% { opacity:0; transform:scale(.38); }
+  24% { opacity:.93; }
+  100% { opacity:0; transform:scale(1.13); }
+}
+@keyframes pb-impact-spark {
+  0% { opacity:0; transform:translateX(10px); }
+  23% { opacity:1; }
+  100% { opacity:0; transform:translateX(60px); }
+}
+.pb-move .pb-move__description { max-width:32ch; color:#e4e0d0; line-height:1.3; }
+.pb-move--skill > svg, .pb-move--ult > svg { color:color-mix(in srgb,var(--el) 68%,#fff); }
+.pb-move--ult.is-ready { animation:none; border-color:var(--el); }
+@media (max-width:640px) {
+  .pb-rage__value, .pb-vitals__value { font-size:10px; }
+  .pb-fighter { padding-top:50px; }
+  .pb-impact--ult { width:114px; height:114px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-impact i, .pb-impact--ult::before { display:none; }
+  .pb-impact__shape { animation:none; opacity:.34; }
+  .pb-hp i { transition:none; }
+  .is-hit, .pb-dmg { animation:none; }
+}
+
 </style>
