@@ -132,7 +132,7 @@ Route::get('/auctions/{auction}', [\App\Domains\Shop\Controllers\Api\PetAuctionC
 Route::get('/auctions/{auction}/messages', [\App\Domains\Shop\Controllers\Api\PetAuctionController::class, 'messages'])->whereNumber('auction');
 
 // Топ питомцев сервера — открыт и гостям
-Route::get('/pets/top', [\App\Domains\Players\Controllers\Api\PetHubController::class, 'top'])->middleware(['auth:sanctum', 'role:admin']);
+Route::get('/pets/top', [\App\Domains\Players\Controllers\Api\PetHubController::class, 'top']);
 
 // Кейсы с косметикой: витрина видна и гостям
 Route::get('/cases', [\App\Domains\Shop\Controllers\Api\LootCaseController::class, 'index']);
@@ -456,144 +456,140 @@ Route::middleware('auth:sanctum')->group(function () {
     | МАГАЗИН: ПОКУПКА И НАДЕВАНИЕ — apex:shop-buy
     |----------------------------------------------------------------------
     */
-    // Мир APEX находится в разработке: доступ только администрации.
-    Route::middleware('role:admin')->group(function () {
-        // Мои питомцы: экспедиции, арена, трюки, питомцедекс
-        Route::prefix('pets')->controller(\App\Domains\Players\Controllers\Api\PetHubController::class)->group(function () {
-            Route::get('/', 'index');
-            // Всё разом за монеты и дополнительный бой на арене
-            Route::post('/bulk/{action}', 'bulk')->whereIn('action', ['feed', 'send', 'claim'])->middleware('throttle:20,1');
-            Route::post('/arena/buy-fight', 'buyFight')->middleware(['citadel', 'throttle:20,1']);
-            Route::post('/{row}/trick', 'trick')->whereNumber('row')->middleware('throttle:30,1');
-            Route::post('/{row}/expedition', 'expedition')->whereNumber('row')->middleware('throttle:30,1');
-            Route::post('/expeditions/{expedition}/claim', 'claimExpedition')->whereNumber('expedition')->middleware('throttle:30,1');
-            Route::post('/expeditions/{expedition}/recall', 'recallExpedition')->whereNumber('expedition')->middleware('throttle:30,1');
-            Route::get('/{row}/opponents', 'opponents')->whereNumber('row')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/{row}/battle', 'battle')->whereNumber('row')->middleware(['citadel', 'throttle:20,1']);
-            Route::get('/battles/{battle}', 'showBattle')->whereNumber('battle');
-            Route::post('/battles/{battle}/move', 'move')->whereNumber('battle')->middleware('throttle:120,1');
-            Route::post('/battles/{battle}/forfeit', 'forfeit')->whereNumber('battle')->middleware('throttle:20,1');
-            Route::get('/dex', 'dex');
-            Route::post('/dex/{milestone}/claim', 'claimDex')->middleware('throttle:20,1');
-        });
+    // Мои питомцы: экспедиции, арена, трюки, питомцедекс
+    Route::prefix('pets')->controller(\App\Domains\Players\Controllers\Api\PetHubController::class)->group(function () {
+        Route::get('/', 'index');
+        // Всё разом за монеты и дополнительный бой на арене
+        Route::post('/bulk/{action}', 'bulk')->whereIn('action', ['feed', 'send', 'claim'])->middleware('throttle:20,1');
+        Route::post('/arena/buy-fight', 'buyFight')->middleware(['citadel', 'throttle:20,1']);
+        Route::post('/{row}/trick', 'trick')->whereNumber('row')->middleware('throttle:30,1');
+        Route::post('/{row}/expedition', 'expedition')->whereNumber('row')->middleware('throttle:30,1');
+        Route::post('/expeditions/{expedition}/claim', 'claimExpedition')->whereNumber('expedition')->middleware('throttle:30,1');
+        Route::post('/expeditions/{expedition}/recall', 'recallExpedition')->whereNumber('expedition')->middleware('throttle:30,1');
+        Route::get('/{row}/opponents', 'opponents')->whereNumber('row')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/{row}/battle', 'battle')->whereNumber('row')->middleware(['citadel', 'throttle:20,1']);
+        Route::get('/battles/{battle}', 'showBattle')->whereNumber('battle');
+        Route::post('/battles/{battle}/move', 'move')->whereNumber('battle')->middleware('throttle:120,1');
+        Route::post('/battles/{battle}/forfeit', 'forfeit')->whereNumber('battle')->middleware('throttle:20,1');
+        Route::get('/dex', 'dex');
+        Route::post('/dex/{milestone}/claim', 'claimDex')->middleware('throttle:20,1');
+    });
 
-        // Рейд «Разлом»: группы по 3 игрока, раунды по 30 секунд
-        Route::prefix('raids')->controller(\App\Domains\Players\Controllers\Api\RaidController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'create')->middleware(['citadel', 'throttle:20,1']);
-            Route::get('/{raid}', 'show')->whereNumber('raid');
-            Route::post('/{raid}/join', 'join')->whereNumber('raid')->middleware(['citadel', 'throttle:20,1']);
-            Route::post('/{raid}/leave', 'leave')->whereNumber('raid')->middleware('throttle:20,1');
-            Route::post('/{raid}/start', 'start')->whereNumber('raid')->middleware('throttle:20,1');
-            Route::post('/{raid}/moves', 'moves')->whereNumber('raid')->middleware('throttle:120,1');
-        });
+    // Рейд «Разлом»: группы по 3 игрока, раунды по 30 секунд
+    Route::prefix('raids')->controller(\App\Domains\Players\Controllers\Api\RaidController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'create')->middleware(['citadel', 'throttle:20,1']);
+        Route::get('/{raid}', 'show')->whereNumber('raid');
+        Route::post('/{raid}/join', 'join')->whereNumber('raid')->middleware(['citadel', 'throttle:20,1']);
+        Route::post('/{raid}/leave', 'leave')->whereNumber('raid')->middleware('throttle:20,1');
+        Route::post('/{raid}/start', 'start')->whereNumber('raid')->middleware('throttle:20,1');
+        Route::post('/{raid}/moves', 'moves')->whereNumber('raid')->middleware('throttle:120,1');
+    });
 
-        // Академия: таланты питомцев
-        Route::prefix('talents')->controller(\App\Domains\Players\Controllers\Api\TalentController::class)->group(function () {
-            Route::get('/', 'roster');
-            Route::get('/{pet}', 'show')->whereNumber('pet');
-            Route::post('/{pet}/learn', 'learn')->whereNumber('pet')->middleware(['citadel', 'throttle:120,1']);
-            Route::post('/{pet}/respec', 'respec')->whereNumber('pet')->middleware(['citadel', 'throttle:10,1']);
-        });
+    // Академия: таланты питомцев
+    Route::prefix('talents')->controller(\App\Domains\Players\Controllers\Api\TalentController::class)->group(function () {
+        Route::get('/', 'roster');
+        Route::get('/{pet}', 'show')->whereNumber('pet');
+        Route::post('/{pet}/learn', 'learn')->whereNumber('pet')->middleware(['citadel', 'throttle:120,1']);
+        Route::post('/{pet}/respec', 'respec')->whereNumber('pet')->middleware(['citadel', 'throttle:10,1']);
+    });
 
-        // Доска заданий: ежедневные и недельные задания, Жетоны удачи
-        Route::prefix('quests')->controller(\App\Domains\Players\Controllers\Api\QuestController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::post('/bonus', 'bonus')->middleware('throttle:20,1');
-            Route::post('/{key}/claim', 'claim')->middleware('throttle:30,1');
-        });
+    // Доска заданий: ежедневные и недельные задания, Жетоны удачи
+    Route::prefix('quests')->controller(\App\Domains\Players\Controllers\Api\QuestController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/bonus', 'bonus')->middleware('throttle:20,1');
+        Route::post('/{key}/claim', 'claim')->middleware('throttle:30,1');
+    });
 
-        // Лавка: привилегии сервера за Рубли и уникальные вещи за Осколки Разлома
-        Route::prefix('lavka')->controller(\App\Domains\Players\Controllers\Api\RaidController::class)->group(function () {
-            Route::get('/', 'lavka');
-            Route::post('/privileges/{key}', 'buyPrivilege')->middleware('throttle:10,1');
-            Route::post('/shards/{key}', 'buyShards')->middleware('throttle:20,1');    });
+    // Лавка: привилегии сервера за Рубли и уникальные вещи за Осколки Разлома
+    Route::prefix('lavka')->controller(\App\Domains\Players\Controllers\Api\RaidController::class)->group(function () {
+        Route::get('/', 'lavka');
+        Route::post('/privileges/{key}', 'buyPrivilege')->middleware('throttle:10,1');
+        Route::post('/shards/{key}', 'buyShards')->middleware('throttle:20,1');    });
 
-        // Рынок игроков: материалы и снаряжение подземелий
-        Route::prefix('market')->controller(\App\Domains\Players\Controllers\Api\MarketController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::post('/sell-material', 'sellMaterial')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/sell-gear', 'sellGear')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/{listing}/buy', 'buy')->whereNumber('listing')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/{listing}/cancel', 'cancel')->whereNumber('listing')->middleware(['citadel', 'throttle:30,1']);
-        });
+    // Рынок игроков: материалы и снаряжение подземелий
+    Route::prefix('market')->controller(\App\Domains\Players\Controllers\Api\MarketController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/sell-material', 'sellMaterial')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/sell-gear', 'sellGear')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/{listing}/buy', 'buy')->whereNumber('listing')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/{listing}/cancel', 'cancel')->whereNumber('listing')->middleware(['citadel', 'throttle:30,1']);
+    });
 
-        Route::prefix('world/echo/quarter')->middleware('throttle:120,1')->group(function () {
-            Route::get('/', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'show']);
-            Route::post('/act', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'act']);
-        });
+    Route::prefix('world/echo/quarter')->middleware('throttle:120,1')->group(function () {
+        Route::get('/', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'show']);
+        Route::post('/act', [\App\Domains\Players\Controllers\Api\EchoQuarterController::class, 'act']);
+    });
 
-        Route::prefix('world/echo/expeditions')->middleware('throttle:300,1')->group(function () {
-            $controller = \App\Domains\Players\Controllers\Api\EchoExpeditionController::class;
-            Route::get('/', [$controller, 'index']);
-            Route::post('/open', [$controller, 'open']);
-            Route::post('/command', [$controller, 'command']);
-        });
+    Route::prefix('world/echo/expeditions')->middleware('throttle:300,1')->group(function () {
+        $controller = \App\Domains\Players\Controllers\Api\EchoExpeditionController::class;
+        Route::get('/', [$controller, 'index']);
+        Route::post('/open', [$controller, 'open']);
+        Route::post('/command', [$controller, 'command']);
+    });
 
-        // Карта-мир: единая сцена со всеми игровыми механиками
-        Route::prefix('world/echo/season')->middleware('throttle:60,1')->group(function () {
-            $controller = \App\Domains\Players\Controllers\Api\EchoAdventureController::class;
-            Route::get('/', [$controller, 'show']);
-            Route::get('/scene', [$controller, 'scene']);
-            Route::post('/start', [$controller, 'start']);
-            Route::post('/visit', [$controller, 'visit']);
-            Route::post('/act', [$controller, 'act']);
-            Route::post('/side', [$controller, 'side']);
-            Route::post('/activity', [$controller, 'activity']);
-            Route::post('/conversation', [$controller, 'conversation']);
-            Route::post('/release', [$controller, 'release']);
-        });
+    // Карта-мир: единая сцена со всеми игровыми механиками
+    Route::prefix('world/echo/season')->middleware('throttle:60,1')->group(function () {
+        $controller = \App\Domains\Players\Controllers\Api\EchoAdventureController::class;
+        Route::get('/', [$controller, 'show']);
+        Route::get('/scene', [$controller, 'scene']);
+        Route::post('/start', [$controller, 'start']);
+        Route::post('/visit', [$controller, 'visit']);
+        Route::post('/act', [$controller, 'act']);
+        Route::post('/side', [$controller, 'side']);
+        Route::post('/activity', [$controller, 'activity']);
+        Route::post('/conversation', [$controller, 'conversation']);
+        Route::post('/release', [$controller, 'release']);
+    });
 
-        Route::prefix('world/echo')->middleware('throttle:60,1')->group(function () {
-            $controller = \App\Domains\Players\Controllers\Api\EchoCampaignController::class;
-            Route::get('/', [$controller, 'show']);
-            Route::get('/scene', [$controller, 'scene']);
-            Route::post('/start', [$controller, 'start']);
-            Route::post('/visit', [$controller, 'visit']);
-            Route::post('/act', [$controller, 'act']);
-        });
+    Route::prefix('world/echo')->middleware('throttle:60,1')->group(function () {
+        $controller = \App\Domains\Players\Controllers\Api\EchoCampaignController::class;
+        Route::get('/', [$controller, 'show']);
+        Route::get('/scene', [$controller, 'scene']);
+        Route::post('/start', [$controller, 'start']);
+        Route::post('/visit', [$controller, 'visit']);
+        Route::post('/act', [$controller, 'act']);
+    });
 
-        Route::get('/world', [\App\Domains\Players\Controllers\Api\WorldController::class, 'show']);
-        Route::post('/world/citadel', [\App\Domains\Players\Controllers\Api\WorldController::class, 'unlockCitadel'])->middleware('throttle:10,1');
+    Route::get('/world', [\App\Domains\Players\Controllers\Api\WorldController::class, 'show']);
+    Route::post('/world/citadel', [\App\Domains\Players\Controllers\Api\WorldController::class, 'unlockCitadel'])->middleware('throttle:10,1');
 
-        // Фермы питомцев: Общая (бронь и выкуп) и Личная (грядки, Кладовка, скрещивание)
-        Route::prefix('farm')->controller(\App\Domains\Players\Controllers\Api\PetFarmController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::post('/{pet}/reserve', 'reserve')->whereNumber('pet')->middleware('throttle:30,1');
-            Route::post('/{pet}/buy', 'buy')->whereNumber('pet')->middleware('throttle:30,1');
-            Route::get('/personal', 'personal');
-            Route::post('/personal/unlock', 'unlock')->middleware('throttle:10,1');
-            Route::post('/personal/plant', 'plant')->middleware('throttle:30,1');
-            Route::post('/personal/plots/{plot}/harvest', 'harvest')->whereNumber('plot')->middleware('throttle:30,1');
-            Route::post('/personal/plots/{plot}/speedup', 'speedUpPlot')->whereNumber('plot')->middleware('throttle:30,1');
-            Route::post('/personal/mating/{mating}/speedup', 'speedUpMating')->whereNumber('mating')->middleware('throttle:30,1');
-            Route::post('/personal/mating', 'mate')->middleware('throttle:20,1');
-            Route::post('/personal/mating/{mating}/claim', 'claimMating')->whereNumber('mating')->middleware('throttle:30,1');
-            Route::post('/personal/cross', 'cross')->middleware('throttle:20,1');
-        });
+    // Фермы питомцев: Общая (бронь и выкуп) и Личная (грядки, Кладовка, скрещивание)
+    Route::prefix('farm')->controller(\App\Domains\Players\Controllers\Api\PetFarmController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/{pet}/reserve', 'reserve')->whereNumber('pet')->middleware('throttle:30,1');
+        Route::post('/{pet}/buy', 'buy')->whereNumber('pet')->middleware('throttle:30,1');
+        Route::get('/personal', 'personal');
+        Route::post('/personal/unlock', 'unlock')->middleware('throttle:10,1');
+        Route::post('/personal/plant', 'plant')->middleware('throttle:30,1');
+        Route::post('/personal/plots/{plot}/harvest', 'harvest')->whereNumber('plot')->middleware('throttle:30,1');
+        Route::post('/personal/plots/{plot}/speedup', 'speedUpPlot')->whereNumber('plot')->middleware('throttle:30,1');
+        Route::post('/personal/mating/{mating}/speedup', 'speedUpMating')->whereNumber('mating')->middleware('throttle:30,1');
+        Route::post('/personal/mating', 'mate')->middleware('throttle:20,1');
+        Route::post('/personal/mating/{mating}/claim', 'claimMating')->whereNumber('mating')->middleware('throttle:30,1');
+        Route::post('/personal/cross', 'cross')->middleware('throttle:20,1');
+    });
 
-        /*
-         * Подземелья: поход отрядом 2–3 питомцев, добыча экипировки.
-         * Экипировка надевается на питомца и усиливает его на арене.
-         */
-        Route::prefix('dungeons')->controller(\App\Domains\Players\Controllers\Api\DungeonController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::get('/reference', 'reference');
-            Route::post('/start', 'start')->middleware(['citadel', 'throttle:20,1']);
-            Route::post('/buy-run', 'buyRun')->middleware(['citadel', 'throttle:20,1']);
-            Route::get('/craft', 'craftIndex')->middleware('throttle:30,1');
-            Route::post('/craft', 'craft')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/craft/forge', 'forge')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/craft/upgrade', 'upgrade')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/craft/dismantle', 'dismantle')->middleware(['citadel', 'throttle:30,1']);
-            Route::post('/{run}/advance', 'advance')->whereNumber('run')->middleware('throttle:120,1');
-            Route::post('/{run}/move', 'move')->whereNumber('run')->middleware('throttle:120,1');
-            Route::post('/{run}/retreat', 'retreat')->whereNumber('run')->middleware('throttle:20,1');
-            Route::get('/gear', 'gear');
-            Route::post('/gear/{pet}/equip', 'equip')->whereNumber('pet')->middleware('throttle:60,1');
-            Route::post('/gear/{pet}/unequip/{slot}', 'unequip')->whereNumber('pet')->middleware('throttle:60,1');
-        });
-
+    /*
+     * Подземелья: поход отрядом 2–3 питомцев, добыча экипировки.
+     * Экипировка надевается на питомца и усиливает его на арене.
+     */
+    Route::prefix('dungeons')->controller(\App\Domains\Players\Controllers\Api\DungeonController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/reference', 'reference');
+        Route::post('/start', 'start')->middleware(['citadel', 'throttle:20,1']);
+        Route::post('/buy-run', 'buyRun')->middleware(['citadel', 'throttle:20,1']);
+        Route::get('/craft', 'craftIndex')->middleware('throttle:30,1');
+        Route::post('/craft', 'craft')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/craft/forge', 'forge')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/craft/upgrade', 'upgrade')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/craft/dismantle', 'dismantle')->middleware(['citadel', 'throttle:30,1']);
+        Route::post('/{run}/advance', 'advance')->whereNumber('run')->middleware('throttle:120,1');
+        Route::post('/{run}/move', 'move')->whereNumber('run')->middleware('throttle:120,1');
+        Route::post('/{run}/retreat', 'retreat')->whereNumber('run')->middleware('throttle:20,1');
+        Route::get('/gear', 'gear');
+        Route::post('/gear/{pet}/equip', 'equip')->whereNumber('pet')->middleware('throttle:60,1');
+        Route::post('/gear/{pet}/unequip/{slot}', 'unequip')->whereNumber('pet')->middleware('throttle:60,1');
     });
 
     // Панель игрока на главной: кулдауны и быстрые действия
@@ -606,20 +602,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/guide/steps/{step}/skip', [\App\Domains\Players\Controllers\Api\GuideController::class, 'skip'])->middleware('throttle:60,1');
     Route::post('/guide/hide', [\App\Domains\Players\Controllers\Api\GuideController::class, 'hide'])->middleware('throttle:60,1');
 
-    Route::middleware('role:admin')->group(function () {
-        // Мини-игра «Шахтёр»
-        Route::get('/games/miner', [\App\Domains\Games\Controllers\MinerController::class, 'show']);
-        Route::post('/games/miner/start', [\App\Domains\Games\Controllers\MinerController::class, 'start'])->middleware('throttle:20,1');
-        Route::post('/games/miner/dig', [\App\Domains\Games\Controllers\MinerController::class, 'dig'])->middleware('throttle:120,1');
-        Route::post('/games/miner/cash-out', [\App\Domains\Games\Controllers\MinerController::class, 'cashOut'])->middleware('throttle:20,1');
-        Route::post('/games/miner/blast', [\App\Domains\Games\Controllers\MinerController::class, 'blast'])->middleware('throttle:60,1');
-        Route::post('/games/miner/chest', [\App\Domains\Games\Controllers\MinerController::class, 'chest'])->middleware('throttle:60,1');
-        Route::post('/games/miner/trade', [\App\Domains\Games\Controllers\MinerController::class, 'trade'])->middleware('throttle:60,1');
-        Route::post('/games/miner/descend', [\App\Domains\Games\Controllers\MinerController::class, 'descend'])->middleware('throttle:30,1');
-        Route::post('/games/miner/upgrade', [\App\Domains\Games\Controllers\MinerController::class, 'upgrade'])->middleware('throttle:30,1');
-        Route::post('/games/miner/quests/{quest}/claim', [\App\Domains\Games\Controllers\MinerController::class, 'claimQuest'])->middleware('throttle:30,1');
-
-    });
+    // Мини-игра «Шахтёр»
+    Route::get('/games/miner', [\App\Domains\Games\Controllers\MinerController::class, 'show']);
+    Route::post('/games/miner/start', [\App\Domains\Games\Controllers\MinerController::class, 'start'])->middleware('throttle:20,1');
+    Route::post('/games/miner/dig', [\App\Domains\Games\Controllers\MinerController::class, 'dig'])->middleware('throttle:120,1');
+    Route::post('/games/miner/cash-out', [\App\Domains\Games\Controllers\MinerController::class, 'cashOut'])->middleware('throttle:20,1');
+    Route::post('/games/miner/blast', [\App\Domains\Games\Controllers\MinerController::class, 'blast'])->middleware('throttle:60,1');
+    Route::post('/games/miner/chest', [\App\Domains\Games\Controllers\MinerController::class, 'chest'])->middleware('throttle:60,1');
+    Route::post('/games/miner/trade', [\App\Domains\Games\Controllers\MinerController::class, 'trade'])->middleware('throttle:60,1');
+    Route::post('/games/miner/descend', [\App\Domains\Games\Controllers\MinerController::class, 'descend'])->middleware('throttle:30,1');
+    Route::post('/games/miner/upgrade', [\App\Domains\Games\Controllers\MinerController::class, 'upgrade'])->middleware('throttle:30,1');
+    Route::post('/games/miner/quests/{quest}/claim', [\App\Domains\Games\Controllers\MinerController::class, 'claimQuest'])->middleware('throttle:30,1');
 
     Route::prefix('shop')->group(function () {
         Route::post('/{shopItem}/purchase', [ShopController::class, 'purchase'])->whereNumber('shopItem')->middleware('feature:shop');

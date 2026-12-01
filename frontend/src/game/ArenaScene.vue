@@ -1,16 +1,11 @@
 <script setup>
-/**
- * Арена: песчаное кольцо с трибунами. Слева твой боец, справа соперники
- * стоят в ряд, как гладиаторы перед боем. Бой идёт на той же сцене.
- */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/services/core/api.js'
-import GamePetRoster from './GamePetRoster.vue'
+import AppIcon from '@/components/core/AppIcon.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PetBattle from '@/components/pets/PetBattle.vue'
 import { ELEMENTS } from '@/data/players/petArena.js'
-import { PET_RARITY } from '@/data/players/petTraits.js'
 import { usePets } from '@/game/usePets.js'
 
 const { auth, hub, freePets, error, notice, busy, shortage, say, fail, load, run } = usePets()
@@ -18,6 +13,49 @@ const { auth, hub, freePets, error, notice, busy, shortage, say, fail, load, run
 const petId = ref(null)
 const opponents = ref(null)
 const battle = ref(null)
+const opponentId = ref(null)
+const picker = ref(null)
+const query = ref('')
+const petSearch = ref(null)
+const fighterButton = ref(null)
+const opponentButton = ref(null)
+const opponentList = ref(null)
+let opponentRequest = 0
+
+const opponent = computed(() => opponents.value?.find(foe => foe.inventory_id === opponentId.value) ?? null)
+const filteredPets = computed(() => {
+  const search = query.value.trim().toLocaleLowerCase('ru')
+  if (!search) return freePets.value
+  return freePets.value.filter(pet => [pet.name, ELEMENTS[pet.element]?.name].some(
+    value => value?.toLocaleLowerCase('ru').includes(search),
+  ))
+})
+
+async function closePicker() {
+  const trigger = picker.value === 'fighter' ? fighterButton : opponentButton
+  picker.value = null
+  await nextTick()
+  trigger.value?.focus({ preventScroll: true })
+}
+
+async function togglePicker(side) {
+  if (picker.value === side) return closePicker()
+  picker.value = side
+  query.value = ''
+  await nextTick()
+  const target = side === 'fighter' ? petSearch.value : opponentList.value?.querySelector('button')
+  target?.focus({ preventScroll: true })
+}
+
+function chooseFighter(id) {
+  petId.value = id
+  closePicker()
+}
+
+function chooseOpponent(id) {
+  opponentId.value = id
+  closePicker()
+}
 
 const fighter = computed(() => freePets.value.find((p) => p.inventory_id === petId.value) ?? null)
 const arena = computed(() => hub.value?.arena ?? null)
@@ -29,9 +67,6 @@ const STRONG = {
 }
 const beats = (a, b) => (STRONG[a] ?? []).includes(b)
 
-/** Примерный шанс: Эло по рейтингу плюс поправка за уровни и стихии. */
-
-
 function matchup(foe) {
   const me = fighter.value
   if (!me) return null
@@ -41,19 +76,29 @@ function matchup(foe) {
 }
 
 async function loadOpponents() {
-  if (!petId.value) return
-  opponents.value = null
+  const request = ++opponentRequest
+  const id = petId.value
+  opponentId.value = null
+  opponents.value = id ? null : []
+  if (!id) return
+
   try {
-    opponents.value = (await api.get(`/pets/${petId.value}/opponents`)).opponents
+    const response = await api.get(`/pets/${id}/opponents`)
+    if (request === opponentRequest && id === petId.value) opponents.value = response.opponents
   } catch (e) {
+    if (request !== opponentRequest || id !== petId.value) return
     opponents.value = []
     fail(e, 'Не удалось найти соперников.')
   }
 }
 
-function challenge(foe) {
+function challenge() {
+  const foe = opponent.value
+  if (!fighter.value || !foe || !arena.value?.fights_left || busy.value) return
+
   return run(`fight-${foe.inventory_id}`, async () => {
     battle.value = await api.post(`/pets/${petId.value}/battle`, { opponent: foe.inventory_id })
+    picker.value = null
     error.value = ''
   }, 'Не удалось начать бой.')
 }
@@ -70,17 +115,19 @@ function buyFight() {
 
 async function closeBattle() {
   battle.value = null
+  const previousFighter = petId.value
   await load()
-  loadOpponents()
+  if (petId.value === previousFighter) await loadOpponents()
 }
 
-watch(freePets, (list) => { if (!petId.value && list.length) petId.value = list[0].inventory_id }, { immediate: true })
+watch(freePets, list => {
+  if (!list.some(pet => pet.inventory_id === petId.value)) petId.value = list[0]?.inventory_id ?? null
+}, { immediate: true })
 watch(petId, loadOpponents)
 
 onMounted(async () => {
   await load()
   battle.value = hub.value?.arena?.active ?? null
-  loadOpponents()
 })
 </script>
 
@@ -101,29 +148,63 @@ onMounted(async () => {
         <button type="button" :disabled="!!busy" @click="buyFight">Ещё бой · {{ arena.extra_price }} ₳</button>
       </header>
       <p v-if="!freePets.length" class="arena-board__empty">Свободных питомцев нет: все в походе или на торгах.</p>
-      <template v-else>
-        <GamePetRoster :pets="freePets" :selected="petId" :disabled="!!busy" title="Боец" @select="petId=$event"/>
+      <template v-else-if="fighter">
         <div class="arena-board">
-          <aside v-if="fighter" class="arena-board__fighter">
+          <section class="arena-board__corner" aria-label="Твой боец">
+            <h2>Твой боец</h2>
             <div class="arena-board__stage">
-              <PetFigure :species="fighter.species" :traits="fighter.traits" :size="100" :backdrop="false"/>
+              <PetFigure :species="fighter.species" :traits="fighter.traits" :size="72" :backdrop="false"/>
             </div>
-            <h2>{{ fighter.name }}</h2>
-            <p>{{ ELEMENTS[fighter.element]?.name }} · {{ fighter.level }} ур.</p>
-            <dl><div><dt>Рейтинг</dt><dd>{{ fighter.rating }}</dd></div><div><dt>Победы / поражения</dt><dd>{{ fighter.wins }} / {{ fighter.losses }}</dd></div></dl>
-          </aside>
-          <section class="arena-board__opponents" aria-label="Соперники">
-            <header><h2>Соперники</h2><button type="button" :disabled="!opponents || !!busy" @click="loadOpponents">Обновить</button></header>
-            <p v-if="!opponents" role="status">Ищем соперников…</p>
-            <p v-else-if="!opponents.length">Соперников пока нет.</p>
-            <div v-else class="arena-board__challengers">
-              <article v-for="foe in opponents" :key="foe.inventory_id" class="arena-board__opponent">
-                <PetFigure :species="foe.species" :traits="foe.traits" :size="62" :backdrop="false" flip />
-                <div><strong>{{ foe.name }}</strong><small>{{ foe.owner?.username }} · {{ foe.level }} ур. · {{ ELEMENTS[foe.element]?.name }}</small><small v-if="matchup(foe)" class="arena-board__match" :class="matchup(foe).cls">{{ matchup(foe).text }}</small></div>
-                <button type="button" :disabled="!arena.fights_left || !!busy" @click="challenge(foe)">В бой</button>
-              </article>
+            <div class="arena-board__identity">
+              <strong>{{ fighter.name }}</strong>
+              <small>{{ fighter.level }} ур. · {{ ELEMENTS[fighter.element]?.name }} · {{ fighter.rating }} рейтинга</small>
+            </div>
+            <button type="button" ref="fighterButton" :aria-expanded="picker === 'fighter'" :disabled="!!busy"
+              @click="togglePicker('fighter')">Сменить бойца</button>
+            <div v-if="picker === 'fighter'" class="arena-board__picker" @keydown.esc.stop="closePicker">
+              <label>Имя или стихия <input v-model="query" ref="petSearch" type="search" /></label>
+              <ul>
+                <li v-for="pet in filteredPets" :key="pet.inventory_id">
+                  <button type="button" :aria-pressed="pet.inventory_id === petId" @click="chooseFighter(pet.inventory_id)">
+                    <PetFigure :species="pet.species" :traits="pet.traits" :size="27" :backdrop="false"/>
+                    <span><b>{{ pet.name }}</b><small>{{ pet.level }} ур. · {{ ELEMENTS[pet.element]?.name }}</small></span>
+                  </button>
+                </li>
+              </ul>
+              <p v-if="!filteredPets.length">Питомцы не найдены.</p>
             </div>
           </section>
+          <section class="arena-board__corner arena-board__corner--foe" aria-label="Соперник">
+            <h2>Соперник</h2>
+            <div class="arena-board__stage">
+              <PetFigure v-if="opponent" :species="opponent.species" :traits="opponent.traits" :size="72" :backdrop="false" flip />
+              <AppIcon v-else icon="sword" :size="34" aria-hidden="true" />
+            </div>
+            <div class="arena-board__identity" aria-live="polite">
+              <template v-if="opponent">
+                <strong>{{ opponent.name }}</strong>
+                <small>{{ opponent.owner?.username }} · {{ opponent.level }} ур. · {{ ELEMENTS[opponent.element]?.name }}</small>
+                <small v-if="matchup(opponent)" :class="matchup(opponent).cls">{{ matchup(opponent).text }}</small>
+              </template>
+              <small v-else>{{ opponents === null ? 'Ищем соперников…' : opponents.length ? 'Выбери соперника' : 'Соперников пока нет' }}</small>
+            </div>
+            <button v-if="opponents?.length" ref="opponentButton" type="button" :aria-expanded="picker === 'opponent'"
+              :disabled="!!busy" @click="togglePicker('opponent')">{{ opponent ? 'Сменить соперника' : 'Выбрать соперника' }}</button>
+            <button v-else type="button" :disabled="opponents === null || !!busy" @click="loadOpponents">Обновить</button>
+            <div v-if="picker === 'opponent' && opponents?.length" ref="opponentList" class="arena-board__picker" @keydown.esc.stop="closePicker">
+              <ul>
+                <li v-for="foe in opponents" :key="foe.inventory_id">
+                  <button type="button" :aria-pressed="foe.inventory_id === opponentId" @click="chooseOpponent(foe.inventory_id)">
+                    <PetFigure :species="foe.species" :traits="foe.traits" :size="27" :backdrop="false" flip />
+                    <span><b>{{ foe.name }}</b><small>{{ foe.owner?.username }} · {{ foe.level }} ур.</small></span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </section>
+        </div>
+        <div class="arena-board__actions">
+          <button type="button" class="arena-board__start" :disabled="!opponent || !arena.fights_left || !!busy" @click="challenge">В бой →</button>
         </div>
         <details class="arena-board__rules">
           <summary>Награды и правила</summary>
