@@ -1,9 +1,10 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { paintCast } from './petBattleEffects.js'
+import { paintAttack, paintCast } from './petBattleEffects.js'
 
 const props = defineProps({
-  element: { type: String, required: true },
+  element: String,
+  species: String,
   source: { type: String, required: true },
   target: { type: String, required: true },
   ultimate: Boolean,
@@ -41,7 +42,9 @@ onMounted(() => {
 
   function render(time) {
     context.clearRect(0, 0, size.width, size.height)
-    paintCast(context, props, { from, to, ...size }, time)
+    const geometry = { from, to, ...size }
+    if (props.species) paintAttack(context, props.species, geometry, time)
+    else paintCast(context, props, geometry, time)
   }
 
   measure()
@@ -66,7 +69,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" class="pb-fx-layer" :data-element="element" :data-ultimate="ultimate" aria-hidden="true" />
+  <canvas ref="canvas" class="pb-fx-layer" :data-element="element" :data-species="species" :data-ultimate="ultimate" aria-hidden="true" />
 </template>
 
 <style scoped>

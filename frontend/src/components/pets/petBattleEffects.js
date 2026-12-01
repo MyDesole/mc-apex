@@ -199,3 +199,95 @@ export function paintCast(ctx, { element, ultimate }, { from, to, width }, time)
 
   ctx.restore()
 }
+
+// The same species can have any element. These moves follow the creature, not its element.
+const ATTACKS = {
+  cat: ['claw', 3, '#ffb8a2', 16], dog: ['bite', 2, '#ffc986', 26],
+  fox: ['sweep', 2, '#ff8e47', 25], axolotl: ['jet', 3, '#fa90ca', 15],
+  slime: ['bounce', 4, '#aaff79', 23], ghost: ['phase', 3, '#c9afff', 30],
+  dragon: ['breath', 7, '#ff8644', 15], robot: ['beam', 2, '#7bdefa', 8],
+  penguin: ['slide', 3, '#8cd7ff', 30], bee: ['sting', 1, '#ffd654', 33],
+  crow: ['dive', 4, '#a78cf4', 27], owl: ['dive', 7, '#fae2a8', 23],
+  frog: ['tongue', 1, '#f9849c', 14], bunny: ['bounce', 2, '#ffd8ed', 32],
+  panda: ['slam', 4, '#e1d5bc', 15], shroom: ['spores', 7, '#f4a8d7', 8],
+  octopus: ['tentacle', 4, '#e488e2', 16], capybara: ['slam', 2, '#e7aa65', 24],
+  jelly: ['pulse', 3, '#b39bff', 10], phoenix: ['dive', 8, '#ff813b', 34],
+  unicorn: ['sting', 3, '#f3d9ff', 29], hawk: ['dive', 5, '#d6a86a', 36],
+  cloud: ['pulse', 2, '#b7eaff', 12], turtle: ['slide', 4, '#a2d886', 20],
+  mole: ['burrow', 4, '#c1966c', 22], bat: ['pulse', 4, '#ce91ff', 28],
+  golem: ['slam', 7, '#e3b284', 12], fairy: ['spores', 5, '#d3f69e', 14],
+  griffin: ['claw', 4, '#ffd792', 34], desole_fox: ['phase', 6, '#91cbff', 35],
+  kllivv_koala: ['sweep', 3, '#b9dc9d', 19],
+}
+
+export function attackProfile(species) {
+  const [style, count, color, step] = ATTACKS[species] ?? ['claw', 2, '#f2ce9b', 18]
+  return { style, count, color, step }
+}
+
+export function paintAttack(ctx, species, { from, to, width }, time) {
+  const { style, count, color } = attackProfile(species)
+  const colors = [color, color, '#fff0d2']
+  const r = Math.min(59, width * .13)
+  const direction = Math.sign(to.x - from.x) || 1
+  const q = smooth(clamp(time / .42))
+  const life = clamp((time - .36) / .64)
+  const fade = 1 - life
+  const x = mix(from.x, to.x, q)
+  const y = mix(from.y, to.y, q)
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  if (time < .43) {
+    for (let i = 0; i < count; i++) {
+      const row = i - (count - 1) / 2
+      const lift = ['dive','bounce'].includes(style) ? -Math.sin(q * Math.PI) * r : 0
+      const offset = ['slide','burrow','slam'].includes(style) ? r * .42 : 0
+      const headY = y + lift + offset + row * 4
+      const connected = ['beam','jet','tongue','tentacle','breath'].includes(style)
+      const tailX = connected ? from.x : mix(from.x, to.x, clamp(q - .27))
+      const trail = Math.sin(q * Math.PI * .83)
+      const arc = style === 'tentacle' ? row * r * .29 : row * 6
+      layers(ctx, () => {
+        ctx.moveTo(tailX, headY + arc)
+        ctx.quadraticCurveTo(mix(tailX, x, .69), headY - arc * 1.8, x, headY)
+      }, colors, style === 'beam' ? 8 : 4 + trail * 5, .82)
+      if (['sting','dive','phase','bounce','spores'].includes(style)) {
+        glow(ctx, x - direction * row * 4, headY, r * .25, color, .7)
+      }
+    }
+  }
+
+  if (time >= .36) {
+    const spread = r * (.58 + life * .66)
+    glow(ctx, to.x, to.y, spread, color, fade * .56)
+    if (['claw','sweep','dive','bite','sting'].includes(style)) {
+      for (let i = 0; i < count; i++) {
+        const shift = (i - (count - 1) / 2) * 8
+        layers(ctx, () => {
+          ctx.moveTo(to.x - direction * spread * .67 + shift, to.y + spread * .51)
+          ctx.quadraticCurveTo(to.x + direction * spread * .31 + shift, to.y + spread * .12,
+            to.x + direction * spread * .62 + shift, to.y - spread * (style === 'sweep' ? .19 : .73))
+        }, colors, style === 'sweep' ? 17 : 10, fade)
+      }
+    } else if (['pulse','bounce','slam','burrow','slide'].includes(style)) {
+      for (let i = 0; i < count; i++) {
+        const size = spread * (.65 + i * .12)
+        layers(ctx, () => ctx.ellipse(to.x, to.y + (style === 'pulse' ? 0 : r * .45),
+          size, size * (style === 'pulse' ? .68 : .26), 0, 0, tau), colors, 5, fade * .8)
+      }
+    }
+
+    for (let i = 0; i < 10 + count * 2; i++) {
+      const a = i * 2.39996
+      const length = spread * (.4 + (i % 5) * .16)
+      const px = to.x + Math.cos(a) * length
+      const py = to.y + Math.sin(a) * length * .82 + life * life * r * .35
+      ctx.globalAlpha = fade * .9
+      ctx.fillStyle = i % 3 ? color : colors[2]
+      ctx.fillRect(Math.round(px), Math.round(py), 2 + i % 4, 2 + (i + count) % 4)
+    }
+  }
+  ctx.restore()
+}

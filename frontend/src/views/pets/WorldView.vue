@@ -197,8 +197,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="world" :class="{'has-story-sidebar':storyHUD.visible&&storyHUD.expanded&&storyHUD.desktop,'has-story-hud':storyHUD.visible,'is-story-conversation':talkVisual.active}">
     <EchoCampaign ref="storyController" :place="openId" :suspend-hud="Boolean(open) || interiorBusy" hide-launch @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
-    <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
-    <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :journal-ready="!!storyController" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @open-journal="storyController?.openJournal()" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"/>
+    <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"><template #settings><slot name="settings" /></template></EchoHiddenQuarter>
+    <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :journal-ready="!!storyController" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @open-journal="storyController?.openJournal()" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"><template #settings><slot name="settings" /></template></PaintedWorldMap>
 
     <!-- Интерьер здания: стены, пол, декор — вместо вкладки -->
     <transition name="room">
@@ -208,6 +208,7 @@ onBeforeUnmount(() => {
         <header class="room__top">
           <button type="button" class="room__exit" @click="leave"><span aria-hidden="true">←</span> {{ open.loc === 'citadel' ? 'Во двор' : 'На улицу' }}</button>
           <div class="room__sign">{{ open.name }}</div>
+          <slot name="settings" />
           <div class="room__wallet">
             <span class="w-chip">₳ {{ fmt(world?.coins) }}</span>
             <span class="w-chip w-chip--ruble">₽ {{ fmt(world?.rubles) }}</span>

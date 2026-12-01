@@ -7,7 +7,7 @@
  * Личная ферма: грядки-клетки, амбар «Кладовка», стадо и загон для пары.
  * Спавн, рост и снятие броней считает сервер, здесь только показ.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
@@ -30,6 +30,7 @@ const SCENES = {
 }
 
 /** Внутри здания карты-мира (WorldView) показана одна ферма без указателя на другую. */
+const classicWorld = inject('classicWorld', false)
 const props = defineProps({ only: { type: String, default: '' } })
 
 const scene = computed({
@@ -317,7 +318,92 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
     </p>
     <p v-if="notice" class="farm__msg">{{ notice }}</p>
 
-    <FarmWorld v-if="scene==='common'" :pets="pens" :selected="selected" :loading="!farm" :now="now" @select="selected=$event" @close="selected=null">
+    <!-- ================= Общая ферма ================= -->
+    <section v-if="classicWorld && scene === 'common'" class="field">
+      <PageLoader v-if="!farm" />
+
+      <template v-else>
+        <div class="field__grass">
+          <p v-if="!pens.length" class="field__empty">Загоны пусты — скоро появятся новые питомцы.</p>
+
+          <button
+              v-for="(pet, i) in pens"
+              :key="pet.id"
+              type="button"
+              class="pen"
+              :class="{
+              'pen--ready': isReady(pet) && !pet.reserved,
+              'pen--taken': pet.reserved && !pet.mine,
+              'pen--mine': pet.mine,
+              'is-open': selected === pet.id,
+            }"
+              :style="{ ...pen(pet, i), '--tier': tierColor[pet.tier] }"
+              @click="selected = selected === pet.id ? null : pet.id"
+          >
+            <span class="pen__fence" aria-hidden="true" />
+            <span class="pen__walker">
+              <PetFigure :species="pet.species" :traits="pet.traits" :size="62" />
+            </span>
+            <span class="pen__shadow" aria-hidden="true" />
+            <i v-if="isReady(pet) && !pet.reserved" class="pen__spark" aria-hidden="true" />
+            <span class="pen__plank">
+              <b>{{ pet.name.replace('Питомец ', '').replace(/[«»]/g, '') }}</b>
+              <small v-if="pet.reserved">{{ pet.mine ? 'Твоя бронь' : 'Занят' }}</small>
+              <small v-else-if="!isReady(pet)"><CountdownText :to="pet.ready_at" /></small>
+              <small v-else>{{ fmt(pet.price) }} ₳</small>
+            </span>
+            <span v-if="!isReady(pet)" class="pen__grow"><i :style="{ width: growth(pet) * 100 + '%' }" /></span>
+          </button>
+        </div>
+
+        <!-- Табличка выбранного питомца -->
+        <transition name="board">
+          <aside v-if="current" class="board">
+            <button type="button" class="board__x" aria-label="Закрыть" @click="selected = null">×</button>
+            <div class="board__stage"><PetFigure :species="current.species" :traits="current.traits" :size="96" /></div>
+            <div class="board__text">
+              <h2>{{ current.name }}</h2>
+              <p :style="{ color: tierColor[current.tier] }">{{ current.tier_name }}</p>
+              <p v-if="current.traits" :style="{ color: PET_RARITY[current.traits.rarity]?.color }">
+                {{ PET_RARITY[current.traits.rarity]?.label ?? current.traits.rarity }} окрас
+              </p>
+              <p class="board__time">
+                <template v-if="current.reserved && !current.mine">Забронирован другим игроком</template>
+                <template v-else-if="!isReady(current)">Вырастет через <CountdownText :to="current.ready_at" /></template>
+                <template v-else-if="current.mine">Бронь слетит через <CountdownText :to="current.reserved_until" done="сейчас" /></template>
+                <template v-else>Вырос и ждёт хозяина</template>
+              </p>
+            </div>
+            <div class="board__act">
+              <button
+                  v-if="!current.mine"
+                  type="button"
+                  class="game-btn"
+                  :disabled="current.reserved || busy === `r${current.id}` || farm.reservations >= farm.max_reservations"
+                  @click="reserve(current)"
+              >Бронь · {{ fmt(current.deposit) }} ₳</button>
+              <button
+                  type="button"
+                  class="game-btn game-btn--go"
+                  :disabled="(current.reserved && !current.mine) || !isReady(current) || busy === `b${current.id}`"
+                  @click="buy(current)"
+              >{{ current.mine ? 'Доплатить' : 'Выкупить' }} · {{ fmt(current.to_pay) }} ₳</button>
+            </div>
+          </aside>
+        </transition>
+
+        <p class="field__hint">
+          Нажми на питомца в загоне. Бронь — задаток {{ Math.round(farm.deposit_share * 100) }}%, держится {{ farm.hold_hours }} ч,
+          потом слетает вместе с задатком. Выросшего можно купить сразу.
+        </p>
+      </template>
+
+      <button v-if="!only" type="button" class="signpost" @click="scene = 'personal'">
+        <span>Личная ферма</span><i aria-hidden="true">→</i>
+      </button>
+    </section>
+
+    <FarmWorld v-else-if="scene==='common'" :pets="pens" :selected="selected" :loading="!farm" :now="now" @select="selected=$event" @close="selected=null">
      <template #detail>          <div v-if="current" class="board">
             <button type="button" class="board__x" aria-label="Закрыть" @click="selected = null">×</button>
             <div class="board__stage"><PetFigure :species="current.species" :traits="current.traits" :size="96" :backdrop="false" /></div>

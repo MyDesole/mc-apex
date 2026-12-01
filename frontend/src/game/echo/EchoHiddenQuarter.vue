@@ -61,7 +61,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
 </script>
 <template>
  <section class="echo-quarter painted-world world__scene world__scene--quarter" :class="{'is-dim':selected,'is-entering':entering,'is-drained':state?.drained,'has-beacon':state?.choice==='beacon','is-shelter':state?.choice==='shelter'}" :inert="selected?true:null" :aria-hidden="selected?'true':undefined" aria-label="Затопленный квартал">
-  <header class="painted-world__bar"><button class="quarter-back" type="button" :disabled="busy" @click="emit('leave')">← В деревню</button><h1>Затопленный квартал</h1><div class="painted-world__wallet"><span>₳ {{fmt(props.wallet?.coins)}}</span></div></header>
+  <header class="painted-world__bar"><button class="quarter-back" type="button" :disabled="busy" @click="emit('leave')">← В деревню</button><h1>Затопленный квартал</h1><slot name="settings" /><div class="painted-world__wallet"><span>₳ {{fmt(props.wallet?.coins)}}</span></div></header>
   <div class="painted-world__viewport"><div class="painted-world__map">
    <img class="painted-world__art" src="/images/world/game/quarter-edition.webp" alt="" fetchpriority="high" draggable="false"/>
    <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>

@@ -10,6 +10,7 @@ import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import PetBattleEffects from './PetBattleEffects.vue'
+import { attackProfile } from './petBattleEffects.js'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import { ARENA_THEMES, ELEMENTS, STATUS_COLORS } from '@/data/players/petArena.js'
@@ -107,11 +108,13 @@ function playEntries(entries) {
     }
 
     const elemental = ['skill', 'ultimate'].includes(entry.move) && SIDES.includes(entry.who)
+    const attacking = entry.move === 'attack' && SIDES.includes(entry.who)
+    const species = attacking ? props.battle[entry.who]?.species ?? 'unknown' : null
     const targets = entry.target === 'both' ? SIDES : [entry.target ?? (entry.who === 'me' ? 'foe' : 'me')]
-    const duration = reducedMotion ? 250 : entry.move === 'ultimate' ? 1080 : entry.move === 'skill' ? 680 : 320
+    const duration = reducedMotion ? 250 : entry.move === 'ultimate' ? 1080 : entry.move === 'skill' ? 680 : attacking ? 490 : 320
     cue.value = {
-      entry, targets, id: ++cueId, duration,
-      impactDelay: elemental && !reducedMotion ? Math.round(duration * .39) : 0,
+      entry, targets, id: ++cueId, duration, species,
+      impactDelay: (elemental || attacking) && !reducedMotion ? Math.round(duration * .39) : 0,
       element: elemental ? props.battle[entry.who]?.element : null,
     }
     cueTimer = setTimeout(playNext, duration)
@@ -234,7 +237,9 @@ async function forfeit() {
           :class="{ 'is-crit': cue.entry.crit, 'is-tick': cue.entry.move === 'status' }"
           :style="{ animationDelay: cue.impactDelay + 'ms' }">−{{ cue.entry.damage }}</span>
         <div class="pb-fighter__body" :data-fx-fighter="side"
-          :class="{ 'is-casting': cue?.element && cue.entry.who === side }">
+          :class="{ 'is-casting': cue?.element && cue.entry.who === side, 'is-striking': cue?.species && cue.entry.who === side }"
+          :style="cue?.species && cue.entry.who === side ? { '--attack-distance': attackProfile(cue.species).step + 'px' } : undefined"
+          :key="cue?.entry.who === side ? cue.id : side">
           <PetFigure
               :species="battle[side].species"
               :traits="battle[side].traits"
@@ -249,7 +254,7 @@ async function forfeit() {
       </div>
 
       <span class="pb-vs" aria-hidden="true">VS</span>
-      <PetBattleEffects v-if="cue?.element" :key="cue.id" :element="cue.element"
+      <PetBattleEffects v-if="cue && (cue.element || cue.species)" :key="cue.id" :element="cue.element" :species="cue.species"
         :source="cue.entry.who" :target="cue.targets[0]" :ultimate="cue.entry.move === 'ultimate'"
         :duration="cue.duration" />
 
@@ -544,9 +549,14 @@ async function forfeit() {
 .pb-fighter--foe { grid-area: foe; }
 
 .pb-fighter__body { position: relative; z-index: 1; margin-bottom: -14px; }
-.pb-fighter--me { --cast-step:14px; }
-.pb-fighter--foe { --cast-step:-14px; }
+.pb-fighter--me { --cast-step:14px; --attack-direction:1; }
+.pb-fighter--foe { --cast-step:-14px; --attack-direction:-1; }
 .pb-fighter__body.is-casting { animation: pb-cast-step .46s ease both; }
+.pb-fighter__body.is-striking { animation: pb-strike .49s ease both; }
+@keyframes pb-strike {
+  22% { translate:calc(var(--attack-direction) * -7px) 2px; }
+  43% { translate:calc(var(--attack-direction) * var(--attack-distance)) -7px; }
+}
 @keyframes pb-cast-step {
   24% { translate:calc(var(--cast-step) * -.5) 1px; }
   52% { translate:var(--cast-step) -5px; }
@@ -966,7 +976,7 @@ async function forfeit() {
 }
 @media (prefers-reduced-motion: reduce) {
   .pb-hp i { transition:none; }
-  .is-hit, .pb-dmg, .pb-fighter__body.is-casting { animation:none; }
+  .is-hit, .pb-dmg, .pb-fighter__body.is-casting, .pb-fighter__body.is-striking { animation:none; }
 }
 
 </style>
