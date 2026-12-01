@@ -9,6 +9,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
+import PetBattleEffects from './PetBattleEffects.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import { ARENA_THEMES, ELEMENTS, STATUS_COLORS } from '@/data/players/petArena.js'
@@ -66,13 +67,6 @@ const ELEMENT_ICONS = {
 }
 const elementIcon = key => ELEMENT_ICONS[key] ?? 'sparkles'
 const elementColor = key => ELEMENTS[key]?.color ?? '#dfc087'
-const actionName = computed(() => {
-  const entry = cue.value?.entry
-  if (!entry || !cue.value.element) return ''
-  const abilities = entry.move === 'ultimate' ? props.battle.ultimates : props.battle.skills
-  return abilities?.[cue.value.element]?.name ?? (entry.move === 'ultimate' ? 'Ультимейт' : 'Умение')
-})
-
 // Подпись внизу сцены: что случилось в последнем раунде
 const caption = ref((props.battle.log ?? []).slice(-2))
 const logOpen = ref(false)
@@ -114,11 +108,12 @@ function playEntries(entries) {
 
     const elemental = ['skill', 'ultimate'].includes(entry.move) && SIDES.includes(entry.who)
     const targets = entry.target === 'both' ? SIDES : [entry.target ?? (entry.who === 'me' ? 'foe' : 'me')]
+    const duration = reducedMotion ? 250 : entry.move === 'ultimate' ? 1080 : entry.move === 'skill' ? 680 : 320
     cue.value = {
-      entry, targets, id: ++cueId,
+      entry, targets, id: ++cueId, duration,
+      impactDelay: elemental && !reducedMotion ? Math.round(duration * .39) : 0,
       element: elemental ? props.battle[entry.who]?.element : null,
     }
-    const duration = reducedMotion ? 230 : entry.move === 'ultimate' ? 780 : entry.move === 'skill' ? 540 : 320
     cueTimer = setTimeout(playNext, duration)
   }
 
@@ -235,21 +230,18 @@ async function forfeit() {
         <p v-if="side === 'foe' && battle.tell && !over && !cue" class="pb-tell" :class="`pb-tell--${battle.tell.kind}`">
           {{ battle.tell.text }}
         </p>
-        <div v-if="cue?.element && cue.targets.includes(side)" :key="cue.id" class="pb-impact"
-          :class="['pb-impact--' + cue.element, { 'pb-impact--ult': cue.entry.move === 'ultimate' }]"
-          :style="{ '--impact': elementColor(cue.element) }" aria-hidden="true">
-          <span class="pb-impact__shape" />
-          <i v-for="spark in 8" :key="spark" :style="{ '--angle': `${spark * 45}deg` }" />
-        </div>
         <span v-if="cue?.targets.includes(side) && cue.entry.damage" :key="'damage-' + cue.id" class="pb-dmg"
-          :class="{ 'is-crit': cue.entry.crit, 'is-tick': cue.entry.move === 'status' }">−{{ cue.entry.damage }}</span>
-        <div class="pb-fighter__body">
+          :class="{ 'is-crit': cue.entry.crit, 'is-tick': cue.entry.move === 'status' }"
+          :style="{ animationDelay: cue.impactDelay + 'ms' }">−{{ cue.entry.damage }}</span>
+        <div class="pb-fighter__body" :data-fx-fighter="side"
+          :class="{ 'is-casting': cue?.element && cue.entry.who === side }">
           <PetFigure
               :species="battle[side].species"
               :traits="battle[side].traits"
               :size="108"
               :flip="side === 'foe'"
-              :class="{ 'is-ko': battle[side].hp <= 0, 'is-hit': cue?.targets.includes(side) && cue.entry.damage, 'is-stunned': (battle[side].fx?.stun ?? 0) > 0 }"
+              :class="{ 'is-ko': battle[side].hp <= 0 && !cue, 'is-hit': cue?.targets.includes(side) && cue.entry.damage, 'is-stunned': (battle[side].fx?.stun ?? 0) > 0 }"
+              :style="cue?.targets.includes(side) ? { animationDelay: cue.impactDelay + 'ms' } : undefined"
               :key="cue?.targets.includes(side) ? cue.id : side"
           />
         </div>
@@ -257,11 +249,9 @@ async function forfeit() {
       </div>
 
       <span class="pb-vs" aria-hidden="true">VS</span>
-      <p v-if="actionName" :key="cue.id" class="pb-cast" :class="{ 'pb-cast--ult': cue.entry.move === 'ultimate' }"
-        :style="{ '--impact': elementColor(cue.element) }">
-        <AppIcon :icon="elementIcon(cue.element)" :size="18" />
-        <span><small>{{ cue.entry.move === 'ultimate' ? 'Ультимейт' : ELEMENTS[cue.element]?.name }}</small><b>{{ actionName }}</b></span>
-      </p>
+      <PetBattleEffects v-if="cue?.element" :key="cue.id" :element="cue.element"
+        :source="cue.entry.who" :target="cue.targets[0]" :ultimate="cue.entry.move === 'ultimate'"
+        :duration="cue.duration" />
 
       <ul v-if="caption.length" class="pb-caption" aria-live="polite">
         <li v-for="(entry, i) in caption" :key="`${battle.round}-${i}`" :class="`is-${entry.who}`">{{ entry.text }}</li>
@@ -554,6 +544,13 @@ async function forfeit() {
 .pb-fighter--foe { grid-area: foe; }
 
 .pb-fighter__body { position: relative; z-index: 1; margin-bottom: -14px; }
+.pb-fighter--me { --cast-step:14px; }
+.pb-fighter--foe { --cast-step:-14px; }
+.pb-fighter__body.is-casting { animation: pb-cast-step .46s ease both; }
+@keyframes pb-cast-step {
+  24% { translate:calc(var(--cast-step) * -.5) 1px; }
+  52% { translate:var(--cast-step) -5px; }
+}
 
 .pb-fighter__pad {
   width: min(170px, 90%);
@@ -658,14 +655,15 @@ async function forfeit() {
   font-size: 24px;
   font-weight: 900;
 
-  animation: pb-dmg 1s ease-out forwards;
+  animation: pb-dmg .68s ease-out both;
 }
 
 .pb-dmg.is-crit { color: #fde047; font-size: 30px; text-shadow: 0 2px 0 #92400e; }
 .pb-dmg.is-tick { color: #fdba74; font-size: 17px; }
 
 @keyframes pb-dmg {
-  from { opacity: 1; translate: 0 10px; }
+  0% { opacity: 0; translate: 0 12px; }
+  14% { opacity: 1; }
   to { opacity: 0; translate: 0 -30px; }
 }
 
@@ -959,111 +957,16 @@ async function forfeit() {
 
 .pb-rage__value { font-size:11px; color:#f6d79d; white-space:nowrap; }
 .pb-rage.is-full .pb-rage__value { color:#ffe09f; font-weight:700; }
-.pb-cast {
-  grid-row: me-start / me-end;
-  grid-column:1 / -1;
-  place-self:start center;
-  display:flex;
-  align-items:center;
-  gap:8px;
-  max-width:min(90%,320px);
-  margin:4px 0 0;
-  padding:6px 12px;
-  background:#1b211e;
-  color:color-mix(in srgb,var(--impact) 68%,#fff);
-  border:1px solid var(--impact);
-  z-index:5!important;
-  pointer-events:none;
-}
-.pb-cast small, .pb-cast b { display:block; line-height:1.15; }
-.pb-cast small { font-size:10px; }
-.pb-cast b { margin-top:3px; font-size:14px; color:#fff5da; }
-.pb-cast--ult { border-width:2px; padding:7px 14px; }
-.pb-impact {
-  position:absolute;
-  z-index:2;
-  bottom:12px;
-  left:50%;
-  width:104px;
-  height:104px;
-  translate:-50% 0;
-  pointer-events:none;
-  color:var(--impact);
-  --burst-duration:520ms;
-}
-.pb-impact--ult { width:160px; height:160px; --burst-duration:760ms; }
-.pb-impact--ult::before {
-  content:'';
-  position:absolute;
-  inset:10%;
-  border:3px solid currentColor;
-  border-radius:50%!important;
-  animation:pb-impact-shape var(--burst-duration) ease-out both;
-}
-.pb-impact__shape {
-  position:absolute;
-  inset:4%;
-  background:currentColor;
-  animation:pb-impact-shape var(--burst-duration) ease-out both;
-}
-.pb-impact i {
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:9px;
-  height:4px;
-  background:currentColor;
-  rotate:var(--angle);
-  animation:pb-impact-spark var(--burst-duration) ease-out both;
-}
-.pb-impact--ult i { width:15px; height:5px; }
-.pb-impact--fire .pb-impact__shape {
-  clip-path:polygon(47% 0,58% 33%,71% 21%,75% 51%,92% 39%,90% 78%,72% 100%,26% 100%,5% 76%,12% 48%,26% 64%,30% 31%,39% 46%);
-}
-.pb-impact--water .pb-impact__shape {
-  clip-path:polygon(0 79%,17% 71%,30% 54%,40% 29%,56% 16%,72% 15%,88% 27%,92% 43%,79% 35%,68% 38%,71% 53%,89% 58%,100% 52%,90% 72%,72% 84%,45% 88%,19% 93%);
-}
-.pb-impact--nature .pb-impact__shape {
-  clip-path:polygon(0 90%,16% 40%,24% 71%,38% 13%,49% 62%,63% 28%,70% 66%,89% 45%,100% 90%,76% 100%,22% 100%);
-}
-.pb-impact--shadow .pb-impact__shape {
-  clip-path:polygon(51% 0,55% 40%,96% 21%,72% 50%,100% 64%,63% 69%,59% 100%,44% 73%,13% 96%,27% 62%,0 39%,36% 44%);
-}
-.pb-impact--beast .pb-impact__shape {
-  clip-path:polygon(25% 1%,36% 12%,2% 72%,10% 47%,25% 1%,49% 27%,60% 37%,22% 90%,31% 62%,49% 27%,76% 48%,87% 57%,56% 100%,62% 76%,76% 48%);
-}
-.pb-impact--light .pb-impact__shape {
-  clip-path:polygon(50% 0,59% 37%,86% 16%,69% 46%,100% 50%,69% 56%,86% 85%,58% 66%,50% 100%,41% 65%,13% 87%,31% 56%,0 50%,32% 43%,14% 15%,42% 37%);
-}
-.pb-impact--wind .pb-impact__shape {
-  clip-path:polygon(0 38%,27% 20%,82% 18%,100% 32%,56% 30%,20% 54%,68% 47%,88% 55%,43% 66%,14% 78%,39% 56%,0 63%);
-}
-.pb-impact--earth .pb-impact__shape {
-  clip-path:polygon(0 82%,12% 66%,20% 29%,44% 13%,53% 59%,65% 42%,79% 49%,82% 72%,100% 84%,93% 100%,8% 100%);
-}
-@keyframes pb-impact-shape {
-  0% { opacity:0; transform:scale(.38); }
-  24% { opacity:.93; }
-  100% { opacity:0; transform:scale(1.13); }
-}
-@keyframes pb-impact-spark {
-  0% { opacity:0; transform:translateX(10px); }
-  23% { opacity:1; }
-  100% { opacity:0; transform:translateX(60px); }
-}
 .pb-move .pb-move__description { max-width:32ch; color:#e4e0d0; line-height:1.3; }
 .pb-move--skill > svg, .pb-move--ult > svg { color:color-mix(in srgb,var(--el) 68%,#fff); }
 .pb-move--ult.is-ready { animation:none; border-color:var(--el); }
 @media (max-width:640px) {
   .pb-rage__value, .pb-vitals__value { font-size:10px; }
   .pb-fighter { padding-top:50px; }
-  .pb-impact--ult { width:114px; height:114px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pb-impact i, .pb-impact--ult::before { display:none; }
-  .pb-impact__shape { animation:none; opacity:.34; }
   .pb-hp i { transition:none; }
-  .is-hit, .pb-dmg { animation:none; }
+  .is-hit, .pb-dmg, .pb-fighter__body.is-casting { animation:none; }
 }
 
 </style>
