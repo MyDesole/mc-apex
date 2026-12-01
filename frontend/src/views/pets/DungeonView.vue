@@ -75,7 +75,8 @@ const fullPenalty = computed(() => Number(result.value?.loot?.penalty_full ?? pe
 const resultKeys = computed(() => {
     const counts = {}
 
-    for (const slug of result.value?.loot?.keys ?? []) {
+    const keys = result.value?.loot?.keys
+    for (const slug of Array.isArray(keys) ? keys : []) {
         counts[slug] = (counts[slug] ?? 0) + 1
     }
 

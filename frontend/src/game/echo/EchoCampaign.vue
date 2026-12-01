@@ -1,6 +1,7 @@
 <script setup>
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
+import { gameSceneArt } from './gameSceneArt.js'
 import EchoFilm from './EchoFilm.vue'
 import EchoGameStage from './EchoGameStage.vue'
 import EchoPortrait from './EchoPortrait.vue'
@@ -54,7 +55,7 @@ let audio = null
 let polling = null
 let oldOverflow = ''
 let loadVersion = 0
-const art = (name) => `/images/world/echo/${['village', 'prison', 'rift', 'mill', 'archive', 'forge'].includes(name) ? name : 'village'}.webp`
+const art = name => gameSceneArt({art:name})
 const freedInScene = computed(() => scene.value?.ending && scene.value.ending !== 'keeper' && lineIndex.value >= (scene.value.free_at ?? Infinity))
 const echoSprite = computed(() => {
   if (edition.value === 'legacy') return scene.value ? (scene.value.part === 'epilogue' || (scene.value.chapter === 6 && scene.value.part === 'outro' && lineIndex.value >= 8) ? 'echo_free' : 'echo') : state.value?.completed ? 'echo_free' : 'echo'

@@ -9,7 +9,7 @@ const count=computed(()=>Math.max(1,Math.ceil(props.pets.length/12)))
 const visible=computed(()=>props.pets.slice(page.value*12,page.value*12+12))
 const current=computed(()=>props.pets.find(p=>p.id===props.selected))
 const ready=p=>new Date(p.ready_at).getTime()<=(props.now||Date.now())
-const position=i=>({left:[15.5,38.5,61.5,84.5][i%4]+'%',top:[35,56,77][Math.floor(i/4)]+'%'})
+const position=i=>({left:[17,39,61,83][i%4]+'%',top:[46,63,81][Math.floor(i/4)]+'%'})
 const short=name=>String(name||'Питомец').replace('Питомец ','').replace(/[«»]/g,'')
 const side=computed(()=>visible.value.findIndex(p=>p.id===props.selected)%4>=2?'is-left':'is-right')
 function choose(p){props.selected===p.id?emit('close'):emit('select',p.id)}
@@ -21,7 +21,7 @@ function onKey(e){if(e.key==='Escape'&&current.value){e.stopPropagation();e.prev
 </script>
 <template><div class="farm-world" ref="field" @keydown="onKey">
  <div class="farm-world__viewport"><div class="farm-world__canvas">
-  <img src="/images/world/game/farm-yard-v2.webp" class="farm-world__art" alt="Двор фермы с деревянными загонами" fetchpriority="high" draggable="false"/>
+  <img src="/images/world/game/farm-yard-edition.webp" class="farm-world__art" alt="Двор фермы с деревянными загонами" fetchpriority="high" draggable="false"/>
   <button v-for="(pet,i) in visible" :key="pet.id" type="button" class="farm-animal" :class="{'is-selected':pet.id===selected,'is-taken':pet.reserved&&!pet.mine,'is-mine':pet.mine}" :data-farm-pet="pet.id" :style="position(i)" :aria-pressed="pet.id===selected" :aria-label="short(pet.name)" @click="choose(pet)">
    <i class="farm-animal__shadow" aria-hidden="true"/><span class="farm-animal__sprite"><PetFigure :species="pet.species" :traits="pet.traits" :size="66" :backdrop="false"/></span>
    <span class="farm-animal__label"><b>{{short(pet.name)}}</b><small v-if="pet.reserved">{{pet.mine?'Твоя бронь':'Занят'}}</small><small v-else-if="!ready(pet)"><CountdownText :to="pet.ready_at"/></small><small v-else>{{Number(pet.price).toLocaleString('ru-RU')}} ₳</small></span>

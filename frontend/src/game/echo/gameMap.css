@@ -8,3 +8,5 @@
 .painted-world__echo{position:absolute;left:calc(50% - 32px);top:88%;z-index:3;filter:drop-shadow(0 3px 1px #31283766);animation:paint-pet 8s ease-in-out infinite alternate}.painted-world__pets{opacity:.85}
 
 .painted-world.is-village .painted-world__art{image-rendering:auto}
+
+.painted-world__map .painted-world__art {image-rendering:auto}

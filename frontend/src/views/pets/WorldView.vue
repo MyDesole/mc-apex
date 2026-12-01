@@ -50,28 +50,28 @@ const PetBag = defineAsyncComponent(() => import('@/components/pets/PetBag.vue')
  */
 const PLACES = [
   // Деревня, верхний ряд
-  { loc: 'village', id: 'quests', name: 'Задания', kind: 'board', x: 12, y: 29, view: QuestScene, hint: 'Задания дня и недели, Жетоны удачи', badge: 'quests' },
-  { loc: 'village', id: 'farm', name: 'Общая ферма', kind: 'barn', x: 36, y: 29, view: FarmView, props: { only: 'common' }, hint: 'Бронь и выкуп питомцев', badge: 'farm' },
-  { loc: 'village', id: 'miner', name: 'Шахта', kind: 'mine', x: 62, y: 29, view: MineScene, hint: 'Копай руду, зарабатывай ApexCoin' },
-  { loc: 'village', id: 'museum', name: 'Питомцедекс', kind: 'museum', x: 87, y: 29, view: MuseumScene, hint: 'Коллекция видов и окрасов' },
-  { loc: 'village', id: 'hall', name: 'Доска почёта', kind: 'hall', x: 12, y: 65, view: HallScene, hint: 'Лучшие питомцы сервера' },
-  { loc: 'village', id: 'to-citadel', name: 'Врата Цитадели', kind: 'castle', x: 36, y: 65, gate: 'citadel', hint: 'Вторая локация: бои, подземелья, рейд. Вход покупается один раз' },
+  { loc: 'village', id: 'quests', name: 'Задания', kind: 'board', x: 15, y: 28, view: QuestScene, hint: 'Задания дня и недели, Жетоны удачи', badge: 'quests' },
+  { loc: 'village', id: 'farm', name: 'Общая ферма', kind: 'barn', x: 37, y: 28, view: FarmView, props: { only: 'common' }, hint: 'Бронь и выкуп питомцев', badge: 'farm' },
+  { loc: 'village', id: 'miner', name: 'Шахта', kind: 'mine', x: 60, y: 29, view: MineScene, hint: 'Копай руду, зарабатывай ApexCoin' },
+  { loc: 'village', id: 'museum', name: 'Питомцедекс', kind: 'museum', x: 86, y: 29, view: MuseumScene, hint: 'Коллекция видов и окрасов' },
+  { loc: 'village', id: 'hall', name: 'Доска почёта', kind: 'hall', x: 12, y: 58, view: HallScene, hint: 'Лучшие питомцы сервера' },
+  { loc: 'village', id: 'to-citadel', name: 'Врата Цитадели', kind: 'castle', x: 38, y: 58, gate: 'citadel', hint: 'Вторая локация: бои, подземелья, рейд. Вход покупается один раз' },
   // Деревня, нижний ряд
-  { loc: 'village', id: 'pets', name: 'Дом питомцев', kind: 'house', x: 60, y: 65, view: HouseScene, hint: 'Уход, уровни, перки и трюки' },
-  { loc: 'village', id: 'personal', name: 'Личная ферма', kind: 'gate', x: 87, y: 65, view: FarmView, props: { only: 'personal' }, hint: 'Грядки, Кладовка и горн', badge: 'personal' },
-  { loc: 'village', id: 'expeditions', name: 'Экспедиции', kind: 'camp', x: 18, y: 93, view: ExpeditionScene, hint: 'Поход за монетами и ключами', badge: 'expeditions' },
-  { loc: 'village', id: 'auction', name: 'Аукцион', kind: 'stall', x: 50, y: 93, view: AuctionView, hint: 'Торги питомцами' },
-  { loc: 'village', id: 'lavka', name: 'Лавка', kind: 'lavka', x: 82, y: 93, view: LavkaScene, hint: 'Привилегии за Рубли, вещи за Осколки и ApexCoin' },
+  { loc: 'village', id: 'pets', name: 'Дом питомцев', kind: 'house', x: 63, y: 58, view: HouseScene, hint: 'Уход, уровни, перки и трюки' },
+  { loc: 'village', id: 'personal', name: 'Личная ферма', kind: 'gate', x: 87, y: 58, view: FarmView, props: { only: 'personal' }, hint: 'Грядки, Кладовка и горн', badge: 'personal' },
+  { loc: 'village', id: 'expeditions', name: 'Экспедиции', kind: 'camp', x: 21, y: 92, view: ExpeditionScene, hint: 'Поход за монетами и ключами', badge: 'expeditions' },
+  { loc: 'village', id: 'auction', name: 'Аукцион', kind: 'stall', x: 49, y: 93, view: AuctionView, hint: 'Торги питомцами' },
+  { loc: 'village', id: 'lavka', name: 'Лавка', kind: 'lavka', x: 75, y: 93, view: LavkaScene, hint: 'Привилегии за Рубли, вещи за Осколки и ApexCoin' },
   // Цитадель, верхний ряд
-  { loc: 'citadel', id: 'dungeon', name: 'Подземелья', kind: 'dungeon', x: 12, y: 43, view: DungeonView, hint: 'Отряд, боссы и добыча', badge: 'dungeon' },
-  { loc: 'citadel', id: 'raid', name: 'Разлом', kind: 'rift', x: 37, y: 43, view: RaidScene, hint: 'Рейд на группу в 18:00 и 22:00' },
-  { loc: 'citadel', id: 'arena', name: 'Арена', kind: 'arena', x: 63, y: 43, view: ArenaScene, hint: 'Пошаговые бои питомцев' },
-  { loc: 'citadel', id: 'academy', name: 'Академия', kind: 'academy', x: 88, y: 43, view: TalentScene, hint: 'Таланты питомцев: ярость, бастион, дух, стихия', badge: 'talents' },
+  { loc: 'citadel', id: 'dungeon', name: 'Подземелья', kind: 'dungeon', x: 16, y: 44, view: DungeonView, hint: 'Отряд, боссы и добыча', badge: 'dungeon' },
+  { loc: 'citadel', id: 'raid', name: 'Разлом', kind: 'rift', x: 38, y: 44, view: RaidScene, hint: 'Рейд на группу в 18:00 и 22:00' },
+  { loc: 'citadel', id: 'arena', name: 'Арена', kind: 'arena', x: 61, y: 44, view: ArenaScene, hint: 'Пошаговые бои питомцев' },
+  { loc: 'citadel', id: 'academy', name: 'Академия', kind: 'academy', x: 83, y: 44, view: TalentScene, hint: 'Таланты питомцев: ярость, бастион, дух, стихия', badge: 'talents' },
   // Цитадель, нижний ряд
-  { loc: 'citadel', id: 'gear', name: 'Кузница', kind: 'forge', x: 12, y: 86, view: ForgeScene, hint: 'Снаряжение питомцев' },
-  { loc: 'citadel', id: 'bag', name: 'Склад питомцев', kind: 'store', x: 37, y: 86, view: PetBag, hint: 'Инвентарь питомцев: снаряжение, материалы, ключи' },
-  { loc: 'citadel', id: 'market', name: 'Рынок', kind: 'market', x: 63, y: 86, view: MarketScene, hint: 'Продать и купить материалы и снаряжение' },
-  { loc: 'citadel', id: 'to-village', name: 'Дорога в Деревню', kind: 'signpost', x: 88, y: 86, gate: 'village', hint: 'Вернуться в мирную Деревню' },
+  { loc: 'citadel', id: 'gear', name: 'Кузница', kind: 'forge', x: 15, y: 78, view: ForgeScene, hint: 'Снаряжение питомцев' },
+  { loc: 'citadel', id: 'bag', name: 'Склад питомцев', kind: 'store', x: 38, y: 78, view: PetBag, hint: 'Инвентарь питомцев: снаряжение, материалы, ключи' },
+  { loc: 'citadel', id: 'market', name: 'Рынок', kind: 'market', x: 61, y: 78, view: MarketScene, hint: 'Продать и купить материалы и снаряжение' },
+  { loc: 'citadel', id: 'to-village', name: 'Дорога в Деревню', kind: 'signpost', x: 84, y: 80, gate: 'village', hint: 'Вернуться в мирную Деревню' },
 ]
 
 const world = ref(null)
@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world" :class="{'has-story-sidebar':storyHUD.visible&&storyHUD.expanded&&storyHUD.desktop,'has-story-hud':storyHUD.visible,'is-story-conversation':talkVisual.active}">
-    <EchoCampaign ref="storyController" :place="openId" :suspend-hud="interiorBusy" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
+    <EchoCampaign ref="storyController" :place="openId" :suspend-hud="Boolean(open) || interiorBusy" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
     <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
     <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"/>
 

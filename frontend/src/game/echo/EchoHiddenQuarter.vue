@@ -10,7 +10,7 @@ const state=ref(null),loading=ref(true),busy=ref(false),error=ref(''),desynced=r
 let alive=true,opener=null,entryTimer=null
 const entering=ref(null)
 const fmt=n=>Number(n??0).toLocaleString('ru-RU')
-const layout={dock:{x:16,y:49,kind:'dock'},post:{x:50,y:49,kind:'post'},pump:{x:82,y:49,kind:'pump'},garden:{x:25,y:88,kind:'garden'},bell:{x:65,y:88,kind:'bell'}}
+const layout={dock:{x:15,y:52,kind:'dock'},post:{x:50,y:53,kind:'post'},pump:{x:81,y:53,kind:'pump'},garden:{x:25,y:94,kind:'garden'},bell:{x:65,y:93,kind:'bell'}}
 const placed=computed(()=>state.value?.places.map(p=>({...p,...layout[p.key]}))||[])
 const words=computed(()=>selected.value?.lines[line.value])
 const atEnd=computed(()=>selected.value&&line.value===selected.value.lines.length-1)
@@ -63,7 +63,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
  <section class="echo-quarter painted-world world__scene world__scene--quarter" :class="{'is-dim':selected,'is-entering':entering,'is-drained':state?.drained,'has-beacon':state?.choice==='beacon','is-shelter':state?.choice==='shelter'}" :inert="selected?true:null" :aria-hidden="selected?'true':undefined" aria-label="Затопленный квартал">
   <header class="painted-world__bar"><button class="quarter-back" type="button" :disabled="busy" @click="emit('leave')">← В деревню</button><h1>Затопленный квартал</h1><div class="painted-world__wallet"><span>₳ {{fmt(props.wallet?.coins)}}</span></div></header>
   <div class="painted-world__viewport"><div class="painted-world__map">
-   <img class="painted-world__art" src="/images/world/game/quarter-v1.webp" alt="" fetchpriority="high" draggable="false"/>
+   <img class="painted-world__art" src="/images/world/game/quarter-edition.webp" alt="" fetchpriority="high" draggable="false"/>
    <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>
    <template v-if="state"><button v-for="place in placed" :key="place.key" type="button" class="painted-world__place quarter-painted-place" :class="{'is-locked':place.locked,'is-entering':entering===place.key,'is-visited':place.visited}" :style="{left:place.x+'%',top:place.y+'%'}" :disabled="busy||desynced||!!entering||place.locked" :aria-label="`Осмотреть: ${place.title}`" @click="enter(place)"><span>{{place.title}}<b v-if="place.visited">✓</b><small v-else-if="place.locked">Закрыто</small></span></button></template>
    <button type="button" class="painted-world__place" style="left:91%;top:88%" :disabled="busy||!!entering" @click="emit('leave')"><span>В деревню →</span></button>
@@ -77,7 +77,7 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
   <header class="room__top"><button type="button" class="room__exit" aria-label="Выйти на карту квартала" :disabled="busy" @click="close">← На улицу</button><div class="room__sign">{{selected.title}}</div><div class="room__wallet"><span class="w-chip">₳ {{fmt(props.wallet?.coins)}}</span></div></header>
   <div class="room__wall" aria-hidden="true"><i v-for="n in 6" :key="n"/></div>
   <div class="room__body"><div class="quarter-room__content">
-   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" :style="{backgroundImage:`url(/images/world/game/${({post:'post',pump:'forge',garden:'shelter',bell:'mill',dock:'prison'})[selected.key]}-v2.webp)`}" aria-hidden="true">
+   <div class="quarter-interior" :class="`quarter-interior--${selected.key}`" :style="{backgroundImage:`url(/images/world/game/${({post:'quarter-post',pump:'pump',garden:'garden',bell:'bell',dock:'dock'})[selected.key]}-edition.webp)`}" aria-hidden="true">
     <div class="quarter-interior__window"/><div class="quarter-interior__floor"/>
     <template v-if="selected.key==='post'"><div class="quarter-post-shelves"><i v-for="n in 12" :key="n"/></div><div class="quarter-desk"><i/><b/></div><div class="quarter-sack"/></template>
     <template v-else-if="selected.key==='pump'"><div class="quarter-pipe quarter-pipe--a"/><div class="quarter-pipe quarter-pipe--b"/><div class="quarter-pump-wheel" :class="{'is-running':state.drained}"><i/><b/></div><div class="quarter-machine"><i/><i/></div></template>

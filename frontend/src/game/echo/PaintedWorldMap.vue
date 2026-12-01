@@ -8,7 +8,7 @@ const menu=ref(false)
 const emit=defineEmits(['enter','clear','journal','mill','quarter'])
 const fmt=n=>Number(n||0).toLocaleString('ru-RU')
 const goal=computed(()=>props.places?.find(p=>p.id===props.target))
-const route=computed(()=>goal.value?`M 50 94 L 50 66 L ${goal.value.x} 66 L ${goal.value.x} ${goal.value.y}`:'')
+const route=computed(()=>goal.value?`M 50 96 L 50 ${props.loc==='citadel'?49:63} L ${goal.value.x} ${props.loc==='citadel'?49:63} L ${goal.value.x} ${goal.value.y}`:'')
 const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
 </script>
 <template>
@@ -17,7 +17,7 @@ const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
   <nav v-if="menu" class="painted-world__menu" aria-label="Места на карте"><button v-for="place in places" :key="place.id" type="button" @click="menu=false;emit('enter',place)">{{place.name}}</button></nav>
   <div class="painted-world__viewport">
    <div class="painted-world__map">
-    <img class="painted-world__art" :src="`/images/world/game/${loc==='citadel'?'citadel-v1':'village-v2'}.webp`" alt="" fetchpriority="high" draggable="false"/>
+    <img class="painted-world__art" :src="`/images/world/game/${loc==='citadel'?'citadel-edition':'village-edition'}.webp`" alt="" fetchpriority="high" draggable="false"/>
     <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>
     <svg v-if="goal" class="painted-world__route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path :d="route"/></svg>
     <button v-for="place in places" :key="place.id" type="button" :data-world-place="place.id" class="painted-world__place" :class="{'is-target':target===place.id,'is-entering':entering===place.id,'is-locked':place.id==='personal'&&world&&!world.personal_unlocked}" :style="{left:place.x+'%',top:place.y+'%'}" :title="place.hint" :aria-label="place.name" @click="emit('enter',place)"><i v-if="target===place.id" class="painted-world__pin" aria-label="Цель сюжетной задачи"/><span>{{place.name}}<b v-if="badge(place)">{{badge(place)}}</b></span></button>
