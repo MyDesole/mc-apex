@@ -66,7 +66,6 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(entryTimer)})
    <img class="painted-world__art" src="/images/world/game/quarter-edition.webp" alt="" fetchpriority="high" draggable="false"/>
    <div class="painted-world__air" aria-hidden="true"><i v-for="n in 8" :key="n" :style="{'--x':n*37%97+'%','--y':n*23%89+'%','--delay':-n*1.7+'s'}"/></div>
    <template v-if="state"><button v-for="place in placed" :key="place.key" type="button" class="painted-world__place quarter-painted-place" :class="{'is-locked':place.locked,'is-entering':entering===place.key,'is-visited':place.visited}" :style="{left:place.x+'%',top:place.y+'%'}" :disabled="busy||desynced||!!entering||place.locked" :aria-label="`Осмотреть: ${place.title}`" @click="enter(place)"><span>{{place.title}}<b v-if="place.visited">✓</b><small v-else-if="place.locked">Закрыто</small></span></button></template>
-   <button type="button" class="painted-world__place" style="left:91%;top:88%" :disabled="busy||!!entering" @click="emit('leave')"><span>В деревню →</span></button>
   </div></div>
   <p v-if="loading" class="painted-world__error">Спускаемся к водохранилищу…</p>
   <p v-if="error" class="painted-world__error" role="alert">{{error}} <button type="button" :disabled="busy" @click="load">Обновить карту</button></p>

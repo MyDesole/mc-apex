@@ -13,7 +13,7 @@ export const INTERIOR_PROFILES={
  market:{host:'ruta',role:'Торговая площадь',spots:[{key:'buy',title:'Купить',x:26,y:56},{key:'sell',title:'Выставить товар',x:72,y:59}]},
  auction:{host:'oren',role:'Аукционистка',spots:[{key:'all',title:'Все торги',x:34,y:59},{key:'mine',title:'Мои лоты',x:75,y:58}]},
  academy:{host:'ivar',role:'Наставник',spots:[{key:'talents',title:'Таланты питомцев',x:52,y:54}]},
- dungeon:{host:'vel',role:'Врата подземелий',spots:[{key:'dungeons',title:'Выбрать подземелье',x:28,y:47},{key:'squad',title:'Подготовить отряд',x:74,y:61}]},
+ dungeon:{host:'vel',role:'Врата подземелий',spots:[{key:'dungeons',title:'Карта и отряд',x:28,y:47}]},
  arena:{host:'renar',role:'Мастер арены',spots:[{key:'battle',title:'Подготовиться к бою',x:53,y:64}]},
  raid:{host:'renar',role:'Дозорный Разлома',spots:[{key:'raid',title:'Войти в Разлом',x:49,y:54}]},
 }

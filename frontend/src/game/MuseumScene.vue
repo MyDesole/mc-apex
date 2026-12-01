@@ -51,7 +51,7 @@ onMounted(load)
 
     <template v-if="dex">
       <!-- Медали над входом -->
-      <section class="ms-medals">
+      <section class="ms-medals" data-room-section="medals" tabindex="-1">
         <article v-for="m in dex.milestones" :key="m.key" class="ms-medal g-wood" :class="{ 'is-done': m.done, 'is-claimed': m.claimed }">
           <b>{{ m.title }}</b>
           <span class="g-bar" :style="{ '--v': Math.min(100, (m.progress / m.need) * 100) + '%', '--c': m.done ? '#ffd45c' : '#5bd6ff' }"><i /></span>
@@ -62,7 +62,7 @@ onMounted(load)
       </section>
 
       <!-- Витрины с видами -->
-      <h3 class="g-title ms-h">Виды <small>{{ dex.sections.species.owned }} / {{ dex.sections.species.total }}</small></h3>
+      <h3 class="g-title ms-h" data-room-section="collection" tabindex="-1">Виды <small>{{ dex.sections.species.owned }} / {{ dex.sections.species.total }}</small></h3>
       <div class="ms-cases">
         <div v-for="s in dex.sections.species.entries" :key="s.key" class="ms-case" :class="{ 'is-owned': s.owned }" :style="{ '--r': RARITY_COLORS[s.rarity] || '#8b8b9e' }">
           <span class="ms-case__glass"><PetFigure :species="s.key" :size="44" :backdrop="false" class="ms-case__pet" /></span>

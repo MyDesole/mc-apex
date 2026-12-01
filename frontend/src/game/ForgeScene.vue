@@ -136,7 +136,7 @@ onMounted(load)
     <p v-if="data && !pets.length" class="g-hint">Питомцев нет: снаряжение надевать не на кого.</p>
 
     <template v-else-if="pet">
-      <div class="fg-shop">
+      <div class="fg-shop" data-room-section="equipment" tabindex="-1">
         <!-- Наковальня и слоты вокруг питомца -->
         <section class="fg-anvil g-dark">
           <div class="fg-fire" aria-hidden="true"><i /><i /><i /></div>
@@ -204,7 +204,7 @@ onMounted(load)
       </div>
 
       <!-- Верстак -->
-      <section class="fg-bench g-stone">
+      <section class="fg-bench g-stone" data-room-section="craft upgrade" tabindex="-1">
         <h3 class="g-title">Верстак</h3>
 
         <nav class="game-toolbar" aria-label="Операции кузницы"><button v-for="[id,label] in [['basic','Крафт'],['core','Ковка на ядре'],['upgrade','Усиление']]" :key="id" type="button" :aria-pressed="recipeTab===id" @click="recipeTab=id">{{label}}</button></nav><div class="fg-bench__row">

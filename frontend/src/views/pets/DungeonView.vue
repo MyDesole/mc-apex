@@ -6,7 +6,6 @@ import { confirm as confirmDialog } from '@/utils/dialog.js'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
-import { PET_RARITY } from '@/data/players/petTraits.js'
 
 /**
  * Подземелья: пошаговый бой отрядом питомцев.
@@ -17,8 +16,11 @@ import { PET_RARITY } from '@/data/players/petTraits.js'
  * стихий дают супер-контру против стихии врага.
  */
 const embeddedStation = inject('roomStation', null)
-const openStation = inject('openRoomStation', null)
-const preparingSquad = computed(() => embeddedStation?.value === 'squad')
+const atlas = ref(null)
+const squadCamp = ref(null)
+
+function showAtlas() { atlas.value?.focus() }
+function showSquad() { squadCamp.value?.focus() }
 
 const loading = ref(true)
 const busy = ref(false)
@@ -115,7 +117,16 @@ const readyPets = computed(() => {
 })
 
 const activeDungeon = computed(() => dungeons.value.find((d) => d.key === selected.value) ?? null)
-const canStart = computed(() => Boolean(selected.value) && squad.value.length >= 2)
+const squadPets = computed(() => squad.value.map(id => pets.value.find(pet => pet.inventory_id === id)).filter(Boolean))
+const canStart = computed(() => Boolean(selected.value) && squad.value.length >= data.value.squad_min)
+
+function selectDungeon(key) {
+    if (key === selected.value) return
+    selected.value = key
+    const eligible = new Set(readyPets.value.map(pet => pet.inventory_id))
+    squad.value = squad.value.filter(id => eligible.has(id))
+    autoPicked.value = false
+}
 
 /** Связка отряда совпадает со стихией врага — значит контрит. */
 const comboCounters = computed(() => {
@@ -231,7 +242,7 @@ async function load() {
         if (!squad.value.length) {
             const saved = readSquad()
 
-            squad.value = saved.filter((id) => pets.value.some((pet) => pet.inventory_id === id)).slice(0, 3)
+            squad.value = saved.filter((id) => readyPets.value.some((pet) => pet.inventory_id === id)).slice(0, 3)
         }
 
         /*
@@ -750,14 +761,14 @@ onMounted(load)
 
         <!-- ================= ВЫБОР ПОХОДА: гора подземелий, лагерь ================= -->
         <section v-else-if="data" class="dg-pick">
-            <div v-if="!preparingSquad" class="dungeon-atlas">
+            <div ref="atlas" class="dungeon-atlas" tabindex="-1">
                 <div class="dungeon-trail" role="group" aria-label="Карта подземелий">
                     <img class="dungeon-trail__art" src="/images/world/game/dungeon-trail-edition.webp" alt="" draggable="false">
                     <button v-for="(dungeon, index) in dungeons" :key="dungeon.key" type="button"
                         class="dungeon-trail__entrance" :class="{ 'is-locked': !dungeon.available }"
                         :style="entrancePosition(index)" :aria-pressed="dungeon.key === selected"
                         :aria-label="`${dungeon.name}, ${dungeon.available ? 'доступно' : `закрыто, от ${dungeon.min_level} уровня`}`"
-                        @click="selected = dungeon.key">
+                        @click="selectDungeon(dungeon.key)">
                         <span class="dungeon-trail__marker"><PixelSprite :sprite="dungeon.emblem" :size="30" /></span>
                         <span class="dungeon-trail__name">{{ dungeon.name }}</span>
                     </button>
@@ -777,70 +788,71 @@ onMounted(load)
                             <PixelSprite :sprite="boss.sprite" :size="22" /> {{ boss.name }}
                         </li>
                     </ul>
-                    <button v-if="selectedDungeon.available && embeddedStation" class="dungeon-brief__continue"
-                        type="button" @click="openStation('squad')">Подготовить отряд →</button>
+                    <button v-if="selectedDungeon.available" class="dungeon-brief__continue"
+                        type="button" @click="showSquad">К отряду ↓</button>
                 </article>
             </div>
-            <!-- Лагерь: отряд у костра и хотбар питомцев -->
-            <div v-if="!embeddedStation || preparingSquad" class="dg-camp">
-                <div class="dg-camp__top">
-                    <h3>Отряд <small>{{ squad.length }} / {{ data.squad_max }}</small></h3>
-                    <button type="button" class="dg-best" :disabled="readyPets.length < 2" title="Подобрать связку против стихий этого подземелья" @click="bestSquad">
-                        Подобрать отряд
-                    </button>
-                </div>
-
-                <p v-if="preparingSquad && selectedDungeon" class="dg-camp__hint">Маршрут: {{ selectedDungeon.name }}. <button type="button" @click="openStation('dungeons')">Сменить</button></p>
-                <div class="dg-camp__scene">
-                    <div v-for="i in 3" :key="i" class="dg-seat" :class="{ 'is-filled': squad[i - 1] }">
-                        <template v-if="squad[i - 1]">
-                            <PetFigure
-                                v-for="pet in pets.filter((p) => p.inventory_id === squad[i - 1])"
-                                :key="pet.inventory_id"
-                                :species="pet.species"
-                                :traits="pet.traits"
-                                :size="46"
-                            />
-                            <span class="dg-seat__name">{{ pets.find((p) => p.inventory_id === squad[i - 1])?.name }}</span>
-                            <button type="button" class="dg-seat__drop" aria-label="Убрать из отряда" @click="toggle(squad[i - 1])">×</button>
-                        </template>
-                        <span v-else class="dg-seat__empty">+</span>
-
+            <section ref="squadCamp" class="squad-camp" tabindex="-1" aria-labelledby="dungeon-squad-heading">
+                <header class="squad-camp__header">
+                    <div>
+                        <h2 id="dungeon-squad-heading">Отряд <span>{{ squad.length }} / {{ data.squad_max }}</span></h2>
+                        <p v-if="selectedDungeon">{{ selectedDungeon.name }}</p>
                     </div>
+                    <button type="button" class="squad-camp__button" @click="showAtlas">↑ К карте</button>
+                </header>
 
+                <div class="squad-camp__body">
+                    <div class="squad-camp__stage">
+                        <ol aria-label="Состав отряда">
+                            <li v-for="i in data.squad_max" :key="i">
+                                <button v-if="squadPets[i - 1]" type="button" class="squad-camp__figure"
+                                    :aria-label="'Убрать из отряда: ' + squadPets[i - 1].name"
+                                    @click="toggle(squadPets[i - 1].inventory_id)">
+                                    <PetFigure :species="squadPets[i - 1].species" :traits="squadPets[i - 1].traits"
+                                        :size="56" :backdrop="false" />
+                                    <span>{{ squadPets[i - 1].name }} <span aria-hidden="true">×</span></span>
+                                </button>
+                                <span v-else class="squad-camp__empty" aria-label="Свободное место">
+                                    <AppIcon icon="footprints" :size="21" />
+                                </span>
+                            </li>
+                        </ol>
+                    </div>
+                    <div class="squad-camp__roster">
+                        <div class="squad-camp__roster-head">
+                            <h3>Питомцы</h3>
+                            <button v-if="readyPets.length >= data.squad_min" type="button" class="squad-camp__button"
+                                @click="bestSquad">Подобрать</button>
+                        </div>
+                        <p v-if="!readyPets.length">Нужны свободные питомцы от {{ selectedDungeon?.min_level ?? 1 }} ур.</p>
+                        <ul v-else>
+                            <li v-for="pet in readyPets" :key="pet.inventory_id">
+                                <button type="button" class="squad-camp__pet" :aria-pressed="squad.includes(pet.inventory_id)"
+                                    :disabled="squad.length >= data.squad_max && !squad.includes(pet.inventory_id)"
+                                    @click="toggle(pet.inventory_id)">
+                                    <span class="squad-camp__portrait">
+                                        <PetFigure :species="pet.species" :traits="pet.traits" :size="32" :backdrop="false" />
+                                    </span>
+                                    <span class="squad-camp__pet-details">
+                                        <b>{{ pet.name }}</b><small>{{ pet.level }} ур. · {{ elementName(pet.element) }}</small>
+                                    </span>
+                                    <span aria-hidden="true">{{ squad.includes(pet.inventory_id) ? '✓' : '+' }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
 
-                <p v-if="!readyPets.length" class="dg-camp__hint">
-                    Нет подходящих питомцев: нужны свободные от {{ activeDungeon?.min_level ?? 1 }} уровня.
-                </p>
-
-                <div v-else class="dg-hotbar">
-                    <button
-                        v-for="pet in readyPets"
-                        :key="pet.inventory_id"
-                        type="button"
-                        class="dg-slot"
-                        :aria-pressed="squad.includes(pet.inventory_id)"
-                        :class="{ 'is-on': squad.includes(pet.inventory_id) }"
-                        :style="{ '--rar': PET_RARITY[pet.traits?.rarity]?.color || '#a8a3b8', '--el': elementColor(pet.element) }"
-                        :title="`${pet.name} · ${elementName(pet.element)} · сила ${pet.power} · ${abilityOf(pet.element)?.ultimate?.name ?? ''}`"
-                        @click="toggle(pet.inventory_id)"
-                    >
-                        <PetFigure :species="pet.species" :traits="pet.traits" :size="34" :backdrop="false" />
-                        <span class="dg-slot__name">{{ pet.name }} · {{ pet.level }} ур.</span>
-                        <i class="dg-slot__el" />
-                    </button>
-                </div>
-
-                <button v-if="data.runs_left === 0" class="dg-enter" :disabled="busy" @click="buyRun">
-                    Походы кончились · ещё за {{ data.next_run_price }} ₳
-                </button>
-                <button v-else class="dg-enter" :disabled="busy || !canStart || !selectedDungeon?.available" @click="enter">
-                    Спуститься в подземелье
-                </button>
-                <p v-if="!canStart" class="dg-camp__hint">Возьми минимум двух питомцев.</p>
-                <p v-else-if="autoPicked" class="dg-camp__hint">Отряд подобран по силе — с экипировкой и связкой стихий.</p>
-            </div>
+                <footer class="squad-camp__footer">
+                    <p v-if="!selectedDungeon?.available">Выбери доступное подземелье.</p>
+                    <p v-else-if="!canStart">Нужно минимум {{ data.squad_min }} питомца.</p>
+                    <p v-else-if="autoPicked">Отряд подобран с учётом стихий и снаряжения.</p>
+                    <button v-if="data.runs_left === 0" type="button" class="squad-camp__button squad-camp__go"
+                        :disabled="busy" @click="buyRun">Купить поход · {{ data.next_run_price }} ₳</button>
+                    <button v-else type="button" class="squad-camp__button squad-camp__go"
+                        :disabled="busy || !canStart || !selectedDungeon?.available" @click="enter">В подземелье →</button>
+                </footer>
+            </section>
 
             <!-- Связки стихий — в сундуке, а не простынёй текста -->
             <details class="dg-fold">

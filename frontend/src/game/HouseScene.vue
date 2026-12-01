@@ -85,7 +85,7 @@ onMounted(load)
     <p v-if="shortage" class="g-msg g-msg--err">Не хватает {{ shortage }} ApexCoin. <RouterLink to="/world?at=miner">Накопай в шахте</RouterLink></p>
     <p v-if="notice" class="g-msg">{{ notice }}</p>
 
-    <div class="hs-workspace"><GamePetRoster :pets="crowd" :selected="pickedId" :disabled="!!busy" title="Мои питомцы" empty="В доме пока пусто. Питомцев можно найти на общей ферме." @select="pickedId=$event"/>
+    <div class="hs-workspace" data-room-section="care" tabindex="-1"><GamePetRoster :pets="crowd" :selected="pickedId" :disabled="!!busy" title="Мои питомцы" empty="В доме пока пусто. Питомцев можно найти на общей ферме." @select="pickedId=$event"/>
     <section class="hs-display" aria-label="Выбранный питомец"><PetFigure v-if="picked" :species="picked.species" :traits="picked.traits" :size="150" :backdrop="false" :trick="playing[picked.inventory_id]"/><strong>{{picked?.name||'Дом питомцев'}}</strong><small v-if="picked">Уровень {{picked.level}} · {{picked.busy||'Дома'}}</small></section>
     <!-- Панель выбранного питомца -->
     <transition name="g-pop">
@@ -139,7 +139,7 @@ onMounted(load)
 
         <div class="hs-board__side">
           <span class="hs-label">Трюки</span>
-          <div class="hs-tricks">
+          <div class="hs-tricks" data-room-section="tricks" tabindex="-1">
             <button
                 v-for="t in tricks"
                 :key="t.key"

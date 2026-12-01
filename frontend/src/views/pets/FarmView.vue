@@ -372,7 +372,7 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
       <template v-else>
         <div class="field__grass field__grass--personal">
           <!-- Амбар -->
-          <div class="barn">
+          <div class="barn" data-room-section="storage" tabindex="-1">
             <div class="barn__roof" aria-hidden="true" />
             <div class="barn__wall">
               <span class="barn__title">Кладовка</span>
@@ -396,7 +396,7 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
           </div>
 
           <!-- Грядки -->
-          <div class="plots">
+          <div class="plots" data-room-section="garden" tabindex="-1">
             <button
                 v-for="plot in personal.plots"
                 :key="plot.id"
@@ -439,7 +439,7 @@ onMounted(() => Promise.all([loadCommon(), loadPersonal()]))
         </transition>
 
         <!-- Стадо и загон пары -->
-        <div class="herd">
+        <div class="herd" data-room-section="breeding" tabindex="-1">
           <div class="herd__pair">
             <div class="slot" :class="{ 'is-filled': parent1 }">
               <PetFigure v-if="parent1" :species="petById(parent1).species" :traits="petById(parent1).traits" :size="58" />

@@ -53,10 +53,10 @@ const PLACES = [
   // Деревня, верхний ряд
   { loc: 'village', id: 'quests', name: 'Задания', kind: 'board', x: 15, y: 28, view: QuestScene, hint: 'Задания дня и недели, Жетоны удачи', badge: 'quests' },
   { loc: 'village', id: 'farm', name: 'Общая ферма', kind: 'barn', x: 37, y: 28, view: FarmView, props: { only: 'common' }, hint: 'Бронь и выкуп питомцев', badge: 'farm' },
-  { loc: 'village', id: 'miner', name: 'Шахта', kind: 'mine', x: 60, y: 29, view: MineScene, hint: 'Копай руду, зарабатывай ApexCoin' },
+  { loc: 'village', id: 'miner', name: 'Шахта', kind: 'mine', x: 61, y: 29, view: MineScene, hint: 'Копай руду, зарабатывай ApexCoin' },
   { loc: 'village', id: 'museum', name: 'Питомцедекс', kind: 'museum', x: 86, y: 29, view: MuseumScene, hint: 'Коллекция видов и окрасов' },
   { loc: 'village', id: 'hall', name: 'Доска почёта', kind: 'hall', x: 12, y: 58, view: HallScene, hint: 'Лучшие питомцы сервера' },
-  { loc: 'village', id: 'to-citadel', name: 'Врата Цитадели', kind: 'castle', x: 38, y: 58, gate: 'citadel', hint: 'Вторая локация: бои, подземелья, рейд. Вход покупается один раз' },
+  { loc: 'village', id: 'to-citadel', name: 'Врата Цитадели', kind: 'castle', x: 50, y: 25, gate: 'citadel', hint: 'Вторая локация: бои, подземелья, рейд. Вход покупается один раз' },
   // Деревня, нижний ряд
   { loc: 'village', id: 'pets', name: 'Дом питомцев', kind: 'house', x: 63, y: 58, view: HouseScene, hint: 'Уход, уровни, перки и трюки' },
   { loc: 'village', id: 'personal', name: 'Личная ферма', kind: 'gate', x: 87, y: 58, view: FarmView, props: { only: 'personal' }, hint: 'Грядки, Кладовка и горн', badge: 'personal' },
@@ -72,7 +72,7 @@ const PLACES = [
   { loc: 'citadel', id: 'gear', name: 'Кузница', kind: 'forge', x: 15, y: 78, view: ForgeScene, hint: 'Снаряжение питомцев' },
   { loc: 'citadel', id: 'bag', name: 'Склад питомцев', kind: 'store', x: 38, y: 78, view: PetBag, hint: 'Инвентарь питомцев: снаряжение, материалы, ключи' },
   { loc: 'citadel', id: 'market', name: 'Рынок', kind: 'market', x: 61, y: 78, view: MarketScene, hint: 'Продать и купить материалы и снаряжение' },
-  { loc: 'citadel', id: 'to-village', name: 'Дорога в Деревню', kind: 'signpost', x: 84, y: 80, gate: 'village', hint: 'Вернуться в мирную Деревню' },
+  { loc: 'citadel', id: 'to-village', name: 'Дорога в Деревню', kind: 'signpost', x: 84, y: 84, gate: 'village', hint: 'Вернуться в мирную Деревню' },
 ]
 
 const world = ref(null)
@@ -127,7 +127,10 @@ async function travel(to) {
     }
   }
 
-  router.replace({ query: locQuery(to) })
+  await router.replace({ query: locQuery(to) })
+  await nextTick()
+  const arrival = to === 'citadel' ? 'to-village' : to === 'village' ? 'to-citadel' : null
+  if (arrival) document.querySelector(`[data-world-place="${arrival}"]`)?.focus()
 }
 
 /** Открыть дверь и зайти: сначала дверь светится, потом сменяется интерьер. */

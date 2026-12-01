@@ -59,7 +59,7 @@
 .room-edition__workspace {
   position: absolute;
   z-index: 2;
-  inset: 0 clamp(220px, 23vw, 320px) 0 0;
+  inset: 0;
   display: flex;
   flex-direction: column;
   background: #1b2221;
@@ -70,7 +70,8 @@
 .room-workspace__content { min-height: 0; overflow: auto; padding: 16px; }
 .room-edition__dialogue { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid #827455; background: #202626; border-radius: 5px; }
 .room-edition__dialogue p { margin: 6px 0 0; line-height: 1.5; }
-.room-edition__dialogue button { margin-left: auto; }
+.room-edition__dialogue-actions { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.room-edition__dialogue-actions button:first-child { border-color:#9e8d63; color:#f0d195; }
 .room-edition .farm-live { right: clamp(220px, 23vw, 320px); }
 @media (max-width: 760px) {
   .room-edition__layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
@@ -84,7 +85,8 @@
   .room-edition .farm-live { position: relative; inset: auto; min-height: 0; }
   .room-edition__character { left: 26%; bottom: 0; }
   .room-edition__dialogue { gap: 8px; left: 8px; right: 8px; flex-wrap: wrap; }
-  .room-edition__dialogue>div { flex: 1; }
+  .room-edition__dialogue > div:first-of-type { flex:1; }
+  .room-edition__dialogue-actions { flex-basis:100%; }
   .room-workspace__content { padding: 8px; }
 }
 
@@ -97,3 +99,19 @@
   align-self: flex-start; background: transparent; border-color: transparent; color: #b6b8a9;
 }
 .room-edition__workspace > header { flex-shrink: 0; }
+
+.room-workspace__controls, .room-workspace__stations { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.room-workspace__stations {
+  flex-shrink:0;
+  padding:6px 20px;
+  background:#1b2221;
+  border-bottom:1px solid var(--room-line);
+}
+.room-workspace__stations button { min-height:34px; }
+.room-workspace__header h2:focus, .room-workspace__content [data-room-section]:focus { outline:none; }
+.room-workspace__content [data-room-section] { scroll-margin-block:12px; }
+@media(max-width:760px) {
+  .room-workspace__stations { padding:5px 8px; gap:4px; }
+  .room-workspace__stations button { padding:5px 8px; min-height:38px; }
+  .room-edition__workspace > header { padding:8px; }
+}

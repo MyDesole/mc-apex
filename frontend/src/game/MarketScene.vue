@@ -4,7 +4,7 @@
  * ниже ящики с лотами; справа — твои лоты и кнопка «Выставить» (материалы
  * и снаряжение берутся со склада).
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import { dungeonApi } from '@/services/pets/dungeon.js'
 import { useAuthStore } from '@/stores/core/auth.js'
@@ -24,6 +24,10 @@ const busy = ref(null)
 const sell = ref(null)
 const stock = ref({ materials: [], gear: [] })
 const showSell = ref(false)
+const station = inject('roomStation', ref(null))
+watch(station, key => {
+  if (key === 'buy' || key === 'sell') showSell.value = key === 'sell'
+})
 
 const fmt = (n) => Number(n).toLocaleString('ru-RU')
 const listings = computed(() => (data.value?.listings ?? []).filter((l) => kind.value === 'all' || l.kind === kind.value))
@@ -90,7 +94,7 @@ onMounted(() => { load(); loadStock() })
     </header>
 
     <!-- Что можно выставить: со склада -->
-    <section v-if="showSell" class="mk-stock g-wood">
+    <section v-if="showSell" class="mk-stock g-wood" data-room-section="sell" tabindex="-1">
       <h3 class="g-title">Твой склад <small>нажми, чтобы выставить</small></h3>
       <div class="mk-crates">
         <button v-for="m in stock.materials" :key="m.key" type="button" class="g-slot" :title="`${m.name} × ${m.qty}`"
@@ -106,7 +110,7 @@ onMounted(() => { load(); loadStock() })
     </section>
 
     <!-- Прилавок -->
-    <div class="mk-counter">
+    <div class="mk-counter" data-room-section="buy" tabindex="-1">
       <p v-if="data && !listings.length" class="g-hint">На прилавках пусто. Выставь первым — другие игроки увидят лот.</p>
       <article v-for="l in listings" :key="l.id" class="mk-lot g-stone" :style="{ '--rar': COLORS[l.rarity] ?? '#6b5a45' }">
         <span class="mk-lot__art"><PixelSprite :sprite="l.sprite || 'mob-rat'" :size="34" /></span>
