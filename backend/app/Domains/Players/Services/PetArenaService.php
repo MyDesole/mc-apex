@@ -114,31 +114,73 @@ class PetArenaService
         });
     }
 
-    /** Соперники примерно своего рейтинга — питомцы других игроков. */
+    /** До шести соперников по тем же характеристикам, с которыми начинается бой. */
     public function opponents(User $user, int $inventoryId): array
     {
         $row = app(PetExpeditionService::class)->ownPet($user, $inventoryId);
         $rating = (int) $row->pet_rating;
+        $level = PetService::levels([$row->id])[$row->id] ?? 1;
+        $me = $this->fighter($row, $level);
+        $matches = [];
+        $fallback = null;
+        $gear = app(PetGearService::class);
 
-        $base = UserInventory::with(['item', 'user:id,username,avatar'])
+        UserInventory::with(['item', 'user:id,username,avatar'])
             ->where('user_id', '!=', $user->id)
             ->whereNotNull('pet_traits')
-            ->whereHas('item', fn ($q) => $q->where('type', 'profile_pet'));
+            ->whereHas('item', fn ($query) => $query->where('type', 'profile_pet'))
+            ->chunkById(200, function ($pets) use ($me, $rating, $gear, &$matches, &$fallback): void {
+                $ids = $pets->modelKeys();
+                $levels = PetService::levels($ids);
+                $talents = PetTalentService::effectsForMany($ids);
+                $gear->preload($pets);
 
-        $near = (clone $base)->whereBetween('pet_rating', [$rating - 250, $rating + 250])->inRandomOrder()->limit(6)->get();
+                try {
+                    foreach ($pets as $pet) {
+                        $level = $levels[$pet->id] ?? 1;
+                        $foe = $this->fighter($pet, $level, $gear->bonus($pet), $talents[$pet->id]);
+                        $ratio = $this->matchRatio($me, $foe);
+                        $rank = abs(log($ratio / 1.08)) + min(500, abs((int) $pet->pet_rating - $rating)) / 5000;
+                        $candidate = ['pet' => $pet, 'level' => $level, 'ratio' => $ratio, 'rank' => $rank];
 
-        if ($near->count() < 6) {
-            $more = (clone $base)->whereNotIn('id', $near->pluck('id'))
-                // Без abs(pet_rating - ?): колонка беззнаковая, и в MySQL
-                // отрицательная разность падает с ошибкой out of range
-                ->orderByRaw('case when pet_rating > ? then pet_rating - ? else ? - pet_rating end', [$rating, $rating, $rating])
-                ->limit(6 - $near->count())->get();
-            $near = $near->concat($more);
+                        if ($ratio < 0.75) {
+                            if ($fallback === null || $rank < $fallback['rank']) {
+                                $fallback = $candidate;
+                            }
+                        } else {
+                            $matches[] = $candidate;
+                        }
+                    }
+                } finally {
+                    $gear->flush();
+                }
+
+                usort($matches, fn (array $a, array $b) => [$a['rank'], $a['pet']->id] <=> [$b['rank'], $b['pet']->id]);
+                $matches = array_slice($matches, 0, 6);
+            });
+
+        if (! $matches && $fallback !== null) {
+            $matches[] = $fallback;
         }
 
-        $levels = PetService::levels($near->pluck('id')->all());
+        return array_map(fn (array $match) => $this->card($match['pet'], $match['level']) + [
+            'difficulty' => match (true) {
+                $match['ratio'] < 0.85 => 'easier',
+                $match['ratio'] > 1.20 => 'harder',
+                default => 'even',
+            },
+        ], $matches);
+    }
 
-        return $near->map(fn ($pet) => $this->card($pet, $levels[$pet->id] ?? 1))->values()->all();
+    /** Отношение темпов победы в обмене ударами. Случайные события арены выбираются после подбора. */
+    private function matchRatio(array $me, array $foe): float
+    {
+        // Часть урона наносят умения и удары, обходящие защиту.
+        $damage = static fn (array $attacker, array $target) =>
+            max(1.0, $attacker['atk'] * 0.35, $attacker['atk'] * 1.15 - $target['def'] * 0.6);
+        $speed = max(0.90, min(1.10, ($foe['spd'] / max(1, $me['spd'])) ** 0.2));
+
+        return ($foe['max'] * $damage($foe, $me)) / max(1, $me['max'] * $damage($me, $foe)) * $speed;
     }
 
     public function start(User $user, int $inventoryId, int $opponentId): array
@@ -324,7 +366,7 @@ class PetArenaService
         return $this->fighter($pet, $level);
     }
 
-    private function fighter(UserInventory $pet, int $level): array
+    private function fighter(UserInventory $pet, int $level, ?array $gear = null, ?array $talents = null): array
     {
         $species = $pet->item?->effect_value;
         $traits = PetTraits::present($pet->pet_traits, $pet->pet_serial);
@@ -336,7 +378,7 @@ class PetArenaService
          * до боя: здоровье умножает уже движок (PetBattleEngine::HP_FACTOR),
          * поэтому бонус доспеха растягивается вместе с базовым здоровьем.
          */
-        $gear = app(\App\Domains\Players\Services\PetGearService::class)->bonus($pet);
+        $gear ??= app(PetGearService::class)->bonus($pet);
 
         $hp = (int) round((60 + $level * 6 + $r * 8 + $gear['hp']) * PetPerks::bodyBonus($level));
         $atkBonus = PetPerks::attackBonus($level);
@@ -348,7 +390,7 @@ class PetArenaService
             'atk' => (int) round((10 + $level * 1.2 + $r * 1.5 + $gear['atk']) * $atkBonus),
             'def' => (int) round((5 + $level * 0.6 + $r + $gear['def']) * $defBonus),
             'spd' => (int) round(10 + $level * 0.4 + ($element === 'shadow' ? 2 : 0) + ($element === 'beast' ? 1 : 0) + $gear['spd']),
-        ], PetTalentService::effectsFor($pet->id));
+        ], $talents ?? PetTalentService::effectsFor($pet->id));
 
         return [
             'inventory_id' => $pet->id,

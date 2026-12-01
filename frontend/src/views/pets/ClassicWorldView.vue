@@ -11,6 +11,7 @@ import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import '@/game/gameKit.css'
 import '@/game/battleSkin.css'
+import '@/game/worldWorkshop.css'
 
 const route = useRoute()
 const router = useRouter()

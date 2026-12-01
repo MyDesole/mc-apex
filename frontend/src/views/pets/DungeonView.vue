@@ -5,6 +5,7 @@ import { dungeonApi } from '@/services/pets/dungeon.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
+import { PET_RARITY } from '@/data/players/petTraits.js'
 import PetFigure from '@/components/pets/PetFigure.vue'
 
 /**
@@ -15,6 +16,7 @@ import PetFigure from '@/components/pets/PetFigure.vue'
  * отряд, тень крадёт здоровье, зверь баффает атаку, огонь жжёт. Связки
  * стихий дают супер-контру против стихии врага.
  */
+const classicWorld = inject('classicWorld', false)
 const embeddedStation = inject('roomStation', null)
 const atlas = ref(null)
 const squadCamp = ref(null)
@@ -206,6 +208,56 @@ function entrancePosition(index) {
     const left = [14, 38, 62, 86][column]
     const top = [24, 49, 75][row % 3]
     return { left: left + '%', top: top + '%' }
+}
+
+const MAP_NODES = {
+    // верхний ряд — слева направо
+    catacombs: { x: 16, y: 34 },
+    sunken: { x: 46, y: 22 },
+    forge: { x: 76, y: 34 },
+    crypt: { x: 106, y: 22 },
+    void: { x: 136, y: 34 },
+    abyss: { x: 166, y: 22 },
+    // нижний ряд — справа налево, тропа змейкой
+    lair: { x: 166, y: 70 },
+    throne: { x: 136, y: 58 },
+    crystal: { x: 106, y: 70 },
+    pantheon: { x: 76, y: 58 },
+    trial: { x: 46, y: 70 },
+    rubledeep: { x: 16, y: 58 },
+}
+
+const MAP_W = 190
+const MAP_H = 76
+
+/** Положение узла в процентах контейнера. */
+function nodeStyle(dungeon, index) {
+    const point = MAP_NODES[dungeon.key] ?? { x: 20 + index * 30, y: 34 }
+
+    return {
+        left: `${(point.x / MAP_W) * 100}%`,
+        top: `${(point.y / MAP_H) * 100}%`,
+    }
+}
+
+/** Тропа: ломаная через узлы в порядке ступеней. */
+const mapTrail = computed(() => {
+    const points = dungeons.value
+        .map((dungeon, index) => MAP_NODES[dungeon.key] ?? { x: 20 + index * 30, y: 34 })
+        .map((point) => `${point.x},${point.y}`)
+
+    return points.join(' ')
+})
+
+function gateBeads(dungeon) {
+    const perFloor = (dungeon.per_floor ?? 1) + 1
+    const beads = []
+
+    for (let floor = 1; floor <= dungeon.floors; floor++) {
+        for (let i = 0; i < perFloor; i++) beads.push({ boss: i === perFloor - 1 })
+    }
+
+    return beads
 }
 
 const selectedDungeon = computed(
@@ -761,6 +813,122 @@ onMounted(load)
 
         <!-- ================= ВЫБОР ПОХОДА: гора подземелий, лагерь ================= -->
         <section v-else-if="data" class="dg-pick">
+            <template v-if="classicWorld">
+            <!-- Гора: входы в подземелья на тропе -->
+            <div class="dg-world">
+                <div class="dg-sky" aria-hidden="true">
+                    <i v-for="n in 16" :key="n" class="dg-star" :style="{ left: ((n * 37) % 97) + '%', top: ((n * 23) % 52) + '%', animationDelay: (n % 5) * -0.6 + 's' }" />
+                </div>
+                <div class="dg-mountains" aria-hidden="true"><i /><i /><i /><i /></div>
+                <div class="dg-ground" aria-hidden="true" />
+                <svg class="dg-trail" :viewBox="`0 0 ${MAP_W} ${MAP_H}`" preserveAspectRatio="none" aria-hidden="true">
+                    <polyline :points="mapTrail" />
+                </svg>
+
+                <button
+                    v-for="(dungeon, index) in dungeons"
+                    :key="dungeon.key"
+                    type="button"
+                    class="dg-gate"
+                    :class="[`dgn-tone-${dungeon.tone}`, { 'is-on': dungeon.key === selected, 'is-locked': !dungeon.available }]"
+                    :style="nodeStyle(dungeon, index)"
+                    :title="dungeon.about"
+                    @click="selectDungeon(dungeon.key)" :aria-pressed="dungeon.key === selected"
+                >
+                    <i v-if="dungeon.key === selected" class="dg-gate__arrow" aria-hidden="true" />
+                    <span class="dg-gate__arch" aria-hidden="true">
+                        <i class="dg-torch dg-torch--l" /><i class="dg-torch dg-torch--r" />
+                        <span class="dg-gate__door"><PixelSprite :sprite="dungeon.emblem" :size="38" /></span>
+                        <i v-if="!dungeon.available" class="dg-gate__chain" />
+                    </span>
+                    <span class="dg-gate__plank">
+                        <b>{{ dungeon.name }}</b>
+                        <small>{{ dungeon.available ? `от ${dungeon.min_level} ур.` : `закрыто · ${dungeon.min_level} ур.` }}</small>
+                    </span>
+                </button>
+            </div>
+
+            <!-- Доска выбранного подземелья -->
+            <div v-if="selectedDungeon" class="dg-board" :class="`dgn-tone-${selectedDungeon.tone}`">
+                <div class="dg-board__title">
+                    <strong>{{ selectedDungeon.name }}</strong>
+                    <span class="dg-skulls" :title="`Сложность ${selectedDungeon.stage} из 8`">
+                        <i v-for="n in 8" :key="n" :class="{ 'is-on': n <= selectedDungeon.stage }" />
+                    </span>
+                </div>
+                <p>{{ selectedDungeon.about }}</p>
+                <div class="dg-board__row">
+                    <span class="dg-board__beads" :title="`${selectedDungeon.floors} этажей, ${selectedDungeon.rooms} залов`">
+                        <i v-for="(bead, i) in gateBeads(selectedDungeon)" :key="i" :class="{ 'is-boss': bead.boss }" />
+                    </span>
+                    <span class="dg-board__bosses" :title="(selectedDungeon.bosses ?? []).map((boss) => boss.name).join(' · ')">
+                        <PixelSprite v-for="boss in selectedDungeon.bosses" :key="boss.name" :sprite="boss.sprite" :size="22" />
+                    </span>
+                    <span class="dg-board__lvl" :class="{ 'is-locked': !selectedDungeon.available }">от {{ selectedDungeon.min_level }} ур.</span>
+                </div>
+            </div>
+
+            <!-- Лагерь: отряд у костра и хотбар питомцев -->
+            <div class="dg-camp">
+                <div class="dg-camp__top">
+                    <h3>Лагерь <small>{{ squad.length }} / 3</small></h3>
+                    <button type="button" class="dg-best" :disabled="readyPets.length < 2" title="Подобрать связку против стихий этого подземелья" @click="bestSquad">
+                        Подобрать отряд
+                    </button>
+                </div>
+
+                <div class="dg-camp__scene">
+                    <div v-for="i in 3" :key="i" class="dg-seat" :class="{ 'is-filled': squad[i - 1] }">
+                        <template v-if="squad[i - 1]">
+                            <PetFigure
+                                v-for="pet in pets.filter((p) => p.inventory_id === squad[i - 1])"
+                                :key="pet.inventory_id"
+                                :species="pet.species"
+                                :traits="pet.traits"
+                                :size="46"
+                            />
+                            <span class="dg-seat__name">{{ pets.find((p) => p.inventory_id === squad[i - 1])?.name }}</span>
+                            <button type="button" class="dg-seat__drop" aria-label="Убрать из отряда" @click="toggle(squad[i - 1])">×</button>
+                        </template>
+                        <span v-else class="dg-seat__empty">+</span>
+                        <i class="dg-seat__log" aria-hidden="true" />
+                    </div>
+                    <i class="dg-fire" aria-hidden="true"><b /><b /><b /></i>
+                </div>
+
+                <p v-if="!readyPets.length" class="dg-camp__hint">
+                    Нет подходящих питомцев: нужны свободные от {{ activeDungeon?.min_level ?? 1 }} уровня.
+                </p>
+
+                <div v-else class="dg-hotbar">
+                    <button
+                        v-for="pet in readyPets"
+                        :key="pet.inventory_id"
+                        type="button"
+                        class="dg-slot"
+                        :class="{ 'is-on': squad.includes(pet.inventory_id) }"
+                        :style="{ '--rar': PET_RARITY[pet.traits?.rarity]?.color || '#a8a3b8', '--el': elementColor(pet.element) }"
+                        :title="`${pet.name} · ${elementName(pet.element)} · сила ${pet.power} · ${abilityOf(pet.element)?.ultimate?.name ?? ''}`"
+                        @click="toggle(pet.inventory_id)" :aria-pressed="squad.includes(pet.inventory_id)"
+                    >
+                        <PetFigure :species="pet.species" :traits="pet.traits" :size="34" :backdrop="false" />
+                        <i class="dg-slot__lvl">{{ pet.level }}</i>
+                        <i class="dg-slot__el" />
+                    </button>
+                </div>
+
+                <button v-if="data.runs_left === 0" class="dg-enter" :disabled="busy" @click="buyRun">
+                    Походы кончились · ещё за {{ data.next_run_price }} ₳
+                </button>
+                <button v-else class="dg-enter" :disabled="busy || !canStart || !selectedDungeon?.available" @click="enter">
+                    Спуститься в подземелье
+                </button>
+                <p v-if="!canStart" class="dg-camp__hint">Возьми минимум двух питомцев.</p>
+                <p v-else-if="autoPicked" class="dg-camp__hint">Отряд подобран по силе — с экипировкой и связкой стихий.</p>
+            </div>
+
+            </template>
+            <template v-else>
             <div ref="atlas" class="dungeon-atlas" tabindex="-1">
                 <div class="dungeon-trail" role="group" aria-label="Карта подземелий">
                     <img class="dungeon-trail__art" src="/images/world/game/dungeon-trail-edition.webp" alt="" draggable="false">
@@ -854,6 +1022,7 @@ onMounted(load)
                 </footer>
             </section>
 
+            </template>
             <!-- Связки стихий — в сундуке, а не простынёй текста -->
             <details class="dg-fold">
                 <summary>Связки стихий</summary>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import AppIcon from '@/components/core/AppIcon.vue'
@@ -8,12 +8,14 @@ import PetBattle from '@/components/pets/PetBattle.vue'
 import { ELEMENTS } from '@/data/players/petArena.js'
 import { usePets } from '@/game/usePets.js'
 
+const classicWorld = inject('classicWorld', false)
 const { auth, hub, freePets, error, notice, busy, shortage, say, fail, load, run } = usePets()
 
 const petId = ref(null)
 const opponents = ref(null)
 const battle = ref(null)
 const opponentId = ref(null)
+const difficultyLabels = { easier: 'Легче', even: 'Сопоставим', harder: 'Сильнее' }
 const picker = ref(null)
 const query = ref('')
 const petSearch = ref(null)
@@ -132,7 +134,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="g-scene ar">
+  <div class="g-scene ar" :class="{ 'ar--classic': classicWorld }">
     <p v-if="error" class="g-msg g-msg--err">{{ error }}</p>
     <p v-if="shortage" class="g-msg g-msg--err">Не хватает {{ shortage }} ApexCoin. <RouterLink to="/world?at=miner">Накопай в шахте</RouterLink></p>
     <p v-if="notice" class="g-msg">{{ notice }}</p>
@@ -184,6 +186,7 @@ onMounted(async () => {
               <template v-if="opponent">
                 <strong>{{ opponent.name }}</strong>
                 <small>{{ opponent.owner?.username }} · {{ opponent.level }} ур. · {{ ELEMENTS[opponent.element]?.name }}</small>
+                <small v-if="opponent.difficulty">{{ difficultyLabels[opponent.difficulty] }}</small>
                 <small v-if="matchup(opponent)" :class="matchup(opponent).cls">{{ matchup(opponent).text }}</small>
               </template>
               <small v-else>{{ opponents === null ? 'Ищем соперников…' : opponents.length ? 'Выбери соперника' : 'Соперников пока нет' }}</small>
@@ -196,7 +199,7 @@ onMounted(async () => {
                 <li v-for="foe in opponents" :key="foe.inventory_id">
                   <button type="button" :aria-pressed="foe.inventory_id === opponentId" @click="chooseOpponent(foe.inventory_id)">
                     <PetFigure :species="foe.species" :traits="foe.traits" :size="27" :backdrop="false" flip />
-                    <span><b>{{ foe.name }}</b><small>{{ foe.owner?.username }} · {{ foe.level }} ур.</small></span>
+                    <span><b>{{ foe.name }}</b><small>{{ foe.owner?.username }} · {{ foe.level }} ур.<template v-if="foe.difficulty"> · {{ difficultyLabels[foe.difficulty] }}</template></small></span>
                   </button>
                 </li>
               </ul>
@@ -217,4 +220,21 @@ onMounted(async () => {
 
 <style scoped>
 .ar-ring { position: relative; }
+.ar--classic {
+  --work-surface:#332717;
+  --work-inset:#211910;
+  --work-line:#654927;
+  --work-text:#f9edcf;
+  --work-muted:#dac7a4;
+  --work-gold:#e6c17d;
+  color:var(--work-text);
+}
+.ar--classic .arena-board__stage { background:#644928; border-color:var(--work-line); }
+.ar--classic :is(.arena-board button,.arena-board__actions button,.arena-board__bar button) {
+  border:1px solid var(--work-line); border-radius:4px; background:#47341e;
+  color:var(--work-text); padding:8px 10px; font:inherit; font-size:12px; cursor:pointer;
+}
+.ar--classic .arena-board__start:not(:disabled) { background:var(--work-gold); color:#251b12; }
+.ar--classic button[aria-pressed=true] { border-color:var(--work-gold); }
+.ar--classic button:disabled { opacity:.5; cursor:default; }
 </style>

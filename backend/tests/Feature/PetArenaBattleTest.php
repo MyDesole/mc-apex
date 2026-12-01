@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Players\Services\PetService;
 use App\Domains\Players\Support\PetBattleEngine;
 use App\Domains\Shop\Models\ShopItem;
 use App\Domains\Shop\Models\UserInventory;
@@ -47,6 +48,53 @@ class PetArenaBattleTest extends TestCase
         $row->forceFill(['pet_xp' => $xp])->save();
 
         return $row->fresh();
+    }
+
+    public function test_matchmaking_prefers_trained_opponents_over_weak_pets_at_the_same_rating(): void
+    {
+        $mine = $this->pet($this->user, 'cat', PetService::xpFor(35));
+        $owner = User::factory()->create();
+        for ($i = 0; $i < 6; $i++) {
+            $this->pet($owner, 'cat', 0);
+        }
+        $peer = $this->pet($owner, 'cat', PetService::xpFor(35));
+        $peer->forceFill(['pet_rating' => 1350, 'pet_traits' => $mine->pet_traits])->save();
+
+        $this->actingAs($this->user)->getJson("/api/pets/{$mine->id}/opponents")
+            ->assertOk()
+            ->assertJsonCount(1, 'opponents')
+            ->assertJsonPath('opponents.0.inventory_id', $peer->id)
+            ->assertJsonPath('opponents.0.difficulty', 'even');
+    }
+
+    public function test_matchmaking_uses_worn_gear_and_keeps_a_fallback_when_no_peer_exists(): void
+    {
+        $mine = $this->pet($this->user, 'cat', PetService::xpFor(15));
+        $owner = User::factory()->create();
+        $bare = $this->pet($owner, 'cat', PetService::xpFor(15));
+        $geared = $this->pet($owner, 'cat', PetService::xpFor(15));
+        $bare->forceFill(['pet_traits' => $mine->pet_traits])->save();
+        $geared->forceFill(['pet_traits' => $mine->pet_traits])->save();
+        $weapon = ShopItem::create([
+            'slug' => 'arena-match-test-weapon', 'name' => 'Оружие',
+            'type' => ShopItem::TYPE_PET_GEAR, 'price' => 100, 'is_active' => true, 'rarity' => 'rare',
+            'metadata' => ['slot' => 'weapon', 'atk' => 40, 'hp' => 80],
+        ]);
+        foreach ([$mine, $geared] as $pet) {
+            $item = UserInventory::create(['user_id' => $pet->user_id, 'shop_item_id' => $weapon->id, 'quantity' => 1]);
+            $pet->forceFill(['pet_gear' => ['weapon' => $item->id], 'pet_rating' => 1300])->save();
+        }
+
+        $this->actingAs($this->user)->getJson("/api/pets/{$mine->id}/opponents")
+            ->assertOk()
+            ->assertJsonPath('opponents.0.inventory_id', $geared->id)
+            ->assertJsonPath('opponents.0.difficulty', 'even');
+
+        $geared->delete();
+        $this->actingAs($this->user)->getJson("/api/pets/{$mine->id}/opponents")
+            ->assertOk()
+            ->assertJsonPath('opponents.0.inventory_id', $bare->id)
+            ->assertJsonPath('opponents.0.difficulty', 'easier');
     }
 
     /** Подправить состояние боя: поля бойцов и замысел компьютера. */
