@@ -8,11 +8,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
+import AcademyDesk from './AcademyDesk.vue'
 import GamePetRoster from './GamePetRoster.vue'
 import PetFigure from '@/components/pets/PetFigure.vue'
 import PixelSprite from '@/components/shop/PixelSprite.vue'
 import { ELEMENTS } from '@/data/players/petArena.js'
 
+const props = defineProps({ beta: Boolean })
+const loading = ref(true)
+let selectionRequest = 0
 const roster = ref([])
 const tree = ref(null)
 const picked = ref(null)
@@ -45,22 +49,35 @@ async function loadRoster() {
     if (!picked.value && roster.value.length) await pick(roster.value[0].inventory_id)
   } catch (e) {
     error.value = e.message || 'Не удалось открыть Академию.'
+  } finally {
+    loading.value = false
   }
 }
 
 async function pick(id) {
+  if (busy.value) return
+  const request = ++selectionRequest
   picked.value = id
   hover.value = null
+  tree.value = null
+  loading.value = true
+  error.value = ''
   try {
-    tree.value = await api.get(`/talents/${id}`)
-    error.value = ''
+    const data = await api.get(`/talents/${id}`)
+    if (request === selectionRequest) tree.value = data
   } catch (e) {
-    error.value = e.message || 'Не удалось загрузить древо.'
+    if (request === selectionRequest) error.value = e.message || 'Не удалось загрузить древо.'
+  } finally {
+    if (request === selectionRequest) loading.value = false
   }
 }
 
-async function refreshRoster() {
-  roster.value = (await api.get('/talents')).pets ?? roster.value
+function updateRosterPoints() {
+  const pet = roster.value.find(item => item.inventory_id === picked.value)
+  if (pet) {
+    pet.free = tree.value.points.free
+    pet.spent = tree.value.points.spent
+  }
 }
 
 async function learn(branch, talent) {
@@ -69,7 +86,7 @@ async function learn(branch, talent) {
   try {
     tree.value = await api.post(`/talents/${picked.value}/learn`, { talent: talent.key })
     error.value = ''
-    await refreshRoster()
+    updateRosterPoints()
   } catch (e) {
     error.value = e.message || 'Не получилось.'
   } finally {
@@ -78,12 +95,13 @@ async function learn(branch, talent) {
 }
 
 async function respec() {
-  const ok = await confirmDialog(`Сбросить все таланты питомца за ${tree.value.respec_cost.toLocaleString('ru-RU')} ApexCoin?`, { title: 'Сброс талантов', confirmText: 'Сбросить' })
-  if (!ok) return
+  if (busy.value || loading.value || !tree.value?.points.spent) return
   busy.value = true
   try {
+    const ok = await confirmDialog(`Сбросить все таланты питомца за ${tree.value.respec_cost.toLocaleString('ru-RU')} ApexCoin?`, { title: 'Сброс талантов', confirmText: 'Сбросить' })
+    if (!ok) return
     tree.value = await api.post(`/talents/${picked.value}/respec`)
-    await refreshRoster()
+    updateRosterPoints()
     error.value = ''
   } catch (e) {
     error.value = e.message || 'Не получилось.'
@@ -105,9 +123,12 @@ onMounted(loadRoster)
 
 <template>
   <div class="g-scene ta">
-    <p v-if="error" class="g-msg g-msg--err">{{ error }}</p>
-    <p v-if="!roster.length && !error" class="g-hint">У тебя пока нет питомцев. Заведи питомца, и он начнёт копить очки талантов.</p>
+    <p v-if="error && (!props.beta || !tree)" class="g-msg g-msg--err" role="alert">{{ error }}</p>
+    <p v-if="!loading && !roster.length && !error" class="g-hint">У тебя пока нет питомцев. Заведи питомца, и он начнёт копить очки талантов.</p>
 
+    <AcademyDesk v-if="props.beta" :roster="roster" :tree="tree" :picked="picked" :summary="summary"
+      :busy="busy" :loading="loading" :error="error" @pick="pick" @learn="learn" @respec="respec" />
+    <template v-else>
     <GamePetRoster v-if="roster.length" class="game-roster--horizontal" :pets="roster" :selected="picked" :disabled="busy" title="Таланты питомцев" @select="pick"/>
 
     <template v-if="tree">
@@ -165,6 +186,7 @@ onMounted(loadRoster)
         </template>
         <template v-else>Наведи на талант, чтобы прочитать. Очко даёт каждый уровень питомца, а всё древо не поместится даже на 100 уровне: выбирай.</template>
       </p>
+    </template>
     </template>
   </div>
 </template>

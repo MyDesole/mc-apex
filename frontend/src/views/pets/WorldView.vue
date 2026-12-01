@@ -67,7 +67,7 @@ const PLACES = [
   { loc: 'citadel', id: 'dungeon', name: 'Подземелья', kind: 'dungeon', x: 16, y: 44, view: DungeonView, hint: 'Отряд, боссы и добыча', badge: 'dungeon' },
   { loc: 'citadel', id: 'raid', name: 'Разлом', kind: 'rift', x: 38, y: 44, view: RaidScene, hint: 'Рейд на группу в 18:00 и 22:00' },
   { loc: 'citadel', id: 'arena', name: 'Арена', kind: 'arena', x: 61, y: 44, view: ArenaScene, hint: 'Пошаговые бои питомцев' },
-  { loc: 'citadel', id: 'academy', name: 'Академия', kind: 'academy', x: 83, y: 44, view: TalentScene, hint: 'Таланты питомцев: ярость, бастион, дух, стихия', badge: 'talents' },
+  { loc: 'citadel', id: 'academy', name: 'Академия', kind: 'academy', x: 83, y: 44, view: TalentScene, props: { beta: true }, hint: 'Таланты питомцев: ярость, бастион, дух, стихия', badge: 'talents' },
   // Цитадель, нижний ряд
   { loc: 'citadel', id: 'gear', name: 'Кузница', kind: 'forge', x: 15, y: 78, view: ForgeScene, hint: 'Снаряжение питомцев' },
   { loc: 'citadel', id: 'bag', name: 'Склад питомцев', kind: 'store', x: 38, y: 78, view: PetBag, hint: 'Инвентарь питомцев: снаряжение, материалы, ключи' },
