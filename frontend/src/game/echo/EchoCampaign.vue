@@ -40,6 +40,19 @@ const lineIndex = ref(0)
 const selected = ref(1)
 const choice = ref('')
 const tab = ref('chapters')
+const journalBody = ref(null)
+const sideKey = ref(null)
+const sideQuest = computed(() => {
+  const quests = state.value?.side_quests ?? []
+  return quests.find(quest => quest.key === sideKey.value)
+    ?? quests.find(quest => quest.unlocked && !quest.done)
+    ?? quests[0]
+})
+const sidePortrait = { Тесса:'tessa', Ная:'naya', Бран:'bran', Ивар:'ivar', Сава:'sava', Рута:'ruta', Вель:'vel', Эхо:'echo' }
+watch(tab, async () => {
+  await nextTick()
+  if (journalBody.value) journalBody.value.scrollTop = 0
+})
 const dialog = ref(null)
 const sound = ref(false)
 const cinemaFrame = ref(null)
@@ -430,6 +443,14 @@ onBeforeUnmount(() => {
             <button type="button" aria-label="Закрыть историю" @click="close"><AppIcon icon="close" :size="20" /></button>
           </div>
         </header>
+        <nav v-if="state?.started && !scene && !activity && tab !== 'expeditions'" class="echo-tabs" aria-label="Разделы журнала">
+          <button type="button" :aria-pressed="tab === 'chapters'" @click="tab = 'chapters'">Глава</button>
+          <button v-if="edition !== 'legacy'" type="button" :aria-pressed="tab === 'chronicle'" @click="tab = 'chronicle'">Между строк</button>
+          <button type="button" :aria-pressed="tab === 'evidence'" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button>
+          <button v-if="edition !== 'legacy'" type="button" :aria-pressed="tab === 'side'" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button>
+          <button v-if="edition !== 'legacy'" type="button" :aria-pressed="tab === 'world'" @click="tab = 'world'">Состояние мира</button>
+          <button v-if="edition !== 'legacy'" type="button" @click="tab = 'expeditions'"><AppIcon icon="footprints" :size="16" /> Вылазки</button>
+        </nav>
         <p v-if="error" class="echo-error" role="alert">{{ error }}</p>
         <div v-if="!state" class="echo-loading"><p>Открываем журнал…</p><button type="button" @click="load">Повторить загрузку</button></div>
 
@@ -471,15 +492,15 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <main v-else class="echo-journal">
-          <aside class="echo-chapters">
-            <p class="echo-eyebrow">{{ total }} глав. Пять печатей.</p>
+        <main v-else ref="journalBody" class="echo-journal" :class="{ 'echo-journal--single': tab !== 'chapters' }">
+          <aside v-if="tab === 'chapters'" class="echo-chapters">
+            <p class="echo-eyebrow">Главы</p>
             <button v-for="chapter in state.chapters" :key="chapter.id" type="button" :disabled="!chapter.unlocked" :class="{ 'is-selected': selected === chapter.id, 'is-complete': chapter.completed }" @click="selected = chapter.id; tab = 'chapters'">
               <span class="echo-chapters__number">{{ String(chapter.id).padStart(2, '0') }}</span>
               <span>{{ chapter.title }}<small>{{ chapter.completed ? 'Пройдена' : chapter.unlocked ? 'В пути' : 'Не открыта' }}</small></span>
               <AppIcon v-if="chapter.completed" icon="check" :size="16" />
             </button>
-            <p class="echo-chapters__note">Главы, находки и решения сохраняются в аккаунте. Сцены можно пересматривать.</p>
+
             <button v-if="edition === 'legacy'" type="button" class="echo-edition" :disabled="busy" @click="switchEdition('season')">Новый сезон · 10 глав</button>
             <button v-else-if="hasLegacy || state.legacy_available" type="button" class="echo-edition" :disabled="busy" @click="switchEdition('legacy')">Первое прохождение · сохранено</button>
           </aside>
@@ -492,25 +513,40 @@ onBeforeUnmount(() => {
               </div>
             </template>
             <template v-else>
-              <div class="echo-page__title"><p class="echo-eyebrow">Глава {{ selected }} из {{ total }} {{ currentCard?.completed ? '· пройдена' : '' }}</p><h2>{{ currentCard?.title }}</h2><p v-if="currentChapter">{{ state.subtitle }}</p></div>
-              <nav class="echo-tabs" aria-label="Разделы журнала"><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'chronicle' }" @click="tab = 'chronicle'">Между строк</button><button v-if="edition !== 'legacy'" type="button" @click="tab = 'expeditions'">Вылазки</button><button type="button" :class="{ 'is-active': tab === 'chapters' }" @click="tab = 'chapters'">Глава</button><button type="button" :class="{ 'is-active': tab === 'evidence' }" @click="tab = 'evidence'">Находки <span>{{ journal.length }}</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'side' }" @click="tab = 'side'">Жители <span>{{ state.side_quests?.filter(q => q.done).length || 0 }}/8</span></button><button v-if="edition !== 'legacy'" type="button" :class="{ 'is-active': tab === 'world' }" @click="tab = 'world'">Состояние мира</button></nav>
+              <div v-if="tab === 'chapters'" class="echo-page__title"><p class="echo-eyebrow">Глава {{ selected }} из {{ total }} {{ currentCard?.completed ? '· пройдена' : '' }}</p><h2>{{ currentCard?.title }}</h2><p v-if="currentChapter">{{ state.subtitle }}</p></div>
+              <h2 v-else-if="tab === 'chronicle'">Между строк</h2>
+              <h2 v-else-if="tab === 'evidence'">Находки</h2>
+              <h2 v-else-if="tab === 'world'">Состояние мира</h2>
 
               <EchoChronicle v-if="tab === 'chronicle'" :threads="state.chronicle || []" :busy="busy" @choose="chooseConversation" @expeditions="tab = 'expeditions'" />
-              <template v-else-if="tab === 'side'">
-                <p class="echo-muted">Личные истории открываются по ходу глав. Работы Брана, Савы и Вель нужны для независимого резерва; все восемь историй могут открыть ещё один путь.</p>
-                <article v-for="quest in state.side_quests" :key="quest.key" class="echo-side" :class="{ 'is-locked': !quest.unlocked }">
-                  <div class="echo-side__head"><span>{{ quest.npc }}</span><small>{{ quest.done ? 'Завершено' : quest.unlocked ? `${quest.step}/${quest.total}` : `С главы ${quest.unlock}` }}</small></div>
-                  <h3>{{ quest.title }}</h3><p>{{ quest.summary }}</p>
-                  <template v-if="quest.unlocked && !quest.done">
-                    <h4>{{ quest.current?.title }}</h4><p>{{ quest.current?.hint }}</p>
-                    <p v-if="state.completed && state.ending?.key !== 'keeper'" class="echo-muted">Эта история осталась незавершённой в этом прохождении. Записанные встречи доступны ниже.</p>
-                    <button v-else-if="quest.ready" type="button" class="echo-primary" :disabled="busy" @click="playSide(quest.key, quest.step)">Продолжить встречу</button>
-                    <button v-else type="button" :disabled="busy" @click="go(quest.current.place)">Отправиться <span aria-hidden="true">↗</span></button>
-                  </template>
-                  <p v-if="quest.done" class="echo-side__world">{{ quest.world }}</p>
-                  <details v-if="quest.memories?.length"><summary>Записанные встречи</summary><button v-for="memory in quest.memories" :key="memory.step" type="button" :disabled="busy" @click="playSide(quest.key, memory.step)">{{ memory.title }}</button></details>
-                </article>
-              </template>
+              <section v-else-if="tab === 'side'" aria-labelledby="echo-resident-title">
+                <h2 id="echo-resident-title">Истории жителей</h2>
+                <div class="echo-residents">
+                  <nav class="echo-residents__list" aria-label="Истории жителей">
+                    <button v-for="quest in state.side_quests" :key="quest.key" type="button"
+                      :aria-pressed="quest.key === sideQuest?.key" @click="sideKey = quest.key">
+                      <EchoPortrait :person="sidePortrait[quest.npc]" :size="36" />
+                      <span><b>{{ quest.npc }}</b><small>{{ quest.title }}</small></span>
+                      <AppIcon :icon="quest.done ? 'check' : quest.unlocked ? 'footprints' : 'shield'" :size="16" />
+                    </button>
+                  </nav>
+                  <article v-if="sideQuest" class="echo-side" :key="sideQuest.key">
+                    <div class="echo-side__head">
+                      <EchoPortrait :person="sidePortrait[sideQuest.npc]" :size="76" />
+                      <div><h3>{{ sideQuest.title }}</h3><span>{{ sideQuest.npc }} · {{ sideQuest.done ? 'Завершено' : sideQuest.unlocked ? `${sideQuest.step}/${sideQuest.total}` : `Откроется в главе ${sideQuest.unlock}` }}</span></div>
+                    </div>
+                    <p>{{ sideQuest.summary }}</p>
+                    <template v-if="sideQuest.unlocked && !sideQuest.done">
+                      <h4>{{ sideQuest.current?.title }}</h4><p>{{ sideQuest.current?.hint }}</p>
+                      <p v-if="state.completed && state.ending?.key !== 'keeper'" class="echo-muted">История осталась незавершённой. Записанные встречи доступны ниже.</p>
+                      <button v-else-if="sideQuest.ready" type="button" class="echo-primary" :disabled="busy" @click="playSide(sideQuest.key, sideQuest.step)">Продолжить встречу</button>
+                      <button v-else-if="sideQuest.current?.place" type="button" :disabled="busy" @click="go(sideQuest.current.place)">Отправиться <span aria-hidden="true">↗</span></button>
+                    </template>
+                    <p v-if="sideQuest.done" class="echo-side__world">{{ sideQuest.world }}</p>
+                    <details v-if="sideQuest.memories?.length"><summary>Записанные встречи</summary><button v-for="memory in sideQuest.memories" :key="memory.step" type="button" :disabled="busy" @click="playSide(sideQuest.key, memory.step)">{{ memory.title }}</button></details>
+                  </article>
+                </div>
+              </section>
               <template v-else-if="tab === 'world'">
                 <article v-if="state.secret_location?.unlocked" class="echo-entry"><p class="echo-eyebrow">Найденная локация</p><h3>{{state.secret_location.record?.title || state.secret_location.title}}</h3><p>{{state.secret_location.record?.text || state.secret_location.hint}}</p><button type="button" class="echo-secondary" @click="shown=false;emit('navigate','quarter')">Спуститься в квартал</button></article>
                 <article v-if="state.post_record" class="echo-entry"><p class="echo-eyebrow">Особая встреча · {{ state.post_record.outcome === 'restored' ? 'Пост восстановлен' : 'Боевой контур отключён' }}</p><h3>{{ state.post_record.title }}</h3><p>{{ state.post_record.text }}</p></article>
@@ -558,23 +594,5 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @import './EchoCampaign.css';
-.echo-overlay--notebook .echo-backdrop { background-image: none!important; background:#191e1d; }
-.echo-overlay--notebook {
-  --echo-line:#454942;
-  background:#191e1d;
-}
-@media(min-width: 860px) {
-  .echo-overlay--notebook {
-    inset: 50% auto auto 50%; translate:-50% -50%;
-    width:min(940px,calc(100% - 48px)); height:min(690px,calc(100dvh - 48px));
-    border:1px solid #676951; border-radius:6px; overflow:hidden;
-    box-shadow:0 0 0 100vmax #0b100dcc;
-  }
-}
-.echo-overlay--notebook .echo-toolbar { background:#202625;border-color:#454942; }
-.echo-overlay--notebook .echo-chapters { background:#202625;border-color:#454942; }
-.echo-overlay--notebook .echo-chapters__number { display:none; }
-.echo-overlay--notebook :is(.echo-tabs,.echo-side) { background:#202625;border-color:#454942;box-shadow:none; }
-.echo-overlay--notebook .echo-primary { color:#242214;background:#dfc087;border-color:#dfc087;box-shadow:none; }
-
+@import '@/game/echo/EchoJournalLayout.css';
 </style>

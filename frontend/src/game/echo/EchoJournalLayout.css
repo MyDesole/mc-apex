@@ -1,0 +1,87 @@
+.echo-overlay--notebook {
+  --echo-line:#444c40;
+  --echo-muted:#bbbca9;
+  --echo-brass:#e0c58f;
+  background:#191f1c;
+  color:#eee8d8;
+}
+.echo-overlay--notebook .echo-backdrop { display:none; }
+.echo-overlay--notebook .echo-toolbar {
+  padding:12px clamp(14px,4vw,48px);
+  flex-shrink:0;
+  background:#242b25;
+  border-color:var(--echo-line);
+}
+.echo-overlay--notebook .echo-toolbar b { font-size:clamp(13px,1.9vw,18px); }
+.echo-overlay--notebook .echo-tabs {
+  flex:0 0 auto; display:flex; flex-wrap:nowrap; align-items:stretch; gap:0;
+  margin:0; padding:0 clamp(10px,4vw,48px); overflow:auto;
+  background:#202720; scrollbar-width:thin;
+}
+.echo-overlay--notebook .echo-tabs button {
+  min-height:46px; display:inline-flex; align-items:center; gap:4px;
+  padding:9px 13px; font-size:13px; color:#d5d4c3;
+  white-space:nowrap; border-bottom:2px solid transparent;
+}
+.echo-overlay--notebook .echo-tabs button[aria-pressed=true] {
+  border-bottom-color:var(--echo-brass); color:#f0d7a4; background:#303329;
+}
+.echo-overlay--notebook .echo-tabs button:focus-visible { outline-offset:-3px; }
+.echo-overlay--notebook .echo-journal {
+  width:100%; max-width:none; margin:0; padding:0; gap:0;
+  grid-template-columns:clamp(205px,23vw,300px) minmax(0,1fr);
+  align-items:start;
+}
+.echo-overlay--notebook .echo-journal--single { display:block; }
+.echo-overlay--notebook .echo-page {
+  min-width:0; width:100%; max-width:1100px;
+  padding:clamp(20px,4vw,45px); margin-inline:auto;
+}
+.echo-overlay--notebook .echo-page h2 { font-size:clamp(23px,3vw,34px); letter-spacing:-.025em; }
+.echo-overlay--notebook .echo-chapters {
+  padding:22px 14px; background:#222921;
+  border-right:1px solid var(--echo-line);
+  min-height:100%;
+}
+.echo-overlay--notebook .echo-chapters__number { display:none; }
+.echo-overlay--notebook .echo-chapters > button.is-selected {
+  background:#34382b!important; border-left:2px solid var(--echo-brass)!important;
+}
+.echo-overlay--notebook .echo-eyebrow { color:#c9b991!important; }
+.echo-overlay--notebook .echo-primary { color:#242214;background:#dfc087;border-color:#dfc087;box-shadow:none; }
+.echo-overlay--notebook .echo-primary:hover:not(:disabled) { background:#f0d4a0; }
+.echo-residents {
+  display:grid; grid-template-columns:minmax(205px,.8fr) minmax(0,1.5fr); gap:18px; align-items:start;
+}
+.echo-residents__list {
+  display:grid; align-content:start; min-width:0; padding:5px;
+  background:#242b25; border:1px solid var(--echo-line); border-radius:6px;
+}
+.echo-residents__list button {
+  display:grid; min-width:0; grid-template-columns:40px minmax(0,1fr) 16px;
+  align-items:center; gap:8px; padding:8px; text-align:left; background:transparent;
+  border:1px solid transparent;
+}
+.echo-residents__list button + button { border-top-color:var(--echo-line); }
+.echo-residents__list button[aria-pressed=true] { border-color:#a88c57; background:#38382b; color:#f4d8a1; }
+.echo-residents__list button span { min-width:0; overflow-wrap:anywhere; }
+.echo-residents__list button small { display:block; font-size:11px; color:#c0bcab; margin-top:3px; }
+.echo-residents .echo-side {
+  padding:20px; margin:0; background:#242b25;
+  border:1px solid var(--echo-line); border-radius:6px;
+}
+.echo-residents .echo-side__head { align-items:center; justify-content:flex-start; color:#ddc291; }
+.echo-residents .echo-side__head h3 { font-size:22px; color:#eee8d8; margin:0 0 4px; }
+.echo-residents .echo-side p { color:#ddd6c2; }
+.echo-residents .echo-side h4 { color:#ecd3a0; font-size:14px; }
+@media(max-width:760px) {
+  .echo-overlay--notebook .echo-journal { display:block; }
+  .echo-overlay--notebook .echo-chapters { min-height:0;padding:9px;border-right:0; }
+  .echo-overlay--notebook .echo-chapters > button { padding:7px!important; min-width:100px; }
+  .echo-overlay--notebook .echo-page { padding:15px; }
+  .echo-overlay--notebook .echo-tabs button { font-size:12px; padding-inline:10px; }
+  .echo-residents { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .echo-residents__list { display:flex; overflow:auto; gap:4px; }
+  .echo-residents__list button { flex:0 0 155px; border:1px solid var(--echo-line); }
+  .echo-residents .echo-side { padding:14px; }
+}

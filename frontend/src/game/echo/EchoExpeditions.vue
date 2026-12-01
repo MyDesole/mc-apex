@@ -11,6 +11,7 @@ const emit = defineEmits(['back','completed'])
 let previousFilmFocus = null
 const filmDialog = ref(null), fieldRoot = ref(null)
 const filmPanel = ref(null), mapViewport = ref(null), selectedAct = ref('all')
+const selectedMission = ref(null)
 const missions = ref([]), run = ref(null), busy = ref(false), loading = ref(true), error = ref(''), message = ref(''), help = ref(false)
 let alive = true, timer = null, finishFrame = null
 const s = computed(() => run.value?.state)
@@ -22,6 +23,16 @@ const cols = computed(() => m.value?.map[0]?.length || 19)
 const rows = computed(() => m.value?.map.length || 13)
 const acts = computed(() => [...new Set(missions.value.map(x=>x.act||'Первые находки'))])
 const listed = computed(() => selectedAct.value==='all'?missions.value:missions.value.filter(x=>(x.act||'Первые находки')===selectedAct.value))
+const routePreview = computed(() => listed.value.find(mission => mission.key === selectedMission.value)
+  ?? listed.value.find(mission => mission.started && !mission.completed)
+  ?? listed.value.find(mission => mission.unlocked && !mission.completed)
+  ?? listed.value[0])
+function missionStatus(mission) {
+  if (mission.completed) return 'Пройдено'
+  if (mission.started) return 'Есть сохранение'
+  if (mission.unlocked) return 'Доступно'
+  return `Откроется с главы ${mission.chapter || 1}`
+}
 const near = p => p && s.value && Math.abs(s.value.player[0]-p[0])+Math.abs(s.value.player[1]-p[1])<=1
 const nearLever = computed(() => m.value?.ruins?.levers.some(l=>near(l.at)))
 const nearEscort = computed(() => near(s.value?.escort || m.value?.ruins?.escort))
@@ -70,7 +81,7 @@ async function list() {
 async function open(key) {
   if(busy.value)return
   busy.value=true;error.value=''
-  try { const data=await api.post('/world/echo/expeditions/open',{mission:key});if(alive){run.value=data;message.value=data.state.message || data.mission.intro;if(data.mission.film&&data.state.turn===0)filmPanel.value={film:data.mission.film,title:data.mission.title,text:data.mission.intro};await nextTick();if(fieldRoot.value)fieldRoot.value.scrollTop=0} }
+  try { const data=await api.post('/world/echo/expeditions/open',{mission:key});if(alive){run.value=data;message.value=data.state.message || data.mission.intro;if(data.mission.film&&data.state.turn===0)filmPanel.value={film:data.mission.film,title:data.mission.title,text:data.mission.intro};await nextTick();if(fieldRoot.value)fieldRoot.value.scrollTop=0;if(!filmPanel.value)fieldRoot.value?.querySelector('h2')?.focus({preventScroll:true})} }
   catch(e){if(alive)error.value=e.message || 'Не удалось открыть маршрут.'}
   finally{if(alive)busy.value=false}
 }
@@ -110,17 +121,50 @@ watch(mapViewport,value=>{mapObserver?.disconnect();if(value){mapObserver=new Re
 watch(()=>s.value?.player,async()=>{await nextTick();centerMap()},{deep:true})
 function gateOpen(t){return m.value?.ruins?m.value.ruins.gates.some(g=>at(g.at,t)&&s.value.gates.includes(g.id)):t.type==='G'&&s.value.gate}
 function hazard(t){return s.value?.hazards?.find(h=>at(h.at,t))}
-async function leave(){if(busy.value)return;run.value=null;message.value='';error.value='';await list()}
+async function leave(){
+ if(busy.value)return
+ help.value=false
+ run.value=null
+ message.value=''
+ error.value=''
+ await list()
+ await nextTick()
+ fieldRoot.value?.querySelector('.expedition-atlas__route[aria-pressed=true]')?.focus({preventScroll:true})
+}
 onMounted(()=>{list();document.addEventListener('keydown',keydown)})
 onBeforeUnmount(()=>{alive=false;mapObserver?.disconnect();clearTimeout(timer);finishFrame?.();document.removeEventListener('keydown',keydown)})
 </script>
 <template>
  <main ref="fieldRoot" class="echo-field" :class="{'is-memory':s?.phase==='memory','echo-field--large':!!m?.ruins}">
-  <header class="echo-field__header"><button type="button" :disabled="busy" @click="run ? leave() : emit('back')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>{{ run ? 'Маршруты' : 'В журнал' }}</button><div><small>Полевые исследования</small><h2>{{ m?.title || 'За пределами записей' }}</h2></div><button type="button" @click="help=!help" :aria-expanded="help">Управление</button></header>
+  <header class="echo-field__header"><button type="button" :disabled="busy" @click="run ? leave() : emit('back')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>{{ run ? 'Маршруты' : 'В журнал' }}</button><div><h2 tabindex="-1">{{ m?.title || 'Вылазки' }}</h2></div><button v-if="run" type="button" @click="help=!help" :aria-expanded="help">Управление</button></header>
   <p v-if="error" class="echo-field__error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="run ? open(m.key) : list()">Синхронизировать</button></p>
-  <div v-if="help" class="echo-field__help"><b>Мир движется, когда действуете вы.</b> Стрелки / WASD — шаг. В совместных маршрутах X переключает человека и Эхо; каждый остаётся на своём месте. Нажмите на раскрытый пол, чтобы пройти несколько клеток. T — удар по открытой защите Смотрителя. G — отразить один удар в текущем ходу. V — уворот на две безопасные клетки. R — оставить Эхо на плите или позвать обратно. Пока он остаётся на месте, пульс и память недоступны. Q — настоящее / память. E — повернуть зеркало или открыть дверь рядом. F — пульс: раскрывает область и останавливает патруль на 3 хода; восстанавливается за 6 ходов. Пробел — подождать. Ящики толкаются шагом только в настоящем. Мосты и записи доступны в памяти. Страж видит на 2 клетки перед собой; стены закрывают обзор. Красные клетки — текущий обзор стража. Ошибка возвращает ко входу, находки сохраняются. Если задвинули ящик в угол, кнопка «Ко входу» восстановит механизмы. В больших локациях карту можно прокручивать; она следует за персонажем. Фонари сохраняют точку возвращения. Красные контуры опасны три хода из шести; полосатые предупреждают о следующем импульсе. На телефоне используйте кнопки под картой.</div>
+  <div v-if="run && help" class="echo-field__help"><b>Мир движется, когда действуете вы.</b> Стрелки / WASD — шаг. В совместных маршрутах X переключает человека и Эхо; каждый остаётся на своём месте. Нажмите на раскрытый пол, чтобы пройти несколько клеток. T — удар по открытой защите Смотрителя. G — отразить один удар в текущем ходу. V — уворот на две безопасные клетки. R — оставить Эхо на плите или позвать обратно. Пока он остаётся на месте, пульс и память недоступны. Q — настоящее / память. E — повернуть зеркало или открыть дверь рядом. F — пульс: раскрывает область и останавливает патруль на 3 хода; восстанавливается за 6 ходов. Пробел — подождать. Ящики толкаются шагом только в настоящем. Мосты и записи доступны в памяти. Страж видит на 2 клетки перед собой; стены закрывают обзор. Красные клетки — текущий обзор стража. Ошибка возвращает ко входу, находки сохраняются. Если задвинули ящик в угол, кнопка «Ко входу» восстановит механизмы. В больших локациях карту можно прокручивать; она следует за персонажем. Фонари сохраняют точку возвращения. Красные контуры опасны три хода из шести; полосатые предупреждают о следующем импульсе. На телефоне используйте кнопки под картой.</div>
   <p v-if="loading" class="echo-field__loading">Открываем маршруты…</p>
-  <section v-else-if="!run" class="echo-routes"><p>Маршрутов: {{ missions.length }} · шесть больших исследований и первые находки. Исследуйте обе стороны мира, восстановите механизмы и принесите Эхо утраченные записи.</p><nav class="echo-route-filter" aria-label="Исследования"><button type="button" :aria-pressed="selectedAct==='all'" @click="selectedAct='all'">Все</button><button v-for="act in acts" :key="act" type="button" :aria-pressed="selectedAct===act" @click="selectedAct=act">{{ act }}</button></nav><button v-for="(mission,i) in listed" :key="mission.key" type="button" :disabled="!mission.unlocked || busy" class="echo-route" @click="open(mission.key)"><img :src="`/images/world/echo/${mission.art}.webp`" alt="" loading="lazy"/><span class="echo-route__number">{{ String(missions.indexOf(mission)+1).padStart(2,'0') }}</span><span><small>{{ mission.completed ? 'Пройдено · записи сохранены' : mission.unlocked ? mission.started ? 'Продолжить с сохранения' : 'Новый маршрут' : `Глава ${mission.chapter || 1} · предыдущий маршрут` }}</small><b>{{ mission.title }}</b><span>{{ mission.intro }}</span></span><AppIcon :icon="mission.completed?'check':mission.unlocked?'footprints':'shield'" :size="22"/></button></section>
+  <section v-else-if="!run" class="expedition-atlas" aria-label="Маршруты вылазок">
+   <div class="expedition-atlas__index">
+    <label>Раздел <select v-model="selectedAct"><option value="all">Все маршруты</option><option v-for="act in acts" :key="act" :value="act">{{ act }}</option></select></label>
+    <ul>
+     <li v-for="mission in listed" :key="mission.key">
+      <button type="button" class="expedition-atlas__route" :aria-pressed="mission.key === routePreview?.key" @click="selectedMission = mission.key">
+       <AppIcon :icon="mission.completed ? 'check' : mission.unlocked ? 'footprints' : 'shield'" :size="17" />
+       <span><b>{{ mission.title }}</b><small>{{ missionStatus(mission) }}</small></span>
+      </button>
+     </li>
+    </ul>
+   </div>
+   <article v-if="routePreview" class="expedition-atlas__brief">
+    <img :key="routePreview.art" :src="`/images/world/echo/${routePreview.art}.webp`" alt="" />
+    <div>
+     <h3>{{ routePreview.title }}</h3>
+     <p>{{ routePreview.intro }}</p>
+     <button v-if="routePreview.unlocked" class="expedition-atlas__go" type="button" :disabled="busy" @click="open(routePreview.key)">
+      {{ routePreview.started || routePreview.completed ? 'Вернуться на маршрут' : 'Начать вылазку' }} →
+     </button>
+     <p v-else class="expedition-atlas__locked"><AppIcon icon="shield" :size="16" /> {{ missionStatus(routePreview) }}. Нужен предыдущий маршрут.</p>
+    </div>
+   </article>
+   <p v-else class="echo-field__loading">Маршруты пока недоступны.</p>
+  </section>
   <EchoDuo v-else-if="m.duo" :mission="m" :state="s" :busy="busy||!!run.desynced||!!filmPanel" @action="command" @leave="leave"/>
   <div v-else class="echo-field__layout">
    <section class="echo-field__scene" :style="{backgroundImage:`url(/images/world/echo/${m.art}.webp)`}">
@@ -160,4 +204,5 @@ onBeforeUnmount(()=>{alive=false;mapObserver?.disconnect();clearTimeout(timer);f
 </template>
 <style scoped>
 @import './EchoExpeditions.css';
+@import '@/game/echo/EchoExpeditionLayout.css';
 </style>

@@ -7,7 +7,7 @@ vi.mock('@/services/core/api.js',()=>({api:{get,post}}))
 let wrapper
 const field = () => ({mission:{key:'mill',title:'Под мельницей',intro:'Спуск',art:'mill',map:['#####','#...#','#.p.#','#...#','#####'],objects:{key:[3,3],fragment:[3,1],exit:[1,3],notes:[]},note_texts:[],plate:true,mirror:false},state:{player:[1,1],phase:'present',crate:null,turn:0,hearts:3,pulse_ready:0,frozen_until:0,seen:['1,1','2,1','3,1','1,2','2,2','3,2','1,3','2,3','3,3'],patrols:[],beam:[],notes:[],completed:false},revision:0})
 const button = name => wrapper.findAll('button').find(b=>b.text().includes(name))
-async function open(){wrapper=mount(EchoExpeditions,{attachTo:document.body});await flushPromises();await button('Под мельницей').trigger('click');await flushPromises()}
+async function open(){wrapper=mount(EchoExpeditions,{attachTo:document.body});await flushPromises();await button('Под мельницей').trigger('click');await button('Начать вылазку').trigger('click');await flushPromises()}
 beforeEach(()=>{get.mockReset();post.mockReset();get.mockResolvedValue({missions:[{key:'mill',title:'Под мельницей',intro:'Спуск',art:'mill',unlocked:true}]});post.mockResolvedValue(field());vi.stubGlobal('matchMedia',()=>({matches:true}))})
 afterEach(()=>{wrapper?.unmount();wrapper=null;document.body.innerHTML='';vi.unstubAllGlobals()})
 describe('Echo exploration',()=>{
