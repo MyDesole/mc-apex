@@ -1,9 +1,66 @@
 <script setup>
 import EchoPortrait from './EchoPortrait.vue'
-defineProps({line:Object,index:Number,total:Number,portrait:String,busy:Boolean,label:String,error:String})
-defineEmits(['next','back','close','expand'])
+
+defineProps({ line:Object, index:Number, total:Number, portrait:String, busy:Boolean, label:String, error:String })
+defineEmits(['next', 'back', 'close', 'expand'])
 </script>
-<template><section class="echo-world-dialogue" role="dialog" aria-label="Разговор в мире" aria-modal="false"><div v-if="line?.speaker!=='Рассказчик'" class="echo-world-dialogue__portrait"><EchoPortrait v-if="line?.speaker!=='Рассказчик'" :person="line?.speaker==='Рассказчик'?'narrator':portrait||'echo'" :size="116"/></div><div class="echo-world-dialogue__words"><header><b>{{line?.speaker}}</b><span>{{index+1}} / {{total}}</span><button type="button" aria-label="Развернуть разговор" @click="$emit('expand')">↗</button><button type="button" aria-label="Закрыть разговор" :disabled="busy" @click="$emit('close')">×</button></header><p aria-live="polite">{{line?.text}}</p><p v-if="error" class="echo-world-dialogue__error" role="alert">{{error}}</p><footer><button type="button" :disabled="index===0||busy" @click="$emit('back')">Назад</button><button type="button" class="echo-primary" :disabled="busy" @click="$emit('next')">{{busy?'Сохраняем…':label}} →</button></footer></div></section></template>
+
+<template>
+  <section class="echo-world-dialogue" role="dialog" aria-label="Разговор" @keydown.esc.stop.prevent="!busy && $emit('close')">
+    <EchoPortrait v-if="line?.speaker !== 'Рассказчик'" :person="portrait || 'echo'" :size="56"/>
+    <div class="conversation">
+      <header><strong>{{ line?.speaker }}</strong><button type="button" aria-label="Закрыть разговор" :disabled="busy" @click="$emit('close')">×</button></header>
+      <p aria-live="polite">{{ line?.text }}</p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <footer>
+        <button type="button" class="conversation__expand" aria-label="Развернуть разговор" @click="$emit('expand')">Развернуть</button>
+        <button v-if="index > 0" type="button" :disabled="busy" @click="$emit('back')">Назад</button>
+        <button type="button" class="echo-primary" :disabled="busy" @click="$emit('next')">{{ busy ? 'Сохраняем…' : label }}</button>
+      </footer>
+    </div>
+  </section>
+</template>
+
 <style scoped>
-.echo-world-dialogue{position:fixed;z-index:100;left:20px;right:380px;bottom:20px;display:flex;align-items:flex-start;gap:20px;background:#202626;border:1px solid #827455;border-radius:5px;padding:20px;color:#e5e8f1;image-rendering:auto;font-family:var(--font-body,'Golos Text',sans-serif)}.echo-world-dialogue__portrait{flex-shrink:0;display:grid;place-items:center;width:116px;min-height:116px;background:none}.echo-world-dialogue__words{flex:1;min-width:0}.echo-world-dialogue header{display:flex;align-items:center;gap:10px}.echo-world-dialogue header>b{font-size:13px;color:#ebc987;flex:1}.echo-world-dialogue header>span{font-size:10px;color:#879bb7}.echo-world-dialogue button{font:inherit;cursor:pointer;background:#ffffff08;border:1px solid #9dafc52b;border-radius:5px;color:inherit;padding:8px 13px;font-size:11px}.echo-world-dialogue button:disabled{opacity:.4;cursor:default}.echo-world-dialogue button:focus-visible{outline:2px solid #c6b4ef;outline-offset:3px}.echo-world-dialogue header>button{padding:3px 8px;font-size:16px}.echo-world-dialogue p{font-size:16px;line-height:1.8;margin:14px 0}.echo-world-dialogue footer{display:flex;justify-content:flex-end;gap:10px}.echo-world-dialogue .echo-primary{background:#e2c183;color:#24221a;border-color:#e6cc98;font-weight:700}.echo-world-dialogue__error{color:#e6adb9;font-size:12px!important}@media(max-width:1179px){.echo-world-dialogue{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:16px;max-height:58dvh;overflow:auto;gap:12px}.echo-world-dialogue__portrait{width:74px;min-height:74px}.echo-world-dialogue__portrait :deep(.echo-portrait-art){width:74px!important;height:74px!important}.echo-world-dialogue p{font-size:13px;line-height:1.85}.echo-world-dialogue header>b{font-size:12px}}
+.echo-world-dialogue {
+  position: fixed;
+  z-index: 100;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  width: min(660px, calc(100% - 24px));
+  max-height: min(56dvh, 360px);
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid #6b6956;
+  border-radius: 6px;
+  color: #e9e3d4;
+  background: #202625;
+  font: 14px/1.5 var(--font-body, sans-serif);
+}
+.conversation { flex: 1; min-width: 0; }
+.conversation header,.conversation footer { display: flex; align-items: center; gap: 8px; }
+.conversation header strong { flex: 1; color: #dfc087; }
+.conversation p { margin: 8px 0 12px; }
+.conversation footer { justify-content: flex-end; flex-wrap: wrap; }
+.conversation button {
+  min-height: 34px;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #51574f;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.conversation button:focus-visible { outline: 2px solid #dfc087; outline-offset: 2px; }
+.conversation .echo-primary { background: #dfc087; color: #242214; border-color: #dfc087; }
+.conversation .conversation__expand { margin-right: auto; border-color: transparent; color: #b7b7a9; }
+@media(max-width:550px) {
+  .echo-world-dialogue { font-size:13px; gap:8px; padding:10px; }
+  .echo-world-dialogue :deep(.echo-portrait-art) { width: 40px!important; height:40px!important; }
+}
 </style>

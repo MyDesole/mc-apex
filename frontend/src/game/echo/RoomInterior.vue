@@ -14,6 +14,7 @@ const station = ref(null)
 const chatting = ref(false)
 const farm = computed(() => props.place.id === 'farm')
 provide('roomStation', readonly(station))
+provide('openRoomStation', key => { station.value = key })
 
 watch(() => props.place.id, () => {
   station.value = null
@@ -62,10 +63,14 @@ function closeLayer(event) {
             {{ spot.title }} <span aria-hidden="true">→</span>
           </button>
         </nav>
-        <button v-for="person in encounters" :key="person.kind+'-'+person.key" type="button" class="room-edition__quest" @click="emit('meet',person)">
-          <b>{{ person.npc }}</b><small>{{ person.title }}</small>
-        </button>
-        <button type="button" class="room-edition__journal" @click="emit('journal')">Журнал истории</button>
+        <details v-if="encounters?.length" class="room-edition__contacts">
+          <summary>Разговоры</summary>
+          <button v-for="person in encounters" :key="person.kind+'-'+person.key" type="button"
+            class="room-edition__quest" @click="emit('meet',person)">
+            <b>{{ person.npc }}</b><small>{{ person.title }}</small>
+          </button>
+        </details>
+        <button type="button" class="room-edition__journal" @click="emit('journal')">Журнал</button>
       </aside>
       <section v-if="!farm" v-show="station" class="room-edition__workspace">
         <header><h2>{{ profile.spots.find(spot=>spot.key===station)?.title }}</h2><button type="button" @click="station=null">К комнате</button></header>

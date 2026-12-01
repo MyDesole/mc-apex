@@ -421,10 +421,10 @@ onBeforeUnmount(() => {
 
   <Teleport to="body">
     <Transition name="echo-reveal">
-      <section v-if="shown&&!inlineScene&&!worldPending" ref="dialog" class="echo-overlay" :class="{'echo-overlay--episode':edition!=='legacy'&&scene}" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
+      <section v-if="shown&&!inlineScene&&!worldPending" ref="dialog" class="echo-overlay" :class="{'echo-overlay--episode':edition!=='legacy'&&scene,'echo-overlay--notebook':!scene&&!activity}" role="dialog" aria-modal="true" aria-labelledby="echo-heading" tabindex="-1">
         <div class="echo-backdrop" :style="{ backgroundImage: `url(${art(scene?.art || state?.art)})` }" aria-hidden="true" />
         <header class="echo-toolbar">
-          <div><span>История мира APEX</span><b id="echo-heading">{{ edition === 'legacy' ? 'Эхо: право помнить · первая версия' : 'Эхо: Город, которого не было' }}</b></div>
+          <div><b id="echo-heading">{{ edition === 'legacy' ? 'Эхо · первая версия' : scene ? 'Эхо' : 'Журнал · Город, которого не было' }}</b></div>
           <div class="echo-toolbar__actions">
             <button type="button" :aria-pressed="sound" @click="sound = !sound; chime()">Звук: {{ sound ? 'вкл' : 'выкл' }}</button>
             <button type="button" aria-label="Закрыть историю" @click="close"><AppIcon icon="close" :size="20" /></button>
@@ -558,4 +558,23 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @import './EchoCampaign.css';
+.echo-overlay--notebook .echo-backdrop { background-image: none!important; background:#191e1d; }
+.echo-overlay--notebook {
+  --echo-line:#454942;
+  background:#191e1d;
+}
+@media(min-width: 860px) {
+  .echo-overlay--notebook {
+    inset: 50% auto auto 50%; translate:-50% -50%;
+    width:min(940px,calc(100% - 48px)); height:min(690px,calc(100dvh - 48px));
+    border:1px solid #676951; border-radius:6px; overflow:hidden;
+    box-shadow:0 0 0 100vmax #0b100dcc;
+  }
+}
+.echo-overlay--notebook .echo-toolbar { background:#202625;border-color:#454942; }
+.echo-overlay--notebook .echo-chapters { background:#202625;border-color:#454942; }
+.echo-overlay--notebook .echo-chapters__number { display:none; }
+.echo-overlay--notebook :is(.echo-tabs,.echo-side) { background:#202625;border-color:#454942;box-shadow:none; }
+.echo-overlay--notebook .echo-primary { color:#242214;background:#dfc087;border-color:#dfc087;box-shadow:none; }
+
 </style>

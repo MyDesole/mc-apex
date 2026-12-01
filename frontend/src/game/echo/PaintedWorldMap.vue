@@ -5,7 +5,7 @@ import EchoVillage from './EchoVillage.vue'
 import EchoPortrait from './EchoPortrait.vue'
 const props=defineProps({loc:String,places:Array,world:Object,story:Object,target:String,entering:String,error:String})
 const menu=ref(false)
-const emit=defineEmits(['enter','clear','journal','mill','quarter'])
+const emit=defineEmits(['enter','clear','journal','mill','quarter','open-journal'])
 const fmt=n=>Number(n||0).toLocaleString('ru-RU')
 const goal=computed(()=>props.places?.find(p=>p.id===props.target))
 const route=computed(()=>goal.value?`M 50 96 L 50 ${props.loc==='citadel'?49:63} L ${goal.value.x} ${props.loc==='citadel'?49:63} L ${goal.value.x} ${goal.value.y}`:'')
@@ -26,9 +26,13 @@ const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
    </div>
   </div>
   <div class="painted-world__utilities" v-if="loc==='village'"><button v-if="story.quests?.includes('mill')" type="button" @click="emit('mill')">Мельница</button><EchoVillage painted :places="story.village||[]" @journal="emit('journal',$event)"/><button v-if="story.secret_location?.unlocked" type="button" @click="emit('quarter')">Затопленный квартал <span>↗</span></button></div>
-  <span v-if="!goal" class="painted-world__pan-hint">Карту можно двигать в стороны</span>
+  <button class="painted-world__journal" type="button" @click="emit('open-journal')">Журнал</button>
   <div v-if="goal" class="painted-world__guide" role="status"><span>Путь: <b>{{goal.name}}</b></span><button type="button" aria-label="Убрать маршрут" @click="emit('clear')">×</button></div>
   <p v-if="error" class="painted-world__error" role="alert">{{error}}</p>
  </section>
 </template>
 <style scoped>@import "./gameMap.css";</style>
+
+<style scoped>
+.painted-world__journal{position:absolute;right:12px;bottom:10px;z-index:6;border:1px solid #636459;border-radius:4px;padding:8px 14px;background:#232826;color:#e3ddcf;font:inherit;font-size:12px;cursor:pointer}
+</style>

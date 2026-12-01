@@ -59,13 +59,13 @@
 .room-edition__workspace {
   position: absolute;
   z-index: 2;
-  inset: 0 clamp(220px, 23vw, 320px) 0 min(18vw, 250px);
+  inset: 0 clamp(220px, 23vw, 320px) 0 0;
   display: flex;
   flex-direction: column;
   background: #1b2221;
   border-left: 1px solid var(--room-line);
 }
-.room-edition__workspace header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--room-line); gap: 8px; }
+.room-edition__workspace > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--room-line); gap: 8px; }
 .room-edition h2 { font: 600 16px var(--font-body, sans-serif); margin: 0; }
 .room-workspace__content { min-height: 0; overflow: auto; padding: 16px; }
 .room-edition__dialogue { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid #827455; background: #202626; border-radius: 5px; }
@@ -87,3 +87,13 @@
   .room-edition__dialogue>div { flex: 1; }
   .room-workspace__content { padding: 8px; }
 }
+
+.room-edition__contacts { border-top: 1px solid var(--room-line); padding-top: 8px; }
+.room-edition__contacts summary {
+  padding: 8px 0; cursor: pointer; color: #b6b8a9; font-size: 13px;
+}
+.room-edition__contacts button { width: 100%; margin-top: 4px; }
+.room-edition .room-edition__journal {
+  align-self: flex-start; background: transparent; border-color: transparent; color: #b6b8a9;
+}
+.room-edition__workspace > header { flex-shrink: 0; }

@@ -15,6 +15,7 @@ import '@/game/gameKit.css'
 import '@/game/battleSkin.css'
 import '@/game/worldInteriors.css'
 import '@/game/farmLive.css'
+import '@/game/worldWorkshop.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -192,9 +193,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="world" :class="{'has-story-sidebar':storyHUD.visible&&storyHUD.expanded&&storyHUD.desktop,'has-story-hud':storyHUD.visible,'is-story-conversation':talkVisual.active}">
-    <EchoCampaign ref="storyController" :place="openId" :suspend-hud="Boolean(open) || interiorBusy" :hide-launch="loc === 'quarter'" @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
+    <EchoCampaign ref="storyController" :place="openId" :suspend-hud="Boolean(open) || interiorBusy" hide-launch @navigate="storyNavigate" @guide="showStoryPath" @hud-change="storyHUD=$event" @dialogue-change="talkVisual=$event" @world-change="storyWorld = { ...storyWorld, ...$event }" />
     <EchoHiddenQuarter v-if="loc === 'quarter'" :wallet="world" @leave="travel('village')" @updated="storyController?.refresh()"/>
-    <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"/>
+    <PaintedWorldMap v-else :key="loc" :loc="loc" :inert="open?true:null" :aria-hidden="open?'true':undefined" :places="places" :world="world" :story="storyWorld" :target="guideTarget" :entering="entering" :error="error" @enter="enter" @clear="guideTarget=null" @open-journal="storyController?.openJournal()" @journal="storyController?.openVillageJournal($event)" @mill="storyController?.meet({kind:'mill'})" @quarter="travel('quarter')"/>
 
     <!-- Интерьер здания: стены, пол, декор — вместо вкладки -->
     <transition name="room">
