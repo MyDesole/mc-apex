@@ -1285,3 +1285,14 @@ Route::middleware(['auth:sanctum', 'clan.member'])->prefix('my-clan')->group(fun
     Route::post('/transfer/{user}', [\App\Domains\Clan\Controllers\Api\ClanRoleController::class, 'transferLeadership']);
 
 });
+
+// Private standalone inbox. The service credential never authenticates as an APEX user.
+Route::prefix('dot-inbox')->middleware(['auth:sanctum', 'throttle:30,1'])->group(function () {
+    Route::get('/', [\App\Domains\DotInbox\Controllers\DotInboxController::class, 'ownerIndex']);
+    Route::post('/', [\App\Domains\DotInbox\Controllers\DotInboxController::class, 'ownerStore']);
+});
+
+Route::prefix('dot-inbox/service')->middleware('throttle:30,1')->group(function () {
+    Route::get('/', [\App\Domains\DotInbox\Controllers\DotInboxController::class, 'serviceIndex']);
+    Route::post('/', [\App\Domains\DotInbox\Controllers\DotInboxController::class, 'serviceStore']);
+});

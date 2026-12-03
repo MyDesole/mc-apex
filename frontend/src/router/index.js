@@ -47,6 +47,7 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
+    { path: '/dot-inbox', name: 'dot-inbox', component: () => import('@/views/DotInboxView.vue'), meta: { title: 'Связь с Оксаной' } },
     { path: '/', name: 'home', component: HomeView, meta: { title: 'Главная' } },
     { path: '/login', name: 'login', component: LoginView, meta: { title: 'Вход', guest: true } },
     {

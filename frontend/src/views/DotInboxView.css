@@ -1,0 +1,7 @@
+.dot-inbox { max-width: 46rem; margin: auto; padding: 2rem 1rem; }
+.dot-inbox__messages { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.dot-inbox__messages li { border: 1px solid currentColor; border-radius: .5rem; padding: .8rem 1rem; }
+.dot-inbox__messages p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .4rem 0 0; }
+.dot-inbox__form { display: grid; gap: .5rem; }
+.dot-inbox__form textarea { color: inherit; background: transparent; padding: .7rem; }
+.dot-inbox__button { justify-self: start; padding: .5rem .85rem; }
