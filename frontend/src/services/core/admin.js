@@ -1,6 +1,9 @@
 import { api } from '@/services/core/api.js'
 
 export const adminApi = {
+    projectAnalytics(period) {
+        return api.get('/admin/project-analytics', { params: { period } })
+    },
     staffPermissions(params = {}) {
         return api.get('/admin/staff-permissions', { params })
     },

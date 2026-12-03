@@ -1109,6 +1109,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('role:admin')->prefix('admin')->group(function () {
+        $projectReport = \App\Domains\Moderation\Controllers\ProjectReportController::class;
+        Route::get('/project-analytics', [$projectReport, 'index'])->middleware('throttle:20,1');
+        Route::get('/project-analytics/pdf', [$projectReport, 'pdf'])->middleware('throttle:4,1');
+
         $staffRoles = \App\Domains\Users\Controllers\Api\Admin\StaffRoleController::class;
         Route::get('/staff-roles', [$staffRoles, 'index']);
         Route::post('/staff-roles', [$staffRoles, 'save']);

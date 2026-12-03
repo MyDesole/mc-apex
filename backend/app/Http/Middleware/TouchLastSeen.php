@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\GameDay;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -44,6 +46,14 @@ class TouchLastSeen
                 ->update(['last_seen_at' => $now]);
 
             $user->last_seen_at = $now;
+            if ($request->hasSession()) {
+                $day = GameDay::date();
+                rescue(fn () => Cache::remember("site-activity:{$day}:{$user->id}", now()->addHours(26), function () use ($day, $user) {
+                    DB::table('site_activity_days')->insertOrIgnore(['day' => $day, 'user_id' => $user->id]);
+
+                    return true;
+                }));
+            }
         }
 
         return $next($request);
@@ -58,6 +68,6 @@ class TouchLastSeen
             return true;
         }
 
-        return $last->diffInSeconds(now()) >= self::THROTTLE_SECONDS;
+        return $last->lt(GameDay::start()) || $last->diffInSeconds(now()) >= self::THROTTLE_SECONDS;
     }
 }

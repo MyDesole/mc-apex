@@ -37,6 +37,7 @@ import AdminProject from '@/components/admin/AdminProject.vue'
 import AdminServer from '@/components/admin/AdminServer.vue'
 import AdminServerFiles from '@/components/admin/AdminServerFiles.vue'
 import AdminTesters from '@/components/admin/AdminTesters.vue'
+import AdminProjectAnalytics from '@/components/admin/AdminProjectAnalytics.vue'
 import AdminStaffPermissions from '@/components/admin/AdminStaffPermissions.vue'
 import { canAccessStaff } from '@/utils/routeAccess.js'
 
@@ -63,6 +64,7 @@ const SECTIONS = [
     title: 'Обзор',
     items: [
       { key: 'dashboard', label: 'Дашборд', icon: 'chart', component: AdminDashboard },
+      { key: 'project-analytics', label: 'Отчёты проекта', icon: 'chart', component: AdminProjectAnalytics, adminOnly: true },
       { key: 'control', label: 'Пульт', icon: 'bolt', component: AdminControl, adminOnly: true },
       { key: 'project', label: 'Чейнджлог и роадмап', icon: 'rocket', component: AdminProject, adminOnly: true },
     ],
@@ -145,7 +147,7 @@ const canSee = (item) => {
     if (item.key === 'server') return access.value.permissions.includes('server-status')
     return access.value.permissions.includes(item.key)
   }
-  if (item.key === 'staff-permissions') return false
+  if (['staff-permissions', 'project-analytics'].includes(item.key)) return false
 
   // Раздел с явным списком ролей виден только им
   if (item.roles) return item.roles.includes(role.value)
