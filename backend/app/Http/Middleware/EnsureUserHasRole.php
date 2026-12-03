@@ -19,6 +19,12 @@ class EnsureUserHasRole
                 return $next($request);
             }
 
+            $permission = StaffAccess::operationalPermission($request);
+            if ($permission !== null) {
+                abort_unless($user && StaffAccess::allows($user, $permission), 403, 'Недостаточно прав.');
+                return $next($request);
+            }
+
             // Site admin titles do not imply tester/bridge privileges.
             // Their explicit operational roles still work normally.
             $allowed = (StaffAccess::owner($user) && in_array('admin', $roles, true)) || ($user && in_array($user->role, array_diff($roles, ['admin', 'curator']), true));

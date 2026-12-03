@@ -118,12 +118,13 @@ class TesterScheduleService
 
         return TesterSlot::query()
             ->with('tester:id,username,avatar,role')
+            ->whereHas('tester', fn ($tester) => $tester->eligibleTierTesters())
             ->where('status', TesterSlot::OPEN)
             ->where('starts_at', '>', now())
             ->where('starts_at', '<=', $until)
             ->orderBy('starts_at')
             ->get()
-            ->filter(fn (TesterSlot $slot) => $slot->tester?->isTester() && ! $this->isBlocked($slot->tester))
+            ->filter(fn (TesterSlot $slot) => $slot->tester && ! $this->isBlocked($slot->tester))
             ->values();
     }
 

@@ -140,7 +140,7 @@ const canSee = (item) => {
   if (access.value) {
     if (access.value.owner) return true
     if (item.key === 'testers') {
-      return ['testers', 'tester-blocks', 'tester-rates', 'tester-payouts'].some((key) => access.value.permissions.includes(key))
+      return ['testers', 'tester-roster', 'tester-calendar', 'tester-rates', 'tester-payouts'].some((key) => access.value.permissions.includes(key))
     }
     return access.value.permissions.includes(item.key)
   }

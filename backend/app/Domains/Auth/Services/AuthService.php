@@ -126,12 +126,15 @@ class AuthService
         [$position, $total] = app(PlayerProfileService::class)->rankOf($user);
 
         $bridge = app(BridgeService::class);
+        $access = \App\Domains\Users\Support\StaffAccess::class;
+        $permissions = $access::enabled() ? $access::permissions($user) : [];
 
         return [
             'user' => array_merge($user->toArray(), [
-                'staff_access' => \App\Domains\Users\Support\StaffAccess::enabled() ? [
-                    'owner' => \App\Domains\Users\Support\StaffAccess::owner($user),
-                    'permissions' => \App\Domains\Users\Support\StaffAccess::permissions($user),
+                'staff_access' => $access::enabled() ? [
+                    'owner' => $access::owner($user),
+                    'panel' => $access::hasPanel($permissions),
+                    'permissions' => $permissions,
                 ] : null,
                 'aspects' => [
                     'pvp' => $user->aspectPvp,

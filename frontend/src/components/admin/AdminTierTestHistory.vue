@@ -8,7 +8,8 @@ const auth = useAuthStore()
 const tests = ref(null)
 const assignee = ref('')
 const saved = ref('')
-const canAssign = () => auth.user?.staff_access?.owner || auth.user?.staff_access?.permissions.includes('tester-assign')
+const can = (permission) => auth.user?.staff_access?.owner || auth.user?.staff_access?.permissions.includes(permission)
+const defaultDetail = () => can('tester-events') ? 'events' : can('tester-chat') ? 'messages' : 'summary'
 
 const search = ref('')
 const status = ref('')
@@ -52,11 +53,16 @@ function list(page = 1) {
     return fetchPage(() => api.adminTests({ page, search: search.value.trim(), status: status.value }), (data) => { tests.value = data })
 }
 
-function open(test, view = 'events', page = 1) {
+function open(test, view = defaultDetail(), page = 1) {
     if (selected.value?.id !== test.id || kind.value !== view) detail.value = null
     if (selected.value?.id !== test.id) assignee.value = ''
     selected.value = test
     kind.value = view
+    if (view === 'summary') {
+        request += 1
+        busy.value = false
+        return
+    }
     return fetchPage(() => api.adminTestHistory(test.id, view, page), (data) => { detail.value = data })
 }
 
@@ -108,10 +114,13 @@ onMounted(() => list())
             <div class="history-controls">
                 <button type="button" @click="list(tests?.current_page ?? 1)">К заявкам</button>
                 <strong>#{{ selected.id }} · {{ selected.user?.username ?? 'Игрок удалён' }}</strong>
-                <button type="button" :aria-pressed="kind === 'events'" @click="open(selected, 'events')">Действия</button>
-                <button type="button" :aria-pressed="kind === 'messages'" @click="open(selected, 'messages')">Чат</button>
+                <button v-if="can('tester-events')" type="button" :aria-pressed="kind === 'events'" @click="open(selected, 'events')">Действия</button>
+                <button v-if="can('tester-chat')" type="button" :aria-pressed="kind === 'messages'" @click="open(selected, 'messages')">Чат</button>
             </div>
-            <form v-if="canAssign() && ['pending', 'in_progress'].includes(selected.status) && !selected.scheduled_at"
+            <p class="history-summary">{{ states[selected.status] ?? selected.status }} · {{ selected.mode }} · {{ format(selected.created_at) }}
+                <span v-if="selected.claimer || selected.tester"> · {{ selected.claimer?.username ?? selected.tester?.username }}</span>
+            </p>
+            <form v-if="can('tester-assign') && ['pending', 'in_progress'].includes(selected.status) && !selected.scheduled_at"
                   class="history-controls" @submit.prevent="assign(assignee.trim())">
                 <label>Ник тестера <input v-model="assignee" required maxlength="32" /></label>
                 <button type="submit" :disabled="busy || !assignee.trim()">Назначить</button>
@@ -145,8 +154,23 @@ onMounted(() => list())
 .history-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
 .history-controls label { display: grid; gap: .25rem; }
 .history-list { display: grid; gap: .45rem; list-style: none; padding: 0; margin: 0; }
-.history-list li { border: 1px solid #8885; padding: .65rem; border-radius: .5rem; }
-.history-open { display: grid; width: 100%; gap: .2rem; text-align: left; }
+.history-list { gap: 0; border: 1px solid var(--color-border); border-radius: 8px; overflow: clip; }
+.history-list li { padding: .75rem; border-bottom: 1px solid var(--color-border); }
+.history-list li:last-child { border-bottom: 0; }
+.history-controls button, .history-controls input, .history-controls select {
+    padding: 7px 10px; border: 1px solid var(--color-border); border-radius: 6px;
+    background: #1b1824; color: inherit; font: inherit; font-size: 13px;
+}
+.history-controls button { cursor: pointer; }
+.history-controls :focus-visible, .history-open:focus-visible { outline: 2px solid #bb9df8; outline-offset: 1px; }
+.history-summary { color: #b6afc3; margin: 0; font-size: 13px; }
+.history-open {
+    display: grid; width: 100%; gap: .25rem .75rem; text-align: left;
+    grid-template-columns: minmax(160px, .7fr) minmax(190px, 1fr);
+    color: inherit; font: inherit; background: transparent; border: 0; cursor: pointer;
+}
+.history-open span { color: #b6afc3; font-size: 13px; }
+@media (max-width: 720px) { .history-open { grid-template-columns: 1fr; } }
 time { margin-inline-start: .55em; opacity: .7; }
 .history-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 button[aria-pressed="true"] { font-weight: bold; text-decoration: underline; }

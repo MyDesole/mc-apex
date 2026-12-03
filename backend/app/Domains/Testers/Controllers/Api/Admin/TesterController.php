@@ -64,6 +64,7 @@ class TesterController extends Controller
         return response()->json([
             'testers' => $testers->map(function (User $tester) use ($completed, $cancelled, $earned, $paid, $pending, $profiles, $showMoney) {
                 $profile = $profiles[$tester->id] ?? null;
+                $blocked = $profile?->blocked_until?->isFuture();
 
                 return [
                     'id' => $tester->id,
@@ -76,8 +77,8 @@ class TesterController extends Controller
                     'earned_coins' => ! $showMoney ? null : (int) ($earned[$tester->id]->coins ?? 0),
                     'paid_rub' => ! $showMoney ? null : (int) ($paid[$tester->id]->rub ?? 0),
                     'pending_rub' => ! $showMoney ? null : (int) ($pending[$tester->id]->rub ?? 0),
-                    'blocked_until' => $profile?->blocked_until?->toIso8601String(),
-                    'blocked_reason' => $profile?->blocked_reason,
+                    'blocked_until' => $blocked ? $profile->blocked_until->toIso8601String() : null,
+                    'blocked_reason' => $blocked ? $profile->blocked_reason : null,
                 ];
             })->values(),
         ]);

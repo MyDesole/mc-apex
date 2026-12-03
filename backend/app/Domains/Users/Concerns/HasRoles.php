@@ -98,7 +98,7 @@ trait HasRoles
     public function isTester(): bool
     {
         return StaffAccess::enabled()
-            ? StaffAccess::owner($this) || in_array($this->role, ['tester'], true)
+            ? StaffAccess::allows($this, 'tier-conduct')
             : in_array($this->role, self::TESTER_ROLES, true);
     }
 
@@ -108,8 +108,7 @@ trait HasRoles
             return $query->whereIn('role', self::TESTER_ROLES);
         }
 
-        return $query->where(fn (Builder $staff) => $staff->where('role', 'tester')
-            ->orWhere('id', config('dot_inbox.owner_id')));
+        return StaffAccess::eligible($query, 'tier-conduct');
     }
 
     /**
@@ -125,7 +124,7 @@ trait HasRoles
     public function isBridgeTester(): bool
     {
         return StaffAccess::enabled()
-            ? StaffAccess::owner($this) || in_array($this->role, ['bridge_tester', 'bridge_curator'], true)
+            ? StaffAccess::allows($this, 'bridge-assess')
             : in_array($this->role, self::BRIDGE_TESTER_ROLES, true);
     }
 
@@ -133,7 +132,7 @@ trait HasRoles
     public function isBridgeCurator(): bool
     {
         return StaffAccess::enabled()
-            ? StaffAccess::owner($this) || in_array($this->role, ['bridge_curator'], true)
+            ? StaffAccess::allows($this, 'bridge-catalog')
             : in_array($this->role, self::BRIDGE_CURATOR_ROLES, true);
     }
 

@@ -13,7 +13,7 @@ import TabTransition from '@/components/core/TabTransition.vue'
 const auth = useAuthStore()
 
 const role = computed(() => auth.user?.role)
-const isTester = computed(() => canAccessStaff(auth.user, ['tester', 'admin']))
+const isTester = computed(() => canAccessStaff(auth.user, ['tester', 'admin'], false, ['tier-conduct']))
 
 const tests = ref([])
 const stats = ref(null)

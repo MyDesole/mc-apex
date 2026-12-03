@@ -34,7 +34,8 @@ class TierTestChatService
             return 'player';
         }
 
-        if ($test->claimed_by === $user->id || $test->tester_id === $user->id) {
+        if (($test->claimed_by === $user->id || $test->tester_id === $user->id)
+            && (! \App\Domains\Users\Support\StaffAccess::enabled() || $user->isTester())) {
             return 'tester';
         }
 
@@ -46,7 +47,7 @@ class TierTestChatService
         $role = $this->roleOf($test, $user);
 
         $access = \App\Domains\Users\Support\StaffAccess::class;
-        $observer = $access::enabled() ? $access::allows($user, 'testers') : $user->isAdmin();
+        $observer = $access::enabled() ? $access::allows($user, 'tester-chat') : $user->isAdmin();
         abort_if($role === null && ! $observer, 403, 'Нет доступа к чату этой заявки.');
 
         return $role ?? 'observer';
@@ -207,8 +208,10 @@ class TierTestChatService
         $tests = TierTest::query()
             ->whereIn('status', ['pending', 'in_progress'])
             ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                    ->orWhere(fn ($q2) => $q2->where('claimed_by', $user->id)->where('status', 'in_progress'));
+                $q->where('user_id', $user->id);
+                if (! \App\Domains\Users\Support\StaffAccess::enabled() || $user->isTester()) {
+                    $q->orWhere(fn ($q2) => $q2->where('claimed_by', $user->id)->where('status', 'in_progress'));
+                }
             })
             ->with('user:id,username,avatar', 'tester:id,username,avatar')
             ->get();

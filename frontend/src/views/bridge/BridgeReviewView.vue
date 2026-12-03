@@ -10,6 +10,14 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import BridgeRankBadge from '@/components/bridge/BridgeRankBadge.vue'
 import { bridgeReviewApi } from '@/services/bridge/bridge.js'
+import { useAuthStore } from '@/stores/core/auth.js'
+import { hasStaffPermission } from '@/utils/routeAccess.js'
+
+const auth = useAuthStore()
+const canQueue = computed(() => hasStaffPermission(auth.user, 'bridge-queue'))
+const canAssess = computed(() => hasStaffPermission(auth.user, 'bridge-assess'))
+const canHistory = computed(() => hasStaffPermission(auth.user, 'bridge-history'))
+const canRank = computed(() => hasStaffPermission(auth.user, 'bridge-ranks'))
 import { alert as alertDialog } from '@/utils/dialog.js'
 
 const loading = ref(true)
@@ -20,7 +28,7 @@ const rows = ref([])
 const ranks = ref([])
 const bridgers = ref([])
 const history = ref([])
-const tab = ref('queue')
+const tab = ref(canQueue.value ? 'queue' : canRank.value ? 'bridgers' : 'history')
 const rankBusy = ref(null)
 
 // Подвиды выбранной заявки: тестер включает и выключает их
@@ -64,10 +72,10 @@ async function load() {
 
   try {
     const [pending, rankList, playerList, historyList] = await Promise.all([
-      bridgeReviewApi.pending(),
-      bridgeReviewApi.ranks(),
-      bridgeReviewApi.players(),
-      bridgeReviewApi.history(),
+      canQueue.value ? bridgeReviewApi.pending() : {},
+      canRank.value ? bridgeReviewApi.ranks() : {},
+      canRank.value ? bridgeReviewApi.players() : {},
+      canHistory.value ? bridgeReviewApi.history() : {},
     ])
 
     rows.value = pending.data ?? []
@@ -136,7 +144,7 @@ async function confirm() {
     })
 
     // Звание выдаём отдельно: оно не обязательно при каждом подтверждении
-    if (form.value.rank_id && active.value.user?.id) {
+    if (canRank.value && form.value.rank_id && active.value.user?.id) {
       await bridgeReviewApi.assignRank(active.value.user.id, form.value.rank_id)
     }
 
@@ -190,7 +198,7 @@ onMounted(load)
         </p>
       </div>
 
-      <div class="bridge-review__count">
+      <div v-if="canQueue" class="bridge-review__count">
         <span>{{ rows.length }}</span>
         в очереди
       </div>
@@ -201,6 +209,7 @@ onMounted(load)
       <button
           type="button"
           class="review-tab"
+          v-if="canQueue"
           :class="{ 'review-tab--active': tab === 'queue' }"
           @click="tab = 'queue'"
       >
@@ -211,6 +220,7 @@ onMounted(load)
       <button
           type="button"
           class="review-tab"
+          v-if="canRank"
           :class="{ 'review-tab--active': tab === 'bridgers' }"
           @click="tab = 'bridgers'"
       >
@@ -221,6 +231,7 @@ onMounted(load)
       <button
           type="button"
           class="review-tab"
+          v-if="canHistory"
           :class="{ 'review-tab--active': tab === 'history' }"
           @click="tab = 'history'"
       >
@@ -519,7 +530,7 @@ onMounted(load)
             >
               <span>Звание бриджера <i>необязательно</i></span>
 
-              <select v-model.number="form.rank_id">
+              <select v-if="canRank" v-model.number="form.rank_id">
                 <option :value="null">— не менять звание —</option>
                 <option
                     v-for="rank in ranks"
@@ -545,7 +556,7 @@ onMounted(load)
           <footer class="review-modal__foot">
             <button
                 type="button"
-                class="review-modal__reject"
+                v-if="canAssess" class="review-modal__reject"
                 :disabled="processing"
                 @click="reject"
             >
@@ -554,7 +565,7 @@ onMounted(load)
 
             <button
                 type="button"
-                class="review-modal__confirm"
+                v-if="canAssess" class="review-modal__confirm"
                 :disabled="processing"
                 @click="confirm"
             >

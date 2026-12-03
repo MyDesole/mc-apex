@@ -26,11 +26,14 @@ final class StaffPermissionController
 
         return response()->json([
             'options' => StaffAccess::LABELS,
+            'groups' => StaffAccess::GROUPS,
+            'requires' => StaffAccess::REQUIRES,
             'users' => $users->through(fn (User $user) => [
                 'id' => $user->id,
                 'username' => $user->username,
                 'role' => $user->role,
-                'permissions' => $grants->get($user->id, collect())->pluck('permission')->all(),
+                'role_label' => $user->roleLabel(),
+                'permissions' => StaffAccess::effective($user, $grants->get($user->id, collect())->pluck('permission')->all()),
             ]),
         ]);
     }
@@ -45,19 +48,22 @@ final class StaffPermissionController
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(StaffAccess::LABELS))],
         ]);
 
-        if (in_array('tester-assign', $data['permissions'], true) && ! in_array('testers', $data['permissions'], true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'permissions' => 'Для назначения тестера нужен доступ к заявкам.',
-            ]);
+        foreach (StaffAccess::REQUIRES as $permission => $dependency) {
+            if (in_array($permission, $data['permissions'], true) && ! in_array($dependency, $data['permissions'], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'permissions' => StaffAccess::LABELS[$permission].'. Сначала включите «'.StaffAccess::LABELS[$dependency].'».',
+                ]);
+            }
         }
 
         DB::transaction(function () use ($request, $user, $data) {
             User::query()->lockForUpdate()->findOrFail($user->id);
             $before = StaffAccess::permissions($user);
             DB::table('staff_permissions')->where('user_id', $user->id)->delete();
-            foreach ($data['permissions'] as $permission) {
-                DB::table('staff_permissions')->insert(['user_id' => $user->id, 'permission' => $permission]);
-            }
+            DB::table('staff_permissions')->insert(array_map(
+                fn (string $permission) => ['user_id' => $user->id, 'permission' => $permission],
+                [StaffAccess::CUSTOM, ...$data['permissions']],
+            ));
             ModerationLog::record($request->user(), 'user.staff_permissions', $user->id, [
                 'from' => $before, 'to' => $data['permissions'],
             ]);

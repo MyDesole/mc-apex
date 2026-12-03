@@ -17,16 +17,23 @@ const can = (permission) => !auth.user?.staff_access || auth.user.staff_access.o
 
 const TABS = computed(() => [
     ['history', 'История тестов', can('testers')],
-    ['testers', 'Тестеры', can('testers') || can('tester-blocks')],
+    ['testers', 'Тестеры', can('tester-roster')],
     ['payouts', 'Выплаты', can('tester-payouts')],
     ['economy', 'Экономика', can('tester-rates')],
-    ['calendar', 'Календарь', can('testers')],
+    ['calendar', 'Календарь', can('tester-calendar')],
 ].filter(([, , allowed]) => allowed))
 
 const TIERS = ['S+', 'S', 'A', 'B', 'C', 'D', 'E']
 
 const tab = ref(TABS.value[0]?.[0])
 const testers = ref([])
+const testerSearch = ref('')
+const testerSort = ref('name')
+const visibleTesters = computed(() => {
+    const query = testerSearch.value.trim().toLowerCase()
+    const matching = testers.value.filter((tester) => tester.username.toLowerCase().includes(query))
+    return testerSort.value === 'completed' ? matching.sort((a, b) => b.completed - a.completed) : matching
+})
 const payouts = ref([])
 const slots = ref([])
 const loading = ref(true)
@@ -37,6 +44,7 @@ const notice = ref('')
 const form = ref({ pay_rub: 50, pay_coins: 500, tier_multipliers: {} })
 
 const pendingPayouts = computed(() => payouts.value.filter((payout) => payout.status === 'pending'))
+const calendarRevision = ref(0)
 
 /* ---------- Календарь: неделя ---------- */
 
@@ -102,22 +110,28 @@ async function loadCalendar() {
     to.setDate(to.getDate() + 6)
     to.setHours(23, 59, 59)
 
-    slots.value = (await testerCabinetApi.adminCalendar({
+    const revision = ++calendarRevision.value
+    const result = await testerCabinetApi.adminCalendar({
         from: from.toISOString(),
         to: to.toISOString(),
-    })).slots ?? []
+    })
+    if (revision === calendarRevision.value) slots.value = result.slots ?? []
+}
+
+function refreshCalendar() {
+    loadCalendar().catch((e) => { error.value = e.message || 'Не удалось загрузить календарь' })
 }
 
 function shiftWeek(delta) {
     const next = new Date(weekStart.value)
     next.setDate(next.getDate() + delta * 7)
     weekStart.value = next
-    loadCalendar()
+    refreshCalendar()
 }
 
 function thisWeek() {
     weekStart.value = startOfWeek(new Date())
-    loadCalendar()
+    refreshCalendar()
 }
 
 function when(slot) {
@@ -167,7 +181,7 @@ async function act(call, message = '') {
     notice.value = ''
 
     try {
-        await call()
+        if (await call() === false) return
         if (message) notice.value = message
         await load()
     } catch (e) {
@@ -185,7 +199,7 @@ const blockTester = (tester) => act(async () => {
         placeholder: '7',
     })
 
-    if (days === null) return
+    if (days === null) return false
 
     const until = new Date()
     until.setDate(until.getDate() + Math.max(1, Number(days) || 7))
@@ -194,6 +208,8 @@ const blockTester = (tester) => act(async () => {
         title: 'Причина',
         placeholder: 'Например: ушёл в афк',
     })
+
+    if (reason === null) return false
 
     await testerCabinetApi.blockTester(tester.id, {
         until: until.toISOString(),
@@ -207,7 +223,7 @@ const unblockTester = (tester) => act(async () => {
         { title: 'Открыть календарь', confirmText: 'Открыть' },
     )
 
-    if (!ok) return
+    if (!ok) return false
 
     await testerCabinetApi.unblockTester(tester.id)
 }, 'Календарь снова открыт')
@@ -219,7 +235,7 @@ const payPayout = (payout) => act(async () => {
     )
 
     // Отмена окна — выплату не отмечаем
-    if (comment === null) return
+    if (comment === null) return false
 
     await testerCabinetApi.payPayout(payout.id, comment)
 }, 'Выплата отмечена')
@@ -230,7 +246,7 @@ const rejectPayout = (payout) => act(async () => {
         placeholder: 'Например: неверные реквизиты',
     })
 
-    if (!comment) return
+    if (!comment) return false
 
     await testerCabinetApi.rejectPayout(payout.id, comment)
 }, 'Выплата отклонена')
@@ -253,21 +269,22 @@ onMounted(load)
 
 <template>
     <div class="at">
-        <header class="at-head">
-            <p>Кто сколько провёл, сколько заработал, выплаты, экономика и календарь смен.</p>
+        <header v-if="can('tier-conduct') || tab === 'payouts' && pendingPayouts.length" class="at-head">
+            <RouterLink v-if="can('tier-conduct')" class="at-btn at-btn--ghost" to="/tester">Рабочая очередь ↗</RouterLink>
 
             <span v-if="tab === 'payouts' && pendingPayouts.length" class="at-badge">
                 {{ pendingPayouts.length }} ждёт выплаты
             </span>
         </header>
 
-        <nav class="at-tabs">
+        <nav class="at-tabs" aria-label="Управление тир-тестами">
             <button
                 v-for="[id, label] in TABS"
                 :key="id"
                 type="button"
                 class="at-tab"
                 :class="{ 'is-on': tab === id }"
+                :aria-current="tab === id ? 'page' : undefined"
                 @click="tab = id"
             >
                 {{ label }}
@@ -283,13 +300,18 @@ onMounted(load)
 
         <!-- ================= Тестеры ================= -->
         <template v-else-if="tab === 'testers'">
-            <p v-if="!testers.length" class="at-hint">Нет ни одного тестера. Выдайте роль в разделе «Пользователи».</p>
+            <div v-if="testers.length" class="at-roster-controls">
+                <label class="at-field">Ник тестера <input v-model="testerSearch" placeholder="Поиск по нику" /></label>
+                <label class="at-field">Порядок <select v-model="testerSort"><option value="name">По нику</option><option value="completed">По числу тестов</option></select></label>
+            </div>
+            <p v-if="!testers.length" class="at-hint">В списке пока нет тестеров.</p>
+            <p v-else-if="!visibleTesters.length" class="at-hint">Никого не нашли.</p>
 
             <div class="at-list">
-                <article v-for="tester in testers" :key="tester.id" class="at-tester" :class="{ 'is-blocked': tester.blocked_until }">
+                <article v-for="tester in visibleTesters" :key="tester.id" class="at-tester" :class="{ 'is-blocked': tester.blocked_until }">
                     <div class="at-tester__id">
                         <strong>{{ tester.username }}</strong>
-                        <small>{{ tester.role === 'admin' ? 'администратор' : 'тестер' }}</small>
+                        <small>{{ tester.blocked_until ? 'Календарь закрыт' : 'Календарь открыт' }}</small>
                     </div>
 
                     <div class="at-tester__stats">
@@ -339,7 +361,7 @@ onMounted(load)
 
                     <small v-if="payout.comment" class="at-payout__comment">{{ payout.comment }}</small>
 
-                    <div v-if="payout.status === 'pending'" class="at-payout__actions">
+                    <div v-if="payout.status === 'pending' && can('tester-payouts-manage')" class="at-payout__actions">
                         <button type="button" class="at-btn at-btn--main" :disabled="busy" @click="payPayout(payout)">
                             Выплачено
                         </button>
@@ -353,7 +375,7 @@ onMounted(load)
 
         <!-- ================= Экономика ================= -->
         <template v-else-if="tab === 'economy'">
-            <div class="at-economy">
+            <fieldset class="at-economy" :disabled="!can('tester-rates-edit')">
                 <label class="at-field">
                     <span>Оплата за тест, ₽</span>
                     <input v-model.number="form.pay_rub" type="number" min="0" max="100000" />
@@ -363,7 +385,7 @@ onMounted(load)
                     <span>Оплата за тест, ApexCoin</span>
                     <input v-model.number="form.pay_coins" type="number" min="0" max="1000000" />
                 </label>
-            </div>
+            </fieldset>
 
             <h3 class="at-h3">Множитель по тиру</h3>
             <p class="at-hint">За S+ можно платить больше, чем за E. Значение 1 — базовая ставка.</p>
@@ -371,18 +393,18 @@ onMounted(load)
             <div class="at-mult">
                 <label v-for="tier in TIERS" :key="tier" class="at-mult__row">
                     <b>{{ tier }}</b>
-                    <input v-model.number="form.tier_multipliers[tier]" type="number" step="0.05" min="0" max="10" />
+                    <input v-model.number="form.tier_multipliers[tier]" :disabled="!can('tester-rates-edit')" type="number" step="0.05" min="0" max="10" />
                     <small>{{ previewRub(tier) }} ₽ за тест</small>
                 </label>
             </div>
 
-            <button type="button" class="at-btn at-btn--main" :disabled="busy" @click="saveSettings">
+            <button type="button" v-if="can('tester-rates-edit')" class="at-btn at-btn--main" :disabled="busy" @click="saveSettings">
                 Сохранить настройки
             </button>
         </template>
 
         <!-- ================= Календарь ================= -->
-        <template v-else>
+        <template v-else-if="tab === 'calendar'">
             <div class="at-week__nav">
                 <button type="button" class="at-btn at-btn--ghost" :disabled="busy" @click="shiftWeek(-1)">
                     ← неделя

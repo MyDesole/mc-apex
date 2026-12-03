@@ -181,9 +181,12 @@ class BridgeService
     {
         $submission->loadMissing('technique', 'user');
 
-        User::query()
-            ->whereIn('role', User::BRIDGE_TESTER_ROLES)
-            ->get()
+        $access = \App\Domains\Users\Support\StaffAccess::class;
+        $users = User::query();
+        $reviewers = $access::enabled()
+            ? $access::eligible($users, 'bridge-assess')
+            : $users->whereIn('role', User::BRIDGE_TESTER_ROLES);
+        $reviewers->get()
             ->each(fn (User $reviewer) => $reviewer->notify(
                 new BridgeSubmissionNotification($submission)
             ));
