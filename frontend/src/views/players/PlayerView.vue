@@ -146,7 +146,7 @@ watch(
       </template>
 
       <!-- Профиль из конструктора: дружба и жалоба — в шапке -->
-      <template v-if="!isMe" #header-actions>
+      <template v-if="auth.isAuthenticated && !isMe" #header-actions>
         <div class="profile-friend-actions">
         <FriendButton
             :user-id="user.id"
@@ -155,7 +155,6 @@ watch(
         />
         <ShareToChatButton :path="`/players/${user.id}`" />
         <button
-            v-if="auth.isAuthenticated"
             type="button"
             class="profile-header-report"
             title="Пожаловаться на игрока"
@@ -204,7 +203,7 @@ watch(
 
         <PlayerSeasons v-if="!isStaff" :user-id="user.id" />
 
-        <section v-if="!isMe" class="fact">
+        <section v-if="auth.isAuthenticated && !isMe" class="fact">
           <h3 class="block-title">Дружба</h3>
           <div class="fact__actions">
             <FriendButton

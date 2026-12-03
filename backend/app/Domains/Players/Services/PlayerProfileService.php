@@ -32,13 +32,22 @@ class PlayerProfileService
         $player->load([
             'aspectPvp',
             'aspectBedwars',
-            'tierTests' => fn ($q) => $q->latest()->limit(10),
             'clanMember.clan',
             'achievements',
             'friendsList',
             'friendsOf',
             'bridgeRank',
         ]);
+
+        $friendship = $this->friendshipPayload($player, $me);
+        if ($me?->id !== $player->id) {
+            abort_if(
+                $player->profile_visibility === 'private'
+                || ($player->profile_visibility === 'friends' && ($friendship['status'] ?? null) !== 'accepted'),
+                403,
+                'Этот профиль закрыт',
+            );
+        }
 
         [$position, $total] = $this->rankOf($player);
 
@@ -58,7 +67,7 @@ class PlayerProfileService
                     'color' => $player->bridgeRank->color,
                 ]
                 : null,
-            'friendship' => $this->friendshipPayload($player, $me),
+            'friendship' => $friendship,
             'rank' => [
                 'position' => $position,
                 'total' => $total,

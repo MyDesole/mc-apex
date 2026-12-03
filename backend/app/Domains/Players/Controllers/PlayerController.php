@@ -33,7 +33,7 @@ class PlayerController extends Controller
         $player = $this->resolveUser($user);
 
         return response()->json(
-            $this->profiles->view($player, $request->user())
+            $this->profiles->view($player, $request->user('sanctum'))
         );
     }
 

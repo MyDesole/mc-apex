@@ -128,7 +128,7 @@ const layoutClass = computed(() => (layout.value
 const history = ref([])
 
 async function loadHistory(userId) {
-  if (!userId) {
+  if (!userId || !auth.isAuthenticated) {
     history.value = []
     return
   }

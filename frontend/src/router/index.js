@@ -64,9 +64,9 @@ const router = createRouter({
       redirect: (to) => ({ name: 'profile', query: to.query.nick ? { nick: to.query.nick } : {} }),
     },
     { path: '/players', name: 'players', component: PlayersView, meta: { title: 'Рейтинг' } },
-    { path: '/players/:id', name: 'player', component: PlayerView, meta: { title: 'Профиль игрока', auth: true } },
+    { path: '/players/:id', name: 'player', component: PlayerView, meta: { title: 'Профиль игрока' } },
     // Каноничная красивая ссылка на профиль: /user/Ник (или /user/3)
-    { path: '/user/:id', name: 'user', component: PlayerView, meta: { title: 'Профиль игрока', auth: true } },
+    { path: '/user/:id', name: 'user', component: PlayerView, meta: { title: 'Профиль игрока' } },
     // История дуэлей с Minecraft-сервера: своя и чужая
     { path: '/duels/:id?', name: 'duels', component: () => import('@/views/minecraft/DuelsView.vue'), meta: { title: 'Дуэли, BedWars и FastBridge' } },
     { path: '/achievements', name: 'achievements', component: () => import('@/views/achievements/AchievementsView.vue'), meta: { title: 'Ачивки', auth: true } },
