@@ -21,7 +21,7 @@ class HomeController extends Controller
     public function top(): JsonResponse
     {
         $players = User::query()
-            ->excludeStaff()
+            ->inRanking()
             ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
             ->orderByDesc('rating_points')
             ->limit(10)
@@ -88,7 +88,7 @@ class HomeController extends Controller
         // (рамку, эффект профиля, статус), которые читает фронтенд.
         $players = UserCardResource::collection(
             User::query()
-                ->excludeStaff()   // персонал в топ не попадает, медийка участвует
+                ->inRanking()
                 ->with('clanMember.clan:id,tag,banner_color,frozen_at')
                 ->orderByDesc('rating_points')
                 ->limit(10)

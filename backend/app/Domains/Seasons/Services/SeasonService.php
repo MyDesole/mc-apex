@@ -33,7 +33,7 @@ class SeasonService
             $season = $this->current();
 
             $players = User::query()
-                ->excludeStaff()
+                ->inRanking()
                 ->where('rating_points', '>', 0)
                 ->orderByDesc('rating_points')
                 ->orderByDesc('id')

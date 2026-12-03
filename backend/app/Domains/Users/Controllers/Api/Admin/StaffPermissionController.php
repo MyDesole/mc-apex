@@ -47,6 +47,7 @@ final class StaffPermissionController
                     'role' => $user->role,
                     'role_label' => $user->roleLabel(),
                     'role_ids' => $assignments->get($user->id, collect())->pluck('staff_role_id')->map(fn ($id) => (int) $id)->all(),
+                    'ranking_default' => ! in_array($user->role, User::UNRANKED_ROLES, true),
                     'roles_only' => in_array(StaffAccess::ROLES_ONLY, $stored, true),
                     'base_permissions' => StaffAccess::basePermissions($user, $stored),
                     'permissions' => StaffAccess::effective($user, $stored, $roles->get($user->id, collect())->pluck('permission')->all()),

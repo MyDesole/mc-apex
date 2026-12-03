@@ -130,7 +130,7 @@ class OgController extends Controller
         $score = (int) $player->tier_score;
 
         $position = $ranked
-            ? User::query()->excludeStaff()->where('rating_points', '>', $player->rating_points)->count() + 1
+            ? User::query()->inRanking()->where('rating_points', '>', $player->rating_points)->count() + 1
             : null;
 
         $clan = $player->clanMember?->clan;

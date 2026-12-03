@@ -114,6 +114,19 @@ final class StaffAccess
         return DB::table('staff_role_users')->join('staff_role_permissions', 'staff_role_permissions.staff_role_id', '=', 'staff_role_users.staff_role_id');
     }
 
+    public static function rankingAssignments(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('staff_role_users')->join('staff_roles', 'staff_roles.id', '=', 'staff_role_users.staff_role_id');
+    }
+
+    public static function rankingFor(int $userId): ?string
+    {
+        return self::rankingAssignments()->where('staff_role_users.user_id', $userId)
+            ->whereIn('staff_roles.ranking', ['exclude', 'include'])
+            ->orderByRaw("CASE WHEN staff_roles.ranking = 'exclude' THEN 0 ELSE 1 END")
+            ->value('staff_roles.ranking');
+    }
+
     public static function validateDependencies(array $permissions): void
     {
         foreach (self::REQUIRES as $permission => $dependency) {

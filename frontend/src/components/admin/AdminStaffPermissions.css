@@ -92,7 +92,7 @@
 }
 .staff-fields label { display: grid; align-content: start; gap: 6px; font-size: 13px; }
 .staff-fields label span { color: var(--staff-muted); display: inline; }
-.staff-fields input, .staff-search select {
+.staff-fields input, .staff-search select, .staff-ranking select {
   min-width: 0; padding: 8px 10px; border: 1px solid var(--staff-line); border-radius: 6px;
   background: #100e17; color: inherit; font: inherit; font-size: 13px;
 }
@@ -107,3 +107,7 @@
 @media (max-width: 540px) {
   .staff-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.staff-ranking { display: grid; justify-items: start; gap: 6px; padding: 0 16px 16px; font-size: 13px; }
+.staff-ranking select { max-width: 100%; }
+.staff-ranking small { color: var(--staff-muted); }

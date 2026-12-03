@@ -316,7 +316,7 @@ class AchievementRules
             return [];
         }
 
-        $position = User::query()->excludeStaff()->where('rating_points', '>', $user->rating_points)->count() + 1;
+        $position = User::query()->inRanking()->where('rating_points', '>', $user->rating_points)->count() + 1;
 
         $codes = [];
 

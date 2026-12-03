@@ -2,11 +2,14 @@
 
 namespace App\Domains\Users\Controllers\Api\Admin;
 
+use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Moderation\Models\ModerationLog;
+use App\Domains\Players\Services\RatingService;
 use App\Domains\Users\Models\User;
 use App\Domains\Users\Support\StaffAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +29,7 @@ final class StaffRoleController
                 'id' => $role->id,
                 'name' => $role->name,
                 'description' => $role->description,
+                'ranking' => $role->ranking,
                 'permissions' => $permissions->get($role->id, collect())->pluck('permission')->all(),
                 'members_count' => (int) $counts->get($role->id, 0),
             ])]);
@@ -37,6 +41,7 @@ final class StaffRoleController
         $data = $request->validate([
             'name' => ['required', 'string', 'max:64', Rule::unique('staff_roles', 'name')->ignore($role)],
             'description' => ['nullable', 'string', 'max:240'],
+            'ranking' => ['sometimes', 'required', Rule::in(['inherit', 'include', 'exclude'])],
             'permissions' => ['present', 'array', 'max:'.count(StaffAccess::LABELS)],
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(StaffAccess::LABELS))],
         ]);
@@ -45,10 +50,16 @@ final class StaffRoleController
         $id = DB::transaction(function () use ($request, $role, $data) {
             $record = ['name' => $data['name'], 'description' => $data['description'] ?? '', 'updated_at' => now()];
             if ($role === null) {
+                $record['ranking'] = $data['ranking'] ?? 'inherit';
                 $id = DB::table('staff_roles')->insertGetId([...$record, 'created_at' => now()]);
             } else {
-                abort_unless(DB::table('staff_roles')->lockForUpdate()->find($role), 404);
+                $previous = DB::table('staff_roles')->lockForUpdate()->find($role);
+                abort_unless($previous, 404);
                 $id = $role;
+                $record['ranking'] = $data['ranking'] ?? $previous->ranking;
+                if ($record['ranking'] !== $previous->ranking) {
+                    $this->refreshRankingFor($this->clansForRole($id));
+                }
                 DB::table('staff_roles')->where('id', $id)->update($record);
                 DB::table('staff_role_permissions')->where('staff_role_id', $id)->delete();
             }
@@ -58,7 +69,7 @@ final class StaffRoleController
                 ));
             }
             ModerationLog::record($request->user(), $role === null ? 'staff_role.create' : 'staff_role.update',
-                null, ['name' => $record['name'], 'permissions' => $data['permissions']], 'staff_role', $id);
+                null, ['name' => $record['name'], 'ranking' => $record['ranking'], 'permissions' => $data['permissions']], 'staff_role', $id);
 
             return $id;
         });
@@ -72,6 +83,9 @@ final class StaffRoleController
         DB::transaction(function () use ($request, $role) {
             $record = DB::table('staff_roles')->lockForUpdate()->find($role);
             abort_unless($record, 404);
+            if ($record->ranking !== 'inherit') {
+                $this->refreshRankingFor($this->clansForRole($role));
+            }
             $affected = DB::table('staff_role_users')->where('staff_role_id', $role)->count();
             DB::table('staff_roles')->where('id', $role)->delete();
             ModerationLog::record($request->user(), 'staff_role.delete', null,
@@ -100,6 +114,7 @@ final class StaffRoleController
 
             $assignments = DB::table('staff_role_users')->where('user_id', $user->id);
             $before = $assignments->pluck('staff_role_id')->all();
+            $rankingBefore = StaffAccess::rankingFor($user->id);
             $assignments->delete();
             if ($ids->isNotEmpty()) {
                 DB::table('staff_role_users')->insert($ids->map(
@@ -113,10 +128,27 @@ final class StaffRoleController
                 DB::table('staff_permissions')->where($marker)->delete();
             }
 
+            if ($rankingBefore !== StaffAccess::rankingFor($user->id)) {
+                $this->refreshRankingFor(ClanMember::where('user_id', $user->id)->pluck('clan_id')->all());
+            }
             ModerationLog::record($request->user(), 'staff_role.assign', $user->id,
                 ['from' => $before, 'to' => $ids->all(), 'roles_only' => $data['roles_only']]);
         });
 
         return response()->json(['permissions' => StaffAccess::permissions($user)]);
+    }
+
+    private function clansForRole(int $role): array
+    {
+        return ClanMember::whereIn('user_id', DB::table('staff_role_users')->where('staff_role_id', $role)->select('user_id'))
+            ->distinct()->pluck('clan_id')->all();
+    }
+
+    private function refreshRankingFor(array $clanIds): void
+    {
+        DB::afterCommit(function () use ($clanIds) {
+            Cache::forget('stats:public');
+            app(RatingService::class)->recalculateClans($clanIds);
+        });
     }
 }

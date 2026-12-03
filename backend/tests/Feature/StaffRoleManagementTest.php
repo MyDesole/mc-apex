@@ -71,6 +71,44 @@ final class StaffRoleManagementTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_ranking_policy_controls_visibility_and_clan_power_without_removing_points(): void
+    {
+        $staff = User::factory()->create(['role' => 'moderator', 'rating_points' => 80]);
+        $player = User::factory()->create(['role' => 'user', 'rating_points' => 60]);
+        $clan = \App\Domains\Clan\Models\Clan::create(['name' => 'Ranking', 'tag' => 'RNK', 'leader_id' => $staff->id]);
+        \App\Domains\Clan\Models\ClanMember::create(['clan_id' => $clan->id, 'user_id' => $staff->id, 'role' => 'leader']);
+        \App\Domains\Clan\Models\ClanMember::create(['clan_id' => $clan->id, 'user_id' => $player->id, 'role' => 'member']);
+
+        $include = $this->role('Допуск к рейтингу', []);
+        $exclude = $this->role('Вне рейтинга', []);
+        $this->assign($staff, [$include]);
+        $this->getJson('/api/ranking')->assertJsonPath('data.0.id', $player->id);
+        $this->assertTrue($staff->isUnranked());
+
+        $this->putJson('/api/admin/staff-roles/'.$include, [
+            'name' => 'Допуск к рейтингу', 'permissions' => [], 'ranking' => 'include',
+        ])->assertOk();
+        $this->putJson('/api/admin/staff-roles/'.$exclude, [
+            'name' => 'Вне рейтинга', 'permissions' => [], 'ranking' => 'exclude',
+        ])->assertOk();
+        $this->assign($player, [$exclude]);
+        $this->getJson('/api/ranking')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $staff->id);
+        $this->getJson('/api/clans?sort=rating')->assertOk()->assertJsonPath('data.0.avg_rating', 80);
+        $this->assertFalse($staff->isUnranked());
+        $this->assertTrue($player->isUnranked());
+        $this->assertSame(40, (int) $clan->fresh()->power);
+
+        $this->assign($staff, [$include, $exclude], true);
+        $this->getJson('/api/ranking')->assertJsonCount(0, 'data');
+        $this->assertTrue($staff->isUnranked());
+        $this->assertSame(0, (int) $clan->fresh()->power);
+        $this->assertSame(80, (int) $staff->fresh()->rating_points);
+
+        $this->deleteJson('/api/admin/staff-roles/'.$exclude)->assertOk();
+        $this->getJson('/api/ranking')->assertJsonCount(2, 'data')->assertJsonPath('data.1.id', $player->id);
+        $this->assertSame(70, (int) $clan->fresh()->power);
+    }
+
     public function test_server_roles_enforce_independent_actions_and_protect_owner_routes(): void
     {
         $this->mock(GameServerService::class, function ($server) {

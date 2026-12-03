@@ -49,7 +49,7 @@ class RankingController extends Controller
             ->select('users.*')
             ->selectRaw("$score AS rating_score")
             ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
-            ->excludeStaff()
+            ->inRanking()
             ->whereRaw("$score > 0");
 
         if (!empty($data['search'])) {
@@ -155,7 +155,7 @@ class RankingController extends Controller
             // Составное число только для сортировки и курсора
             ->selectRaw("$score AS rating_sort")
             ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
-            ->excludeStaff()
+            ->inRanking()
             // В топе только те, у кого есть подтверждённые виды
             ->whereRaw("$count > 0");
 
@@ -237,7 +237,7 @@ class RankingController extends Controller
     {
         if ($rows->isEmpty()) return collect();
 
-        $scores = User::query()->excludeStaff()->whereRaw($eligible)->select('users.id')
+        $scores = User::query()->inRanking()->whereRaw($eligible)->select('users.id')
             ->selectRaw("$score AS rank_score");
         $ranked = DB::query()->fromSub($scores, 'ranking_scores')->select('id')
             ->selectRaw('ROW_NUMBER() OVER (ORDER BY rank_score DESC, id DESC) AS ranking_position');

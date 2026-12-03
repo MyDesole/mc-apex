@@ -587,6 +587,10 @@ class BridgeService
     /** Пересчитывает ничего не хранящегося: топ считается запросом. */
     public function rankOf(User $user): array
     {
+        if ($user->isUnranked()) {
+            return [null, 0];
+        }
+
         $summary = $this->summary($user);
 
         if ($summary['confirmed_count'] === 0) {
@@ -596,12 +600,12 @@ class BridgeService
         $score = $summary['aspects_total'] * self::TOTAL_WEIGHT + $summary['confirmed_count'];
 
         $ahead = User::query()
-            ->excludeStaff()
+            ->inRanking()
             ->whereRaw($this->scoreExpression() . ' > ?', [$score])
             ->count();
 
         $total = User::query()
-            ->excludeStaff()
+            ->inRanking()
             ->whereRaw($this->confirmedCountExpression() . ' > 0')
             ->count();
 

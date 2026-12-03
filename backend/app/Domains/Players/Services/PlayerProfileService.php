@@ -79,11 +79,7 @@ class PlayerProfileService
     }
 
     /**
-     * Место в рейтинге по tier_score.
-     *
-     * Места нет в двух случаях: счёт нулевой и игрок состоит в персонале.
-     * Персонал не попадает в сам рейтинг, поэтому и место в профиле ему
-     * показывать нечего — иначе значок места был бы, а в списке его нет.
+     * Место по очкам среди пользователей, допущенных к рейтингу.
      *
      * @return array{0: ?int, 1: int}
      */
@@ -94,20 +90,16 @@ class PlayerProfileService
         }
 
         return [
-            /*
-             * Считаем только тех, кто есть в рейтинге: без персонала.
-             * Иначе место смещалось бы на число персонала с большим счётом.
-             * При равных очках выше тот, у кого больше id — как в списке рейтинга.
-             */
+            // При равных очках выше игрок с большим id, как в общем списке.
             User::query()
-                ->excludeStaff()
+                ->inRanking()
                 ->where(fn ($q) => $q
                     ->where('rating_points', '>', $player->rating_points)
                     ->orWhere(fn ($q) => $q->where('rating_points', $player->rating_points)->where('id', '>', $player->id)))
                 ->count() + 1,
 
             User::query()
-                ->excludeStaff()
+                ->inRanking()
                 ->where('rating_points', '>', 0)
                 ->count(),
         ];

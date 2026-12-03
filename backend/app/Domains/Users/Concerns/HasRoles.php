@@ -145,7 +145,15 @@ trait HasRoles
     /** Не попадает в рейтинги, топы и статистику игроков. */
     public function isUnranked(): bool
     {
-        return in_array($this->role, self::UNRANKED_ROLES, true);
+        if (! StaffAccess::enabled() || $this->id === null) {
+            return in_array($this->role, self::UNRANKED_ROLES, true);
+        }
+
+        return match (StaffAccess::rankingFor($this->id)) {
+            'exclude' => true,
+            'include' => false,
+            default => in_array($this->role, self::UNRANKED_ROLES, true),
+        };
     }
 
     public function hasRole(string ...$roles): bool
@@ -165,6 +173,19 @@ trait HasRoles
     public function scopeExcludeStaff(Builder $query): Builder
     {
         return $query->whereNotIn('role', self::UNRANKED_ROLES);
+    }
+
+    public function scopeInRanking(Builder $query): Builder
+    {
+        if (! StaffAccess::enabled()) {
+            return $query->whereNotIn('users.role', self::UNRANKED_ROLES);
+        }
+
+        return $query->whereNotExists(StaffAccess::rankingAssignments()
+            ->whereColumn('staff_role_users.user_id', 'users.id')->where('staff_roles.ranking', 'exclude'))
+            ->where(fn (Builder $ranking) => $ranking->whereNotIn('users.role', self::UNRANKED_ROLES)
+                ->orWhereExists(StaffAccess::rankingAssignments()
+                    ->whereColumn('staff_role_users.user_id', 'users.id')->where('staff_roles.ranking', 'include')));
     }
 
     /**

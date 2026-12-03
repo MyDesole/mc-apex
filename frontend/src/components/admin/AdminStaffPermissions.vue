@@ -17,18 +17,28 @@ const draft = ref(null)
 const user = ref(null)
 const assigned = ref([])
 const rolesOnly = ref(false)
+const rankingOptions = {
+    inherit: 'По основной роли аккаунта',
+    include: 'Участвует в рейтинге',
+    exclude: 'Исключена из рейтинга',
+}
 const busy = ref(false)
 const error = ref('')
 const message = ref('')
 
 const sameSet = (left, right) => left.length === right.length && left.every((item) => right.includes(item))
 const roleDirty = computed(() => draft.value && (!role.value || draft.value.name !== role.value.name ||
-    draft.value.description !== role.value.description || !sameSet(draft.value.permissions, role.value.permissions)))
+    draft.value.description !== role.value.description || draft.value.ranking !== (role.value.ranking ?? 'inherit') || !sameSet(draft.value.permissions, role.value.permissions)))
 const userDirty = computed(() => user.value && (!sameSet(assigned.value, user.value.role_ids) || rolesOnly.value !== user.value.roles_only))
 const userPermissions = computed(() => new Set([
     ...(rolesOnly.value ? [] : user.value?.base_permissions ?? []),
     ...roles.value.filter((item) => assigned.value.includes(item.id)).flatMap((item) => item.permissions),
 ]))
+
+const userRanking = computed(() => {
+    const policies = roles.value.filter((item) => assigned.value.includes(item.id)).map((item) => item.ranking)
+    return !policies.includes('exclude') && (policies.includes('include') || user.value?.ranking_default)
+})
 
 async function run(action) {
     if (busy.value) return
@@ -59,8 +69,8 @@ async function loadUsers(page = 1) {
 function loadRole(item) {
     role.value = item
     draft.value = item
-        ? { name: item.name, description: item.description, permissions: [...item.permissions] }
-        : { name: '', description: '', permissions: [] }
+        ? { name: item.name, description: item.description, ranking: item.ranking ?? 'inherit', permissions: [...item.permissions] }
+        : { name: '', description: '', ranking: 'inherit', permissions: [] }
 }
 
 function loadUser(item) {
@@ -182,7 +192,7 @@ onMounted(() => run(async () => {
                         <button class="staff-person" type="button" :disabled="busy" :aria-pressed="role?.id === item.id" @click="chooseRole(item)">
                             <span class="staff-person__name">
                                 <strong>{{ item.name }}</strong>
-                                <small>Участников: {{ item.members_count }}</small>
+                                <small>Участников: {{ item.members_count }}<template v-if="item.ranking && item.ranking !== 'inherit'"> · {{ rankingOptions[item.ranking] }}</template></small>
                             </span>
                         </button>
                     </li>
@@ -233,6 +243,13 @@ onMounted(() => run(async () => {
                             <label>Название<input v-model="draft.name" maxlength="64" required /></label>
                             <label>Описание <span>(необязательно)</span><input v-model="draft.description" maxlength="240" /></label>
                         </fieldset>
+                        <div class="staff-ranking">
+                            <label for="staff-ranking">Участие в рейтинге</label>
+                            <select id="staff-ranking" v-model="draft.ranking" :disabled="busy" aria-describedby="staff-ranking-help">
+                                <option v-for="(label, value) in rankingOptions" :key="value" :value="value">{{ label }}</option>
+                            </select>
+                            <small id="staff-ranking-help">Если назначено несколько ролей, исключение из рейтинга имеет приоритет.</small>
+                        </div>
                         <nav class="staff-groups" aria-label="Группы прав">
                             <button v-for="(section, id) in groups" :key="id" type="button" :aria-pressed="group === id" @click="group = id">
                                 {{ section.title }} <small>{{ section.keys.filter((key) => draft.permissions.includes(key)).length }}</small>
@@ -260,7 +277,7 @@ onMounted(() => run(async () => {
                     <form v-else @submit.prevent="saveUser">
                         <header class="staff-editor__head">
                             <div><h3>{{ user.username }}</h3><span>{{ user.role_label }}</span></div>
-                            <span>{{ userPermissions.size }} прав</span>
+                            <span>{{ userPermissions.size }} прав · {{ userRanking ? 'В рейтинге при наличии очков' : 'Вне рейтинга' }}</span>
                         </header>
                         <fieldset class="staff-permission-grid staff-permission-grid--roles" :disabled="busy" aria-label="Назначенные роли">
                             <p v-if="!roles.length" class="staff-empty">Сначала создайте роль во вкладке «Роли».</p>

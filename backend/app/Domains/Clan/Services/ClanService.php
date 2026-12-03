@@ -53,18 +53,16 @@ class ClanService
         $search = trim((string) ($filters['search'] ?? ''));
         $sort = in_array($filters['sort'] ?? null, self::SORTS, true) ? $filters['sort'] : 'power';
 
-        // Средние очки рейтинга участников без персонала — «уровень» клана
-        $avgRating = '(SELECT COALESCE(AVG(u.rating_points), 0) FROM clan_members cm
-            JOIN users u ON u.id = cm.user_id
-            WHERE cm.clan_id = clans.id AND u.role NOT IN ('.implode(',', array_map(
-                fn ($role) => "'{$role}'", User::UNRANKED_ROLES,
-            )).'))';
+        $avgRating = User::query()->inRanking()
+            ->join('clan_members', 'clan_members.user_id', '=', 'users.id')
+            ->whereColumn('clan_members.clan_id', 'clans.id')
+            ->selectRaw('COALESCE(AVG(users.rating_points), 0)');
         $winrate = 'CASE WHEN (clans.wins + clans.losses) = 0 THEN 0
             ELSE clans.wins * 1.0 / (clans.wins + clans.losses) END';
 
         $query = Clan::query()
             ->select('clans.*')
-            ->selectRaw("{$avgRating} AS avg_rating")
+            ->selectSub($avgRating, 'avg_rating')
             ->withCount('members')
             ->with('leader:id,username,avatar')
             ->where('is_banned', false)->whereNull('frozen_at')
@@ -86,7 +84,7 @@ class ClanService
             'members' => $query->orderByDesc('members_count'),
             'wins' => $query->orderByDesc('wins')->orderBy('losses'),
             'winrate' => $query->orderByRaw("{$winrate} DESC")->orderByDesc('wins'),
-            'rating' => $query->orderByRaw("{$avgRating} DESC"),
+            'rating' => $query->orderByDesc('avg_rating'),
             'new' => $query->orderByDesc('clans.created_at'),
             'name' => $query->orderBy('name'),
             default => $query->orderByDesc('power'),

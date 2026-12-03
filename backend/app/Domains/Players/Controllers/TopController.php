@@ -30,7 +30,7 @@ class TopController extends Controller
     private function players(): array
     {
         $players = User::query()
-            ->excludeStaff()
+            ->inRanking()
             ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
             ->orderByDesc('rating_points')
             ->limit(self::LIMIT)
