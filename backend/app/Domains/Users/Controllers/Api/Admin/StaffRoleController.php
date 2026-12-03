@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Domains\Users\Controllers\Api\Admin;
+
+use App\Domains\Moderation\Models\ModerationLog;
+use App\Domains\Users\Models\User;
+use App\Domains\Users\Support\StaffAccess;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+final class StaffRoleController
+{
+    public function index(Request $request): JsonResponse
+    {
+        abort_unless(StaffAccess::owner($request->user()), 403);
+
+        $permissions = DB::table('staff_role_permissions')->orderBy('permission')->get()->groupBy('staff_role_id');
+        $counts = DB::table('staff_role_users')->selectRaw('staff_role_id, count(*) as total')
+            ->groupBy('staff_role_id')->pluck('total', 'staff_role_id');
+
+        return response()->json(['roles' => DB::table('staff_roles')->orderBy('name')->get()
+            ->map(fn ($role) => [
+                'id' => $role->id,
+                'name' => $role->name,
+                'description' => $role->description,
+                'permissions' => $permissions->get($role->id, collect())->pluck('permission')->all(),
+                'members_count' => (int) $counts->get($role->id, 0),
+            ])]);
+    }
+
+    public function save(Request $request, ?int $role = null): JsonResponse
+    {
+        abort_unless(StaffAccess::owner($request->user()), 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:64', Rule::unique('staff_roles', 'name')->ignore($role)],
+            'description' => ['nullable', 'string', 'max:240'],
+            'permissions' => ['present', 'array', 'max:'.count(StaffAccess::LABELS)],
+            'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(StaffAccess::LABELS))],
+        ]);
+        StaffAccess::validateDependencies($data['permissions']);
+
+        $id = DB::transaction(function () use ($request, $role, $data) {
+            $record = ['name' => $data['name'], 'description' => $data['description'] ?? '', 'updated_at' => now()];
+            if ($role === null) {
+                $id = DB::table('staff_roles')->insertGetId([...$record, 'created_at' => now()]);
+            } else {
+                abort_unless(DB::table('staff_roles')->lockForUpdate()->find($role), 404);
+                $id = $role;
+                DB::table('staff_roles')->where('id', $id)->update($record);
+                DB::table('staff_role_permissions')->where('staff_role_id', $id)->delete();
+            }
+            if ($data['permissions'] !== []) {
+                DB::table('staff_role_permissions')->insert(array_map(
+                    fn ($permission) => ['staff_role_id' => $id, 'permission' => $permission], $data['permissions'],
+                ));
+            }
+            ModerationLog::record($request->user(), $role === null ? 'staff_role.create' : 'staff_role.update',
+                null, ['name' => $record['name'], 'permissions' => $data['permissions']], 'staff_role', $id);
+
+            return $id;
+        });
+
+        return response()->json(['id' => $id], $role === null ? 201 : 200);
+    }
+
+    public function delete(Request $request, int $role): JsonResponse
+    {
+        abort_unless(StaffAccess::owner($request->user()), 403);
+        DB::transaction(function () use ($request, $role) {
+            $record = DB::table('staff_roles')->lockForUpdate()->find($role);
+            abort_unless($record, 404);
+            $affected = DB::table('staff_role_users')->where('staff_role_id', $role)->count();
+            DB::table('staff_roles')->where('id', $role)->delete();
+            ModerationLog::record($request->user(), 'staff_role.delete', null,
+                ['name' => $record->name, 'affected' => $affected], 'staff_role', $role);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function assign(Request $request, User $user): JsonResponse
+    {
+        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_if(StaffAccess::owner($user), 422, 'Роли владельца не меняются.');
+        $data = $request->validate([
+            'role_ids' => ['present', 'array', 'max:100'],
+            'role_ids.*' => ['required', 'integer', 'distinct'],
+            'roles_only' => ['required', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($request, $user, $data) {
+            User::query()->lockForUpdate()->findOrFail($user->id);
+            $ids = DB::table('staff_roles')->whereIn('id', $data['role_ids'])->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($ids->count() !== count($data['role_ids'])) {
+                throw ValidationException::withMessages(['role_ids' => 'Одна из ролей удалена. Обновите список.']);
+            }
+
+            $assignments = DB::table('staff_role_users')->where('user_id', $user->id);
+            $before = $assignments->pluck('staff_role_id')->all();
+            $assignments->delete();
+            if ($ids->isNotEmpty()) {
+                DB::table('staff_role_users')->insert($ids->map(
+                    fn ($id) => ['staff_role_id' => $id, 'user_id' => $user->id],
+                )->all());
+            }
+            $marker = ['user_id' => $user->id, 'permission' => StaffAccess::ROLES_ONLY];
+            if ($data['roles_only']) {
+                DB::table('staff_permissions')->insertOrIgnore($marker);
+            } else {
+                DB::table('staff_permissions')->where($marker)->delete();
+            }
+
+            ModerationLog::record($request->user(), 'staff_role.assign', $user->id,
+                ['from' => $before, 'to' => $ids->all(), 'roles_only' => $data['roles_only']]);
+        });
+
+        return response()->json(['permissions' => StaffAccess::permissions($user)]);
+    }
+}

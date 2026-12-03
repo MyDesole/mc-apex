@@ -9,6 +9,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 import { gameServerApi } from '@/services/core/gameServer.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
+import { useAuthStore } from '@/stores/core/auth.js'
+
+const auth = useAuthStore()
+const ownerAccess = computed(() => !auth.user?.staff_access || auth.user.staff_access.owner)
+const can = (key) => ownerAccess.value || auth.user.staff_access.permissions.includes(key)
 
 const status = ref(null)
 const log = ref('')
@@ -208,7 +213,7 @@ async function loadConsole() {
 
 async function refresh() {
   busy.value = 'refresh'
-  await Promise.all([loadStatus(), loadConsole()])
+  await Promise.all([loadStatus(), ...(ownerAccess.value ? [loadConsole()] : [])])
   busy.value = ''
 }
 
@@ -320,12 +325,11 @@ function toggleLive() {
 
 onMounted(async () => {
   await refresh()
-  if (live.value) timer = setInterval(loadConsole, 5000)
+  if (ownerAccess.value && live.value) timer = setInterval(loadConsole, 5000)
   loadMetrics()
   metricsTimer = setInterval(loadMetrics, 20000)
-  await loadPlugins()
-  await loadArchives()
-  await loadStartCommand()
+  if (can('server-plugins')) await loadPlugins()
+  if (ownerAccess.value) await Promise.all([loadArchives(), loadStartCommand()])
 })
 
 onUnmounted(() => {
@@ -347,13 +351,13 @@ onUnmounted(() => {
         <button type="button" class="srv-btn" :disabled="busy === 'refresh'" @click="refresh">
           <AppIcon icon="sparkles" :size="14" /> Обновить
         </button>
-        <button type="button" class="srv-btn srv-btn--main" :disabled="!!busy || !canStart" @click="start">
+        <button v-if="can('server-start')" type="button" class="srv-btn srv-btn--main" :disabled="!!busy || !canStart" @click="start">
           Запустить
         </button>
-        <button type="button" class="srv-btn srv-btn--warn" :disabled="!!busy || !canStop" @click="restart">
+        <button v-if="can('server-restart')" type="button" class="srv-btn srv-btn--warn" :disabled="!!busy || !canStop" @click="restart">
           <AppIcon icon="bolt" :size="14" /> Перезапустить
         </button>
-        <button type="button" class="srv-btn srv-btn--bad" :disabled="!!busy || !canStop" @click="stop">
+        <button v-if="can('server-stop')" type="button" class="srv-btn srv-btn--bad" :disabled="!!busy || !canStop" @click="stop">
           Остановить
         </button>
       </div>
@@ -370,7 +374,7 @@ onUnmounted(() => {
           <span>Состояние</span>
           <b>{{ status.running ? 'работает' : 'остановлен' }}</b>
           <small v-if="status.running">pid {{ status.pid }} · аптайм {{ status.uptime }}</small>
-          <small v-else>нажмите «Запустить»</small>
+          <small v-else-if="can('server-start')">нажмите «Запустить»</small>
         </div>
 
         <div class="srv-card">
@@ -379,6 +383,7 @@ onUnmounted(() => {
           <small v-if="exactPlayers && exactPlayers.max">из {{ exactPlayers.max }} · точно</small>
           <small v-else>по журналу входа</small>
           <button
+              v-if="can('server-players')"
               type="button"
               class="srv-btn srv-btn--sm"
               :disabled="busy === 'players' || !status.running"
@@ -414,7 +419,7 @@ onUnmounted(() => {
           <small>нагрузка {{ status.load }}</small>
         </div>
 
-        <div v-if="metrics?.names?.length" class="srv-card srv-card--wide">
+        <div v-if="can('server-players') && metrics?.names?.length" class="srv-card srv-card--wide">
           <span>Кто в игре</span>
           <div class="srv-chips">
             <i v-for="n in metrics.names" :key="n">{{ n }}</i>
@@ -429,7 +434,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Консоль -->
-      <section class="srv-block">
+      <section v-if="ownerAccess" class="srv-block">
         <header class="srv-block__head">
           <h3>Консоль</h3>
 
@@ -471,7 +476,7 @@ onUnmounted(() => {
       </section>
 
       <!-- Обновления -->
-      <section class="srv-block">
+      <section v-if="ownerAccess" class="srv-block">
         <header class="srv-block__head">
           <h3>Загрузка обновлений</h3>
         </header>
@@ -496,7 +501,7 @@ onUnmounted(() => {
       </section>
 
       <!-- Плагины -->
-      <section class="srv-block">
+      <section v-if="can('server-plugins')" class="srv-block">
         <header class="srv-block__head">
           <h3>Плагины <small class="srv-count">{{ plugins.length }}</small></h3>
           <div class="srv-block__tools">
@@ -517,7 +522,7 @@ onUnmounted(() => {
 
 
       <!-- Архивы сервера -->
-      <section class="srv-block">
+      <section v-if="ownerAccess" class="srv-block">
         <header class="srv-block__head">
           <h3>Архивы сервера</h3>
           <button type="button" class="srv-btn srv-btn--sm" @click="loadArchives">Обновить</button>
@@ -565,7 +570,7 @@ onUnmounted(() => {
       </section>
 
       <!-- Команда запуска -->
-      <section class="srv-block">
+      <section v-if="ownerAccess" class="srv-block">
         <header class="srv-block__head">
           <h3>Команда запуска</h3>
 

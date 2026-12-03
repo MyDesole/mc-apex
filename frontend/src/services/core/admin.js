@@ -4,8 +4,17 @@ export const adminApi = {
     staffPermissions(params = {}) {
         return api.get('/admin/staff-permissions', { params })
     },
-    updateStaffPermissions(id, permissions) {
-        return api.put('/admin/staff-permissions/' + id, { permissions })
+    staffRoles() {
+        return api.get('/admin/staff-roles')
+    },
+    saveStaffRole(id, role) {
+        return id ? api.put('/admin/staff-roles/' + id, role) : api.post('/admin/staff-roles', role)
+    },
+    deleteStaffRole(id) {
+        return api.delete('/admin/staff-roles/' + id)
+    },
+    assignStaffRoles(id, assignment) {
+        return api.put('/admin/staff-roles/users/' + id, assignment)
     },
 
     // Дашборд, счётчики меню, досье

@@ -130,7 +130,7 @@ const SECTIONS = [
   {
     title: 'Сайт',
     items: [
-      { key: 'staff-permissions', label: 'Права доступа', icon: 'shield', component: AdminStaffPermissions },
+      { key: 'staff-permissions', label: 'Роли и доступ', icon: 'shield', component: AdminStaffPermissions },
       { key: 'home', label: 'Главная и настройки', icon: 'globe', component: AdminHome, adminOnly: true },
     ],
   },
@@ -142,6 +142,7 @@ const canSee = (item) => {
     if (item.key === 'testers') {
       return ['testers', 'tester-roster', 'tester-calendar', 'tester-rates', 'tester-payouts'].some((key) => access.value.permissions.includes(key))
     }
+    if (item.key === 'server') return access.value.permissions.includes('server-status')
     return access.value.permissions.includes(item.key)
   }
   if (item.key === 'staff-permissions') return false

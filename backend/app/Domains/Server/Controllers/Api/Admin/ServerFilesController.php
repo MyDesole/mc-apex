@@ -3,6 +3,7 @@
 namespace App\Domains\Server\Controllers\Api\Admin;
 
 use App\Domains\Moderation\Models\ModerationLog;
+use App\Domains\Users\Support\StaffAccess;
 use App\Domains\Server\Services\GameServerService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -38,11 +39,16 @@ class ServerFilesController extends Controller
     }
 
     /** Кэш на 10 с: метрика шлёт команды в консоль, не дёргаем её чаще. */
-    public function metrics(): JsonResponse|Response
+    public function metrics(Request $request): JsonResponse|Response
     {
-        return $this->guard(fn () => response()->json(
-            Cache::remember('server.metrics', 10, fn () => $this->server->metrics())
-        ), 502);
+        return $this->guard(function () use ($request) {
+            $metrics = Cache::remember('server.metrics', 10, fn () => $this->server->metrics());
+            if (StaffAccess::enabled() && ! StaffAccess::allows($request->user(), 'server-players')) {
+                unset($metrics['names']);
+            }
+
+            return response()->json($metrics);
+        }, 502);
     }
 
     public function pluginsState(): JsonResponse|Response

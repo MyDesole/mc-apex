@@ -1109,6 +1109,13 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('role:admin')->prefix('admin')->group(function () {
+        $staffRoles = \App\Domains\Users\Controllers\Api\Admin\StaffRoleController::class;
+        Route::get('/staff-roles', [$staffRoles, 'index']);
+        Route::post('/staff-roles', [$staffRoles, 'save']);
+        Route::put('/staff-roles/{role}', [$staffRoles, 'save'])->whereNumber('role');
+        Route::delete('/staff-roles/{role}', [$staffRoles, 'delete'])->whereNumber('role');
+        Route::put('/staff-roles/users/{user}', [$staffRoles, 'assign'])->whereNumber('user');
+
         Route::get('/staff-permissions', [\App\Domains\Users\Controllers\Api\Admin\StaffPermissionController::class, 'index']);
         Route::put('/staff-permissions/{user}', [\App\Domains\Users\Controllers\Api\Admin\StaffPermissionController::class, 'update'])->whereNumber('user');
 

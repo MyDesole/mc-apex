@@ -6,12 +6,19 @@ use App\Domains\Users\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class StaffAccess
 {
     // Null rules and routes not listed here are owner-only. Never delegate
     // account recovery, role changes, server shell or server file access.
     public const LABELS = [
+        'server-status' => 'Смотреть состояние сервера и метрики',
+        'server-players' => 'Смотреть список игроков онлайн',
+        'server-plugins' => 'Смотреть список и состояние плагинов',
+        'server-start' => 'Запускать сервер',
+        'server-stop' => 'Останавливать сервер',
+        'server-restart' => 'Перезапускать сервер',
         'dashboard' => 'Дашборд',
         'support' => 'Поддержка',
         'reports' => 'Жалобы',
@@ -50,10 +57,16 @@ final class StaffAccess
     public const GROUPS = [
         'admin' => ['title' => 'Админка', 'keys' => ['dashboard', 'support', 'reports', 'log', 'appeals', 'verification', 'referrals', 'forum', 'comments', 'events', 'news', 'project', 'tournaments', 'clans', 'shop', 'achievements']],
         'tiers' => ['title' => 'Тир-тесты', 'keys' => ['tier-conduct', 'testers', 'tester-events', 'tester-chat', 'tester-assign', 'tester-roster', 'tester-calendar', 'tester-blocks', 'tester-rates', 'tester-rates-edit', 'tester-payouts', 'tester-payouts-manage']],
+        'server' => ['title' => 'Игровой сервер', 'keys' => ['server-status', 'server-players', 'server-plugins', 'server-start', 'server-stop', 'server-restart']],
         'bridge' => ['title' => 'Бридж-тесты', 'keys' => ['bridge-queue', 'bridge-assess', 'bridge-history', 'bridge-ranks', 'bridge-catalog']],
     ];
 
     public const REQUIRES = [
+        'server-players' => 'server-status',
+        'server-plugins' => 'server-status',
+        'server-start' => 'server-status',
+        'server-stop' => 'server-status',
+        'server-restart' => 'server-status',
         'tester-events' => 'testers',
         'tester-chat' => 'testers',
         'tester-assign' => 'testers',
@@ -64,6 +77,8 @@ final class StaffAccess
     ];
 
     public const CUSTOM = '@custom';
+
+    public const ROLES_ONLY = '@roles-only';
 
     private const DEFAULTS = [
         'tester' => ['tier-conduct'],
@@ -83,8 +98,31 @@ final class StaffAccess
 
     public static function permissions(User $user): array
     {
-        return self::effective($user, DB::table('staff_permissions')->where('user_id', $user->id)
-            ->orderBy('permission')->pluck('permission')->all());
+        if (self::owner($user)) {
+            return array_keys(self::LABELS);
+        }
+
+        $stored = DB::table('staff_permissions')->where('user_id', $user->id)->pluck('permission')->all();
+        $roles = self::rolePermissionQuery()->where('staff_role_users.user_id', $user->id)
+            ->pluck('staff_role_permissions.permission')->all();
+
+        return self::effective($user, $stored, $roles);
+    }
+
+    public static function rolePermissionQuery(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('staff_role_users')->join('staff_role_permissions', 'staff_role_permissions.staff_role_id', '=', 'staff_role_users.staff_role_id');
+    }
+
+    public static function validateDependencies(array $permissions): void
+    {
+        foreach (self::REQUIRES as $permission => $dependency) {
+            if (in_array($permission, $permissions, true) && ! in_array($dependency, $permissions, true)) {
+                throw ValidationException::withMessages([
+                    'permissions' => self::LABELS[$permission].'. Сначала включите «'.self::LABELS[$dependency].'».',
+                ]);
+            }
+        }
     }
 
     public static function allows(User $user, string $permission): bool
@@ -92,7 +130,14 @@ final class StaffAccess
         return self::owner($user) || in_array($permission, self::permissions($user), true);
     }
 
-    public static function effective(User $user, array $stored): array
+    public static function effective(User $user, array $stored, array $roles = []): array
+    {
+        $base = in_array(self::ROLES_ONLY, $stored, true) ? [] : self::basePermissions($user, $stored);
+
+        return array_values(array_intersect(array_keys(self::LABELS), [...$base, ...$roles]));
+    }
+
+    public static function basePermissions(User $user, array $stored): array
     {
         if (in_array(self::CUSTOM, $stored, true)) {
             return array_values(array_intersect($stored, array_keys(self::LABELS)));
@@ -115,7 +160,8 @@ final class StaffAccess
     public static function hasPanel(array $permissions): bool
     {
         return array_intersect($permissions, [
-            ...self::GROUPS['admin']['keys'], ...array_diff(self::GROUPS['tiers']['keys'], ['tier-conduct']),
+            ...self::GROUPS['admin']['keys'], ...self::GROUPS['server']['keys'],
+            ...array_diff(self::GROUPS['tiers']['keys'], ['tier-conduct']),
         ]) !== [];
     }
 
@@ -124,10 +170,16 @@ final class StaffAccess
         $roles = array_keys(array_filter(self::DEFAULTS, fn ($keys) => in_array($permission, $keys, true)));
         $grants = DB::table('staff_permissions')->select('user_id');
 
+        $assigned = self::rolePermissionQuery()->select('staff_role_users.user_id')
+            ->where('staff_role_permissions.permission', $permission);
+        $rolesOnly = (clone $grants)->where('permission', self::ROLES_ONLY);
+
         return $users->where(fn (Builder $staff) => $staff->where('users.id', config('dot_inbox.owner_id'))
-            ->orWhereIn('users.id', (clone $grants)->where('permission', $permission))
-            ->orWhere(fn (Builder $role) => $role->whereIn('users.role', $roles)
-                ->whereNotIn('users.id', $grants->where('permission', self::CUSTOM))));
+            ->orWhereIn('users.id', $assigned)
+            ->orWhere(fn (Builder $base) => $base->whereNotIn('users.id', $rolesOnly)
+                ->where(fn (Builder $match) => $match->whereIn('users.id', (clone $grants)->where('permission', $permission))
+                    ->orWhere(fn (Builder $role) => $role->whereIn('users.role', $roles)
+                        ->whereNotIn('users.id', $grants->where('permission', self::CUSTOM))))));
     }
 
     public static function operationalPermission(Request $request): ?string
@@ -161,6 +213,18 @@ final class StaffAccess
         $parts = explode('/', $uri);
         $permission = match ($parts[0]) {
             'dashboard', 'players' => 'dashboard',
+            'server' => match ($uri) {
+                'server/status', 'server/metrics' => 'server-status',
+                'server/players' => 'server-players',
+                'server/plugins', 'server/plugins-state' => 'server-plugins',
+                'server/{action}' => match ($request->route('action')) {
+                    'start' => 'server-start',
+                    'stop' => 'server-stop',
+                    'restart' => 'server-restart',
+                    default => null,
+                },
+                default => null,
+            },
             'counters' => null,
             'moderation-log' => 'log',
             'tier-test-appeals' => 'appeals',
