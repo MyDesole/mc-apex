@@ -179,16 +179,12 @@ watch([open, world], () => {
 })
 
 
-// Мир занимает весь экран: прокрутку страницы убираем, пока он открыт
-document.documentElement.style.overflow = 'hidden'
-
 onMounted(() => {
   load()
   timer = setInterval(load, 60000)
 })
 
 onBeforeUnmount(() => {
-  document.documentElement.style.overflow = ''
   clearInterval(timer)
   clearTimeout(enterTimer)
 })

@@ -3,6 +3,7 @@
 namespace App\Domains\Achievements\Services;
 
 use App\Domains\Achievements\Models\Achievement;
+use App\Domains\Achievements\Models\UserAchievement;
 use App\Domains\Wallet\Models\CoinTransaction;
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\AbortsWithMessage;
@@ -176,13 +177,14 @@ class AchievementService
         $achievement = Achievement::byCode($code);
         if (!$achievement) return false;
 
-        if ($user->achievements()->where('achievement_id', $achievement->id)->exists()) {
+        $award = UserAchievement::query()->createOrFirst(
+            ['user_id' => $user->id, 'achievement_id' => $achievement->id],
+            ['earned_at' => now()],
+        );
+
+        if (! $award->wasRecentlyCreated) {
             return false;
         }
-
-        $user->achievements()->attach($achievement->id, [
-            'earned_at' => now(),
-        ]);
 
         // Награда в ApexCoin за ачивку (идемпотентно на стороне CoinService)
         \App\Domains\Wallet\Services\RewardService::forAchievement($user, $achievement);
@@ -216,6 +218,13 @@ class AchievementService
                 ],
             ],
         );
+    }
+
+    public static function checkClan(int $clanId): void
+    {
+        User::query()->whereHas('clanMember', fn ($query) => $query->where('clan_id', $clanId))
+            ->with('clanMember.clan')
+            ->eachById(fn (User $user) => self::check($user, ['clan']));
     }
 
     /**

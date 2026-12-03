@@ -29,6 +29,10 @@ class AchievementRules
         'chat', 'shop', 'tournaments', 'minecraft', 'profile', 'top', 'bridge',
     ];
 
+    public const CLAN_SQUAD_SIZE = 10;
+
+    public const CLAN_POWER_THRESHOLD = 1000;
+
     /** Порог аспекта для «мастерских» ачивок (максимум — 20). */
     private const ASPECT_MASTER = 18;
 
@@ -89,11 +93,11 @@ class AchievementRules
 
         $clan = $member->clan;
 
-        if ($clan && (int) $clan->power >= 1000) {
+        if ($clan && (int) $clan->power >= self::CLAN_POWER_THRESHOLD) {
             $codes[] = 'clan_power_1000';
         }
 
-        if ($clan && $clan->members()->count() >= 10) {
+        if ($clan && $clan->members()->count() >= self::CLAN_SQUAD_SIZE) {
             $codes[] = 'clan_squad';
         }
 

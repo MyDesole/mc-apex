@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Domains\Achievements\Models\Achievement;
+use App\Domains\Achievements\Notifications\AchievementGrantedNotification;
+use App\Domains\Achievements\Services\AchievementRules;
 use App\Domains\Achievements\Services\AchievementService;
 use App\Domains\Activity\Observers\ActivityObserver;
 use App\Domains\Bridge\Models\UserBridgeTechnique;
@@ -26,6 +28,7 @@ use App\Domains\Forum\Models\ForumReply;
 use App\Domains\Forum\Models\ForumTopic;
 use App\Domains\Friends\Models\Friendship;
 use App\Domains\News\Models\News;
+use App\Domains\Notifications\Events\NotificationCreated;
 use App\Domains\Shop\Models\ShopItem;
 use App\Domains\Shop\Models\ShopSetting;
 use App\Domains\Shop\Models\UserInventory;
@@ -37,6 +40,9 @@ use App\Domains\Tournaments\Models\TournamentWin;
 use App\Domains\Users\Models\User;
 use App\Domains\Wallet\Models\CoinTransaction;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -156,6 +162,22 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerAchievementTriggers(): void
     {
+        Event::listen(NotificationSent::class, function (NotificationSent $event) {
+            if ($event->channel !== 'database' || ! ($event->notification instanceof AchievementGrantedNotification)) {
+                return;
+            }
+
+            $userId = $event->notifiable->getKey();
+            $name = $event->notification->achievement->name;
+
+            DB::afterCommit(fn () => rescue(fn () => NotificationCreated::dispatch($userId, [
+                'type' => 'achievement',
+                'title' => 'Получено достижение',
+                'body' => $name,
+                'url' => '/achievements',
+            ])));
+        });
+
         $check = function (?int $userId, array $groups): void {
             $user = $userId ? User::find($userId) : null;
 
@@ -164,8 +186,34 @@ class AppServiceProvider extends ServiceProvider
             }
         };
 
-        ForumTopic::created(fn (ForumTopic $topic) => $check($topic->author_id, ['forum']));
-        ForumReply::created(fn (ForumReply $reply) => $check($reply->author_id, ['forum']));
+        foreach ([ForumTopic::class, ForumReply::class] as $model) {
+            $model::created(fn ($post) => $check($post->author_id, ['forum']));
+            $model::updated(function ($post) use ($check) {
+                if ($post->wasChanged('likes_count') && $post->likes_count > $post->getOriginal('likes_count')) {
+                    $check($post->author_id, ['forum']);
+                }
+            });
+        }
+
+        ClanMember::created(function (ClanMember $member) use ($check) {
+            $clan = $member->clan;
+            if ($clan && $clan->members()->count() === AchievementRules::CLAN_SQUAD_SIZE) {
+                AchievementService::checkClan($clan->id);
+            } else {
+                $check($member->user_id, ['clan']);
+            }
+        });
+        ClanMember::updated(function (ClanMember $member) use ($check) {
+            if ($member->wasChanged('role')) {
+                $check($member->user_id, ['clan']);
+            }
+        });
+        ClanWar::updated(function (ClanWar $war) {
+            if ($war->wasChanged('winner_clan_id') && $war->winner_clan_id) {
+                AchievementService::checkClan($war->winner_clan_id);
+            }
+        });
+
         Message::created(fn (Message $message) => $check($message->user_id, ['chat']));
 
         UserInventory::created(function (UserInventory $item) use ($check) {
@@ -177,6 +225,11 @@ class AppServiceProvider extends ServiceProvider
         TournamentWin::created(fn (TournamentWin $win) => $check($win->user_id, ['tournaments']));
         ProfileRecommendation::created(fn (ProfileRecommendation $r) => $check($r->target_id, ['social']));
 
+        UserBridgeTechnique::created(function (UserBridgeTechnique $technique) use ($check) {
+            if ($technique->status === UserBridgeTechnique::STATUS_CONFIRMED) {
+                $check($technique->user_id, ['bridge']);
+            }
+        });
         UserBridgeTechnique::updated(function (UserBridgeTechnique $technique) use ($check) {
             if ($technique->wasChanged('status')) {
                 $check($technique->user_id, ['bridge']);

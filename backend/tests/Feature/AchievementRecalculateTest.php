@@ -139,11 +139,11 @@ class AchievementRecalculateTest extends TestCase
             'leader_id' => $leader->id,
         ]);
 
-        ClanMember::create([
+        ClanMember::withoutEvents(fn () => ClanMember::create([
             'clan_id' => $clan->id,
             'user_id' => $leader->id,
             'role' => 'leader',
-        ]);
+        ]));
 
         // Ни одной ачивки у игрока нет, хотя условия выполнены
         $this->assertSame(0, $leader->achievements()->count());

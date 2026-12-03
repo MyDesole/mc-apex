@@ -167,9 +167,6 @@ watch([open, world], () => {
 const badge = (place) => (place.badge ? (world.value?.badges?.[place.badge] ?? 0) : 0)
 const locked = (place) => place.id === 'personal' && world.value && !world.value.personal_unlocked
 
-// Мир занимает весь экран: прокрутку страницы убираем, пока он открыт
-document.documentElement.style.overflow = 'hidden'
-
 onMounted(() => {
   load()
   timer = setInterval(load, 60000)
@@ -178,7 +175,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(clock)
-  document.documentElement.style.overflow = ''
   clearInterval(timer)
   clearTimeout(enterTimer)
 })

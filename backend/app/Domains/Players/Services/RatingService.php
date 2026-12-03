@@ -2,6 +2,8 @@
 
 namespace App\Domains\Players\Services;
 
+use App\Domains\Achievements\Services\AchievementRules;
+use App\Domains\Achievements\Services\AchievementService;
 use App\Domains\Clan\Models\Clan;
 use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Core\Models\SiteSetting;
@@ -108,7 +110,16 @@ class RatingService
 
         foreach ($ids as $clanId) {
             $power = (int) floor(((int) ($sums[$clanId] ?? 0)) * self::CLAN_SHARE);
-            Clan::whereKey($clanId)->where('power', '!=', $power)->update(['power' => $power]);
+            $clan = Clan::whereKey($clanId)->where('power', '!=', $power);
+            $reachedThreshold = $power >= AchievementRules::CLAN_POWER_THRESHOLD
+                && (clone $clan)->where('power', '<', AchievementRules::CLAN_POWER_THRESHOLD)
+                    ->update(['power' => $power]);
+
+            if ($reachedThreshold) {
+                AchievementService::checkClan($clanId);
+            } else {
+                $clan->update(['power' => $power]);
+            }
         }
     }
 

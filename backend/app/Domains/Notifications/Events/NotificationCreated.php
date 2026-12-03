@@ -24,6 +24,11 @@ class NotificationCreated implements ShouldBroadcastNow
         ];
     }
 
+    public function broadcastWith(): array
+    {
+        return $this->payload;
+    }
+
     public function broadcastAs(): string
     {
         return 'notification.created';

@@ -8,11 +8,14 @@ use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
 use App\Domains\Forum\Models\ForumCategory;
 use App\Domains\Forum\Models\ForumTopic;
+use App\Domains\Notifications\Events\NotificationCreated;
 use App\Domains\Players\Models\PlayerAspectPvp;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Users\Models\User;
 use Database\Seeders\AchievementSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Tests\Feature\Concerns\ClanFixtures;
 use Tests\TestCase;
 
 /**
@@ -20,6 +23,7 @@ use Tests\TestCase;
  */
 class AchievementRulesTest extends TestCase
 {
+    use ClanFixtures;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -102,6 +106,60 @@ class AchievementRulesTest extends TestCase
         $third = User::factory()->create(['tier_score' => 70]);
 
         $this->assertEqualsCanonicalizing(['top_10', 'top_3'], $this->rules()->eligible($third, ['top']));
+    }
+
+    public function test_the_twenty_fifth_forum_like_grants_achievement_to_the_author(): void
+    {
+        $author = $this->user();
+        $reader = $this->user();
+        $category = ForumCategory::create(['name' => 'Общее', 'slug' => 'general']);
+        $topic = ForumTopic::create([
+            'category_id' => $category->id,
+            'author_id' => $author->id,
+            'title' => 'Тема',
+            'slug' => 'topic',
+            'body' => 'Текст',
+            'likes_count' => 24,
+        ]);
+
+        $this->assertFalse($author->hasAchievement('forum_liked_25'));
+        Event::fake([NotificationCreated::class]);
+
+        $this->actingAs($reader)->postJson("/api/forum/like/topic/{$topic->id}")
+            ->assertOk()->assertJsonPath('count', 25);
+
+        $this->assertTrue($author->hasAchievement('forum_liked_25'));
+        $this->assertFalse($reader->hasAchievement('forum_liked_25'));
+        Event::assertDispatched(NotificationCreated::class, fn ($event) =>
+            $event->userId === $author->id
+            && $event->broadcastWith()['url'] === '/achievements'
+        );
+    }
+
+    public function test_clan_achievements_are_granted_at_promotion_and_squad_size_threshold(): void
+    {
+        $leader = $this->user();
+        $clan = $this->clan($leader);
+        $player = $this->user();
+        $membership = $this->member($clan, $player);
+
+        $this->assertFalse($player->hasAchievement('clan_officer'));
+
+        $membership->update(['role' => 'officer']);
+        $this->assertTrue($player->hasAchievement('clan_officer'));
+
+        for ($i = 0; $i < 7; $i++) {
+            $this->member($clan, $this->user());
+        }
+
+        $this->assertFalse($leader->hasAchievement('clan_squad'));
+
+        $tenth = $this->user();
+        $this->member($clan, $tenth);
+
+        $this->assertTrue($leader->hasAchievement('clan_squad'));
+        $this->assertTrue($player->hasAchievement('clan_squad'));
+        $this->assertTrue($tenth->hasAchievement('clan_squad'));
     }
 
     public function test_group_check_grants_only_its_group(): void

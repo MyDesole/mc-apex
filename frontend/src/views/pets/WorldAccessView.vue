@@ -37,35 +37,39 @@ async function choose(edition) {
 }
 </script>
 <template>
- <template v-if="auth.user">
-   <component v-if="preference" :is="preference === 'classic' ? ClassicWorld : BetaWorld">
-     <template #settings>
-       <button type="button" class="world-settings-trigger" @click="settings.showModal()">Настройки мира</button>
-     </template>
-   </component>
-   <section v-else class="world-development" aria-labelledby="world-edition-title">
-     <div class="world-development__card">
-       <h1 id="world-edition-title">Выбери версию мира</h1>
-       <p>Питомцы и вещи общие для обеих версий. Версию можно сменить в настройках мира.</p>
-       <WorldEditionPicker @select="choose" />
-     </div>
+ <div class="world-access">
+   <template v-if="auth.user">
+     <component v-if="preference" :is="preference === 'classic' ? ClassicWorld : BetaWorld">
+       <template #settings>
+         <button type="button" class="world-settings-trigger" @click="settings.showModal()">Настройки мира</button>
+       </template>
+     </component>
+     <section v-else class="world-development" aria-labelledby="world-edition-title">
+       <div class="world-development__card">
+         <h1 id="world-edition-title">Выбери версию мира</h1>
+         <p>Питомцы и вещи общие для обеих версий. Версию можно сменить в настройках мира.</p>
+         <WorldEditionPicker @select="choose" />
+       </div>
+     </section>
+     <Teleport to="body">
+       <dialog ref="settings" class="world-settings" aria-labelledby="world-settings-title">
+         <header><h2 id="world-settings-title">Настройки мира</h2><button type="button" autofocus @click="settings.close()">Закрыть</button></header>
+         <WorldEditionPicker :selected="preference" @select="choose" />
+       </dialog>
+     </Teleport>
+   </template>
+   <section v-else class="world-development" aria-labelledby="world-development-title">
+    <div class="world-development__card">
+     <h1 id="world-development-title">Мир APEX</h1>
+     <p>Войдите в аккаунт, чтобы открыть карту и играть со своими питомцами.</p>
+     <RouterLink :to="{ name: 'login', query: { redirect: $route.fullPath } }">Войти <span aria-hidden="true">↗</span></RouterLink>
+    </div>
    </section>
-   <Teleport to="body">
-     <dialog ref="settings" class="world-settings" aria-labelledby="world-settings-title">
-       <header><h2 id="world-settings-title">Настройки мира</h2><button type="button" autofocus @click="settings.close()">Закрыть</button></header>
-       <WorldEditionPicker :selected="preference" @select="choose" />
-     </dialog>
-   </Teleport>
- </template>
- <section v-else class="world-development" aria-labelledby="world-development-title">
-  <div class="world-development__card">
-   <h1 id="world-development-title">Мир APEX</h1>
-   <p>Войдите в аккаунт, чтобы открыть карту и играть со своими питомцами.</p>
-   <RouterLink :to="{ name: 'login', query: { redirect: $route.fullPath } }">Войти <span aria-hidden="true">↗</span></RouterLink>
-  </div>
- </section>
+ </div>
 </template>
 <style scoped>
+:global(html:has(.world-access > .world)) { overflow: hidden; }
+
 .world-development{min-height:65dvh;display:grid;place-items:center;padding:48px 20px;background:radial-gradient(ellipse at 50% 40%,#7051ac12,transparent 65%)}
 .world-development__card{width:min(100%,620px);padding:44px;border:1px solid #9a83c42b;border-radius:14px;background:#141321}
 .world-development h1{font-size:clamp(30px,5vw,44px);line-height:1.15;letter-spacing:-1px;margin:0 0 14px;color:#f3f0fa}
