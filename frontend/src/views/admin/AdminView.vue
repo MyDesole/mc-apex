@@ -37,12 +37,15 @@ import AdminProject from '@/components/admin/AdminProject.vue'
 import AdminServer from '@/components/admin/AdminServer.vue'
 import AdminServerFiles from '@/components/admin/AdminServerFiles.vue'
 import AdminTesters from '@/components/admin/AdminTesters.vue'
+import AdminStaffPermissions from '@/components/admin/AdminStaffPermissions.vue'
+import { canAccessStaff } from '@/utils/routeAccess.js'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
 const role = computed(() => auth.user?.role)
+const access = computed(() => auth.user?.staff_access)
 const isAdmin = computed(() => ['admin', 'curator'].includes(role.value))
 
 const ROLE_LABELS = {
@@ -127,12 +130,22 @@ const SECTIONS = [
   {
     title: 'Сайт',
     items: [
+      { key: 'staff-permissions', label: 'Права доступа', icon: 'shield', component: AdminStaffPermissions },
       { key: 'home', label: 'Главная и настройки', icon: 'globe', component: AdminHome, adminOnly: true },
     ],
   },
 ]
 
 const canSee = (item) => {
+  if (access.value) {
+    if (access.value.owner) return true
+    if (item.key === 'testers') {
+      return ['testers', 'tester-blocks', 'tester-rates', 'tester-payouts'].some((key) => access.value.permissions.includes(key))
+    }
+    return access.value.permissions.includes(item.key)
+  }
+  if (item.key === 'staff-permissions') return false
+
   // Раздел с явным списком ролей виден только им
   if (item.roles) return item.roles.includes(role.value)
 
@@ -192,13 +205,15 @@ watch(tab, () => {
 })
 
 onMounted(() => {
-  if (!['moderator', 'admin', 'curator'].includes(role.value)) {
+  if (!canAccessStaff(auth.user, ['moderator', 'admin', 'curator', 'server_admin'], true)) {
     router.push('/')
     return
   }
 
-  loadCounters()
-  countersTimer = setInterval(loadCounters, 60_000)
+  if (!access.value || access.value.owner) {
+    loadCounters()
+    countersTimer = setInterval(loadCounters, 60_000)
+  }
 })
 
 onUnmounted(() => clearInterval(countersTimer))
@@ -210,7 +225,7 @@ onUnmounted(() => clearInterval(countersTimer))
     <aside class="admin-nav" :class="{ 'admin-nav--open': menuOpen }">
       <div class="admin-nav__head">
         <strong>Админ-панель</strong>
-        <span class="admin-nav__role" :class="`admin-nav__role--${role}`">{{ ROLE_LABELS[role] }}</span>
+        <span class="admin-nav__role" :class="`admin-nav__role--${role}`">{{ access?.owner ? 'Владелец' : (ROLE_LABELS[role] ?? 'Сотрудник') }}</span>
       </div>
 
       <nav>
@@ -245,7 +260,7 @@ onUnmounted(() => clearInterval(countersTimer))
 
         <h1>{{ current?.label }}</h1>
 
-        <AdminPlayerSearch class="admin-main__search" @select="openDossier" />
+        <AdminPlayerSearch v-if="!access || access.owner" class="admin-main__search" @select="openDossier" />
       </header>
 
       <TabTransition :active="tab">

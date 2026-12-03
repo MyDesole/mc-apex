@@ -7,6 +7,7 @@ use App\Domains\Players\Models\PlayerAspectBedwars;
 use App\Domains\Players\Models\PlayerAspectPvp;
 use App\Domains\Tiers\Resources\TierTestResource;
 use App\Domains\Tiers\Models\TierTest;
+use App\Domains\Tiers\Models\TierTestEvent;
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\AbortsWithMessage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -100,40 +101,84 @@ class TierTestService
 
     public function claim(TierTest $tierTest, User $tester): TierTest
     {
-        if ($tierTest->status !== 'pending') {
-            $this->abortUnprocessable('Заявка уже не в статусе ожидания.');
-        }
+        return DB::transaction(function () use ($tierTest, $tester) {
+            $tierTest = TierTest::query()->lockForUpdate()->findOrFail($tierTest->id);
 
-        if ($tierTest->claimed_by && $tierTest->claimed_by !== $tester->id) {
-            $this->abortUnprocessable('Заявку уже взял другой тестер.');
-        }
+            if ($tierTest->status !== 'pending') {
+                $this->abortUnprocessable('Заявка уже не в статусе ожидания.');
+            }
 
-        $tierTest->update([
-            'tester_id' => $tester->id,
-            'claimed_by' => $tester->id,
-            'claimed_at' => now(),
-            'status' => 'in_progress',
-        ]);
+            if ($tierTest->claimed_by && $tierTest->claimed_by !== $tester->id) {
+                $this->abortUnprocessable('Заявку уже взял другой тестер.');
+            }
 
-        return $tierTest->fresh();
+            $tierTest->update([
+                'tester_id' => $tester->id,
+                'claimed_by' => $tester->id,
+                'claimed_at' => now(),
+                'status' => 'in_progress',
+            ]);
+
+            TierTestEvent::record($tierTest, $tester, 'claimed');
+
+            return $tierTest->fresh();
+        });
     }
 
     public function unclaim(TierTest $tierTest, User $tester): TierTest
     {
-        $this->assertClaimedBy($tierTest, $tester);
+        return DB::transaction(function () use ($tierTest, $tester) {
+            $tierTest = TierTest::query()->lockForUpdate()->findOrFail($tierTest->id);
 
-        if ($tierTest->status !== 'in_progress') {
-            $this->abortUnprocessable('Заявка уже не в работе.');
-        }
+            $this->assertClaimedBy($tierTest, $tester);
 
-        $tierTest->update([
-            'claimed_by' => null,
-            'claimed_at' => null,
-            'tester_id' => null,
-            'status' => 'pending',
-        ]);
+            if ($tierTest->status !== 'in_progress') {
+                $this->abortUnprocessable('Заявка уже не в работе.');
+            }
 
-        return $tierTest->fresh();
+            $tierTest->update([
+                'claimed_by' => null,
+                'claimed_at' => null,
+                'tester_id' => null,
+                'status' => 'pending',
+            ]);
+
+            TierTestEvent::record($tierTest, $tester, 'released');
+
+            return $tierTest->fresh();
+        });
+    }
+
+    public function assignByStaff(TierTest $test, User $actor, ?User $tester): void
+    {
+        DB::transaction(function () use ($test, $actor, $tester) {
+            $test = TierTest::query()->lockForUpdate()->findOrFail($test->id);
+            if (! in_array($test->status, ['pending', 'in_progress'], true)) {
+                $this->abortUnprocessable('Менять тестера можно только в активной заявке.');
+            }
+
+            $testerId = $tester?->id;
+            if ($testerId !== null && $testerId === $test->user_id) {
+                $this->abortUnprocessable('Нельзя назначить игрока тестером своей заявки.');
+            }
+            if ($test->claimed_by === $testerId) {
+                return;
+            }
+
+            // Do not silently move a player's appointment to another tester.
+            if ($test->scheduled_at !== null) {
+                $this->abortUnprocessable('Заявка записана на время. Назначение не изменено.');
+            }
+
+            $test->update([
+                'tester_id' => $testerId,
+                'claimed_by' => $testerId,
+                'claimed_at' => $testerId === null ? null : now(),
+                'status' => $testerId === null ? 'pending' : 'in_progress',
+            ]);
+
+            TierTestEvent::record($test, $actor, $testerId === null ? 'staff_released' : 'staff_assigned', $tester?->username);
+        });
     }
 
     /* ----------------------------- Результат ----------------------------- */
@@ -154,7 +199,12 @@ class TierTestService
         $score = $this->scoreFrom($tierTest->mode, $scores);
         $tier = $this->tierFor($score);
 
-        DB::transaction(function () use ($tierTest, $scores, $score, $tier) {
+        DB::transaction(function () use ($tierTest, $tester, $scores, $score, $tier) {
+            $tierTest = TierTest::query()->lockForUpdate()->findOrFail($tierTest->id);
+            $this->assertClaimedBy($tierTest, $tester);
+            if ($tierTest->status !== 'in_progress') {
+                $this->abortUnprocessable('Заявка не в работе.');
+            }
             $tierTest->update([
                 'status' => 'completed',
                 'completed_at' => now(),
@@ -163,6 +213,8 @@ class TierTestService
                 'aspects' => $scores,
                 'notes' => $scores['notes'] ?? null,
             ]);
+
+            TierTestEvent::record($tierTest, $tester, 'completed');
 
             $this->storeAspects($tierTest->user_id, $tierTest->mode, $scores);
 
@@ -228,6 +280,8 @@ class TierTestService
                 'notes' => $notes,
             ]);
 
+            TierTestEvent::record($test, $tester, 'conducted_manually');
+
             $this->storeAspects($player->id, $mode, $aspects);
 
             $player->refresh();
@@ -253,41 +307,56 @@ class TierTestService
      */
     public function cancelByPlayer(TierTest $tierTest, User $player, ?string $reason = null): TierTest
     {
-        if ($tierTest->user_id !== $player->id) {
-            abort(403, 'Это не ваша заявка.');
-        }
+        return DB::transaction(function () use ($tierTest, $player, $reason) {
+            $tierTest = TierTest::query()->lockForUpdate()->findOrFail($tierTest->id);
 
-        if ($tierTest->status !== 'pending') {
-            $this->abortUnprocessable(
-                $tierTest->status === 'in_progress'
-                    ? 'Тест уже в работе. Отменить его может только тестер.'
-                    : 'Эту заявку уже нельзя отменить.'
-            );
-        }
+            if ($tierTest->user_id !== $player->id) {
+                abort(403, 'Это не ваша заявка.');
+            }
 
-        $tierTest->update([
-            'status' => 'cancelled',
-            'notes' => $reason,
-        ]);
+            if ($tierTest->status !== 'pending') {
+                $this->abortUnprocessable(
+                    $tierTest->status === 'in_progress'
+                        ? 'Тест уже в работе. Отменить его может только тестер.'
+                        : 'Эту заявку уже нельзя отменить.'
+                );
+            }
 
-        app(\App\Domains\Testers\Services\TesterScheduleService::class)->release($tierTest);
+            $tierTest->update([
+                'status' => 'cancelled',
+                'notes' => $reason,
+            ]);
 
-        return $tierTest->fresh();
+            app(\App\Domains\Testers\Services\TesterScheduleService::class)->release($tierTest);
+
+            TierTestEvent::record($tierTest, $player, 'cancelled_by_player');
+
+            return $tierTest->fresh();
+        });
     }
 
     public function cancel(TierTest $tierTest, User $tester, ?string $reason): TierTest
     {
-        $this->assertClaimedBy($tierTest, $tester);
+        return DB::transaction(function () use ($tierTest, $tester, $reason) {
+            $tierTest = TierTest::query()->lockForUpdate()->findOrFail($tierTest->id);
 
-        $tierTest->update([
-            'status' => 'cancelled',
-            'notes' => $reason,
-        ]);
+            $this->assertClaimedBy($tierTest, $tester);
+            if ($tierTest->status !== 'in_progress') {
+                $this->abortUnprocessable('Заявка не в работе.');
+            }
 
-        // Слот из календаря снова свободен, если время ещё не прошло
-        app(\App\Domains\Testers\Services\TesterScheduleService::class)->release($tierTest);
+            $tierTest->update([
+                'status' => 'cancelled',
+                'notes' => $reason,
+            ]);
 
-        return $tierTest->fresh();
+            // Слот из календаря снова свободен, если время ещё не прошло
+            app(\App\Domains\Testers\Services\TesterScheduleService::class)->release($tierTest);
+
+            TierTestEvent::record($tierTest, $tester, 'cancelled');
+
+            return $tierTest->fresh();
+        });
     }
 
     /* ----------------------------- Статистика ----------------------------- */

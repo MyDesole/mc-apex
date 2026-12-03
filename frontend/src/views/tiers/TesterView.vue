@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { canAccessStaff } from '@/utils/routeAccess.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { testerApi } from '@/services/tiers/tester.js'
 import { tierChatApi } from '@/services/tiers/tierChat.js'
@@ -12,7 +13,7 @@ import TabTransition from '@/components/core/TabTransition.vue'
 const auth = useAuthStore()
 
 const role = computed(() => auth.user?.role)
-const isTester = computed(() => ['tester', 'admin'].includes(role.value))
+const isTester = computed(() => canAccessStaff(auth.user, ['tester', 'admin']))
 
 const tests = ref([])
 const stats = ref(null)

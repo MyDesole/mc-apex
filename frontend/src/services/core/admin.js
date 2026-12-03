@@ -1,6 +1,13 @@
 import { api } from '@/services/core/api.js'
 
 export const adminApi = {
+    staffPermissions(params = {}) {
+        return api.get('/admin/staff-permissions', { params })
+    },
+    updateStaffPermissions(id, permissions) {
+        return api.put('/admin/staff-permissions/' + id, { permissions })
+    },
+
     // Дашборд, счётчики меню, досье
     dashboard() {
         return api.get('/admin/dashboard')

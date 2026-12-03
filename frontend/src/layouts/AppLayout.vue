@@ -9,7 +9,7 @@ import { casesApi } from '@/services/shop/cases.js'
 
 import UserName from '@/components/players/UserName.vue'
 import VerifyEmailBanner from '@/components/notifications/VerifyEmailBanner.vue'
-import { canAccessRoles } from '@/utils/routeAccess.js'
+import { canAccessStaff } from '@/utils/routeAccess.js'
 import CoinBadge from '@/components/shop/CoinBadge.vue'
 import TierTestBanner from '@/components/tiers/TierTestBanner.vue'
 import GuideCoach from '@/components/guide/GuideCoach.vue'
@@ -147,7 +147,7 @@ const STAFF_LINKS = [
   { to: '/admin', label: 'Админка', roles: ['moderator', 'admin', 'curator', 'server_admin'], icon: 'M12 2 3 6v6c0 5 3.8 9.3 9 10 5.2-.7 9-5 9-10V6l-9-4Z' },
 ]
 
-const staffLinks = computed(() => STAFF_LINKS.filter((link) => canAccessRoles(auth.user?.role, link.roles)))
+const staffLinks = computed(() => STAFF_LINKS.filter((link) => canAccessStaff(auth.user, link.roles, link.to === '/admin')))
 
 async function logout() {
   menuOpen.value = false

@@ -64,7 +64,7 @@ class TierTestController extends Controller
         ]);
 
         // уведомляем тестеров и админов
-        $testers = \App\Domains\Users\Models\User::whereIn('role', ['tester', 'admin'])->get();
+        $testers = \App\Domains\Users\Models\User::query()->eligibleTierTesters()->get();
         foreach ($testers as $tester) {
             $tester->notify(new \App\Domains\Tiers\Notifications\TierTestRequestNotification($test));
         }

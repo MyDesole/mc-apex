@@ -17,7 +17,8 @@ class RoleController extends Controller
         // Куратор выше всех: назначать куратора и менять роль куратора может только куратор
         $newRole = $request->string('role')->toString();
         abort_if(
-            ($newRole === 'curator' || $user->role === 'curator') && $request->user()->role !== 'curator',
+            ($newRole === 'curator' || $user->role === 'curator') && $request->user()->role !== 'curator'
+                && ! \App\Domains\Users\Support\StaffAccess::owner($request->user()),
             403,
             'Роль куратора выдаёт и меняет только куратор.'
         );

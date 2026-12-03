@@ -41,7 +41,9 @@ class DashboardController extends Controller
     /** Лёгкое обновление дашборда без перерисовки всего: лента событий, онлайн, состояние сервера. */
     public function live(Request $request): JsonResponse
     {
-        $isAdmin = $request->user()->isAdmin();
+        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+            : $request->user()->isAdmin();
 
         return response()->json([
             'activity' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->activity(),
@@ -53,7 +55,9 @@ class DashboardController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $isAdmin = $request->user()->isAdmin();
+        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+            : $request->user()->isAdmin();
 
         return response()->json([
             'attention' => $this->attention(),
@@ -67,7 +71,8 @@ class DashboardController extends Controller
             'growth' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->growth(),
             'totals' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->totals(),
             'system' => $isAdmin ? app(\App\Domains\Moderation\Services\SystemHealthService::class)->snapshot() : null,
-            'recent_actions' => ModerationLog::query()
+            'recent_actions' => ! $isAdmin && \App\Domains\Users\Support\StaffAccess::enabled()
+                ? [] : ModerationLog::query()
                 ->with(['actor:id,username', 'target:id,username'])
                 ->latest('created_at')
                 ->latest('id')
@@ -83,7 +88,9 @@ class DashboardController extends Controller
     /** Досье игрока: всё, что нужно модератору, на одной карточке. */
     public function dossier(Request $request, User $user, PlayerProfileService $profiles, RatingService $rating): JsonResponse
     {
-        $isAdmin = $request->user()->isAdmin();
+        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+            : $request->user()->isAdmin();
         [$position, $total] = $profiles->rankOf($user);
 
         $user->loadCount(['achievements']);
@@ -267,7 +274,7 @@ class DashboardController extends Controller
             ->pluck('total', 'tester_id');
 
         return User::query()
-            ->whereIn('role', ['tester', 'admin'])
+            ->eligibleTierTesters()
             ->get(['id', 'username', 'avatar', 'role', 'last_seen_at'])
             ->map(fn (User $u) => [
                 'id' => $u->id,

@@ -19,6 +19,7 @@ class ModerationLog extends Model
         'user.ban' => 'Бан',
         'user.unban' => 'Разбан',
         'user.warn' => 'Предупреждение',
+        'user.staff_permissions' => 'Изменение прав сотрудника',
         'user.role' => 'Смена роли',
         'user.verify' => 'Верификация',
         'user.unverify' => 'Снятие верификации',

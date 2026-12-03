@@ -129,6 +129,10 @@ class AuthService
 
         return [
             'user' => array_merge($user->toArray(), [
+                'staff_access' => \App\Domains\Users\Support\StaffAccess::enabled() ? [
+                    'owner' => \App\Domains\Users\Support\StaffAccess::owner($user),
+                    'permissions' => \App\Domains\Users\Support\StaffAccess::permissions($user),
+                ] : null,
                 'aspects' => [
                     'pvp' => $user->aspectPvp,
                     'bedwars' => $user->aspectBedwars,

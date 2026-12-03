@@ -77,6 +77,6 @@ class ForumTopicResource extends JsonResource
             return false;
         }
 
-        return $authorId === $me->id || $me->isModerator();
+        return $authorId === $me->id || $me->canModerateForum();
     }
 }

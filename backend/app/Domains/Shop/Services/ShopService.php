@@ -263,7 +263,9 @@ class ShopService
      */
     public static function ownsAllCosmetics(?User $user): bool
     {
-        return $user?->role === 'admin';
+        return \App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($user)
+            : $user?->role === 'admin';
     }
 
     /** Клан, которым руководит игрок, или null. */

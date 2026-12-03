@@ -45,7 +45,9 @@ class TierTestChatService
     {
         $role = $this->roleOf($test, $user);
 
-        abort_if($role === null && ! $user->isAdmin(), 403, 'Нет доступа к чату этой заявки.');
+        $access = \App\Domains\Users\Support\StaffAccess::class;
+        $observer = $access::enabled() ? $access::allows($user, 'testers') : $user->isAdmin();
+        abort_if($role === null && ! $observer, 403, 'Нет доступа к чату этой заявки.');
 
         return $role ?? 'observer';
     }

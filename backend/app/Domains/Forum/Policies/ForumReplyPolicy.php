@@ -12,11 +12,11 @@ class ForumReplyPolicy
 {
     public function update(User $user, ForumReply $reply): bool
     {
-        return $reply->author_id === $user->id || $user->isModerator();
+        return $reply->author_id === $user->id || $user->canModerateForum();
     }
 
     public function delete(User $user, ForumReply $reply): bool
     {
-        return $reply->author_id === $user->id || $user->isModerator();
+        return $reply->author_id === $user->id || $user->canModerateForum();
     }
 }

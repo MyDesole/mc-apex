@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import AdminTierTestHistory from './AdminTierTestHistory.vue'
+import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import { testerCabinetApi } from '@/services/testers/cabinet.js'
 import { confirm as confirmDialog, prompt as promptDialog } from '@/utils/dialog.js'
@@ -9,16 +11,21 @@ import { confirm as confirmDialog, prompt as promptDialog } from '@/utils/dialog
  * экономика (ставки и множители по тирам), глобальный календарь.
  */
 
-const TABS = [
-    ['testers', 'Тестеры'],
-    ['payouts', 'Выплаты'],
-    ['economy', 'Экономика'],
-    ['calendar', 'Календарь'],
-]
+const auth = useAuthStore()
+const can = (permission) => !auth.user?.staff_access || auth.user.staff_access.owner ||
+    auth.user.staff_access.permissions.includes(permission)
+
+const TABS = computed(() => [
+    ['history', 'История тестов', can('testers')],
+    ['testers', 'Тестеры', can('testers') || can('tester-blocks')],
+    ['payouts', 'Выплаты', can('tester-payouts')],
+    ['economy', 'Экономика', can('tester-rates')],
+    ['calendar', 'Календарь', can('testers')],
+].filter(([, , allowed]) => allowed))
 
 const TIERS = ['S+', 'S', 'A', 'B', 'C', 'D', 'E']
 
-const tab = ref('testers')
+const tab = ref(TABS.value[0]?.[0])
 const testers = ref([])
 const payouts = ref([])
 const slots = ref([])
@@ -130,6 +137,8 @@ async function load() {
     error.value = ''
 
     try {
+        if (tab.value === 'history') return
+
         if (tab.value === 'testers') {
             testers.value = (await testerCabinetApi.adminTesters()).testers ?? []
         } else if (tab.value === 'payouts') {
@@ -270,6 +279,8 @@ onMounted(load)
 
         <p v-if="loading" class="at-hint">Загрузка…</p>
 
+        <AdminTierTestHistory v-else-if="tab === 'history'" />
+
         <!-- ================= Тестеры ================= -->
         <template v-else-if="tab === 'testers'">
             <p v-if="!testers.length" class="at-hint">Нет ни одного тестера. Выдайте роль в разделе «Пользователи».</p>
@@ -285,8 +296,8 @@ onMounted(load)
                         <span><b>{{ tester.completed }}</b><small>тестов</small></span>
                         <span><b>{{ tester.avg_score || '—' }}</b><small>средний балл</small></span>
                         <span><b>{{ tester.cancelled }}</b><small>отмен</small></span>
-                        <span><b>{{ tester.earned_rub }} ₽</b><small>заработал</small></span>
-                        <span><b>{{ tester.paid_rub }} ₽</b><small>выплачено</small></span>
+                        <span v-if="tester.earned_rub !== null"><b>{{ tester.earned_rub }} ₽</b><small>заработал</small></span>
+                        <span v-if="tester.paid_rub !== null"><b>{{ tester.paid_rub }} ₽</b><small>выплачено</small></span>
                         <span v-if="tester.pending_rub"><b>{{ tester.pending_rub }} ₽</b><small>ждёт</small></span>
                     </div>
 
@@ -295,10 +306,10 @@ onMounted(load)
                             закрыт до {{ new Date(tester.blocked_until).toLocaleDateString('ru-RU') }}
                         </span>
 
-                        <button v-if="tester.blocked_until" type="button" class="at-btn" :disabled="busy" @click="unblockTester(tester)">
+                        <button v-if="tester.blocked_until && can('tester-blocks')" type="button" class="at-btn" :disabled="busy" @click="unblockTester(tester)">
                             Открыть календарь
                         </button>
-                        <button v-else type="button" class="at-btn at-btn--ghost" :disabled="busy" @click="blockTester(tester)">
+                        <button v-else-if="can('tester-blocks')" type="button" class="at-btn at-btn--ghost" :disabled="busy" @click="blockTester(tester)">
                             Закрыть календарь
                         </button>
                     </div>

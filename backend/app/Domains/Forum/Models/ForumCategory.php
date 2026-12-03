@@ -40,7 +40,7 @@ class ForumCategory extends Model
 
         return match ($this->post_policy) {
             'verified' => (bool) $user->is_verified,
-            'staff' => $user->isModerator() || $user->isTester(),
+            'staff' => $user->canModerateForum() || $user->isTester(),
             default => true,
         };
     }

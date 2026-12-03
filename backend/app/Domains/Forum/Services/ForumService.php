@@ -285,7 +285,7 @@ class ForumService
         \App\Domains\Users\Models\User $user,
         string $what = 'сообщение',
     ): void {
-        if ($authorId !== $user->id || $user->isModerator()) {
+        if ($authorId !== $user->id || $user->canModerateForum()) {
             return;
         }
 

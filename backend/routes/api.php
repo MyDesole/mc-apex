@@ -1109,12 +1109,19 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::get('/staff-permissions', [\App\Domains\Users\Controllers\Api\Admin\StaffPermissionController::class, 'index']);
+        Route::put('/staff-permissions/{user}', [\App\Domains\Users\Controllers\Api\Admin\StaffPermissionController::class, 'update'])->whereNumber('user');
+
 
         // --- ТЕСТЕРЫ: календарь, экономика, выплаты ---
         Route::prefix('testers')->group(function () {
             Route::get('/', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'index']);
             Route::get('/calendar', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'calendar']);
             Route::get('/tests', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'tests']);
+            Route::get('/tests/{tierTest}/events', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'events'])->whereNumber('tierTest');
+            Route::put('/tests/{tierTest}/assignment', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'assign'])->whereNumber('tierTest');
+            Route::get('/tests/{tierTest}/messages', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'messages'])->whereNumber('tierTest');
+
             Route::get('/settings', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'settings']);
             Route::put('/settings', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'updateSettings']);
             Route::get('/payouts', [\App\Domains\Testers\Controllers\Api\Admin\TesterController::class, 'payouts']);

@@ -25,7 +25,7 @@ class NewsController extends Controller
     {
         if (!$news->is_published) {
             $user = auth()->user();
-            if (!$user || !$user->isAdmin()) {
+            if (!$user || ! (\App\Domains\Users\Support\StaffAccess::enabled() ? \App\Domains\Users\Support\StaffAccess::allows($user, 'news') : $user->isAdmin())) {
                 abort(404);
             }
         }

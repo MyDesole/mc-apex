@@ -17,7 +17,9 @@ class EnsureFeatureEnabled
 {
     public function handle(Request $request, Closure $next, string $feature): Response
     {
-        if (! ControlService::enabled($feature) && ! $request->user()?->isAdmin()) {
+        if (! ControlService::enabled($feature) && ! (\App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+            : $request->user()?->isAdmin())) {
             $label = ControlService::FEATURES[$feature] ?? 'Эта функция';
 
             return response()->json([

@@ -9,6 +9,10 @@ use App\Domains\Testers\Services\TesterEarningsService;
 use App\Domains\Testers\Services\TesterScheduleService;
 use App\Domains\Testers\Support\TesterRates;
 use App\Domains\Tiers\Models\TierTest;
+use App\Domains\Tiers\Models\TierTestEvent;
+use App\Domains\Tiers\Models\TierTestMessage;
+use App\Domains\Tiers\Services\TierTestService;
+use App\Domains\Users\Support\StaffAccess;
 use App\Domains\Users\Models\User;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +32,9 @@ class TesterController extends Controller
     }
 
     /** Тестеры со сводкой: тесты, средний балл, заработок, блокировка. */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $testers = User::whereIn('role', ['tester', 'admin'])
+        $testers = User::query()->eligibleTierTesters()
             ->orderBy('username')
             ->get(['id', 'username', 'avatar', 'role']);
 
@@ -42,21 +46,23 @@ class TesterController extends Controller
             ->selectRaw('claimed_by, COUNT(*) as total')
             ->groupBy('claimed_by')->get()->keyBy('claimed_by');
 
-        $earned = TesterEarning::selectRaw('user_id, SUM(rub) as rub, SUM(coins) as coins')
+        $showMoney = ! StaffAccess::enabled() || StaffAccess::allows($request->user(), 'tester-payouts');
+
+        $earned = ! $showMoney ? collect() : TesterEarning::selectRaw('user_id, SUM(rub) as rub, SUM(coins) as coins')
             ->groupBy('user_id')->get()->keyBy('user_id');
 
-        $paid = TesterPayout::where('status', TesterPayout::PAID)
+        $paid = ! $showMoney ? collect() : TesterPayout::where('status', TesterPayout::PAID)
             ->selectRaw('user_id, SUM(rub) as rub, SUM(coins) as coins')
             ->groupBy('user_id')->get()->keyBy('user_id');
 
-        $pending = TesterPayout::where('status', TesterPayout::PENDING)
+        $pending = ! $showMoney ? collect() : TesterPayout::where('status', TesterPayout::PENDING)
             ->selectRaw('user_id, SUM(rub) as rub, SUM(coins) as coins')
             ->groupBy('user_id')->get()->keyBy('user_id');
 
         $profiles = TesterProfile::all()->keyBy('user_id');
 
         return response()->json([
-            'testers' => $testers->map(function (User $tester) use ($completed, $cancelled, $earned, $paid, $pending, $profiles) {
+            'testers' => $testers->map(function (User $tester) use ($completed, $cancelled, $earned, $paid, $pending, $profiles, $showMoney) {
                 $profile = $profiles[$tester->id] ?? null;
 
                 return [
@@ -66,10 +72,10 @@ class TesterController extends Controller
                     'completed' => (int) ($completed[$tester->id]->total ?? 0),
                     'avg_score' => round((float) ($completed[$tester->id]->avg_score ?? 0), 1),
                     'cancelled' => (int) ($cancelled[$tester->id]->total ?? 0),
-                    'earned_rub' => (int) ($earned[$tester->id]->rub ?? 0),
-                    'earned_coins' => (int) ($earned[$tester->id]->coins ?? 0),
-                    'paid_rub' => (int) ($paid[$tester->id]->rub ?? 0),
-                    'pending_rub' => (int) ($pending[$tester->id]->rub ?? 0),
+                    'earned_rub' => ! $showMoney ? null : (int) ($earned[$tester->id]->rub ?? 0),
+                    'earned_coins' => ! $showMoney ? null : (int) ($earned[$tester->id]->coins ?? 0),
+                    'paid_rub' => ! $showMoney ? null : (int) ($paid[$tester->id]->rub ?? 0),
+                    'pending_rub' => ! $showMoney ? null : (int) ($pending[$tester->id]->rub ?? 0),
                     'blocked_until' => $profile?->blocked_until?->toIso8601String(),
                     'blocked_reason' => $profile?->blocked_reason,
                 ];
@@ -99,8 +105,9 @@ class TesterController extends Controller
         ]);
 
         $query = TierTest::query()
-            ->with(['user:id,username', 'tester:id,username'])
-            ->orderByDesc('created_at');
+            ->select(['id', 'user_id', 'tester_id', 'claimed_by', 'claimed_at', 'mode', 'status', 'created_at', 'scheduled_at', 'completed_at', 'result_tier'])
+            ->with(['user:id,username', 'tester:id,username', 'claimer:id,username'])
+            ->orderByDesc('id');
 
         if (! empty($data['status'])) {
             $query->where('status', $data['status']);
@@ -109,10 +116,47 @@ class TesterController extends Controller
         if (! empty($data['search'])) {
             $search = '%' . $data['search'] . '%';
 
-            $query->whereHas('user', fn ($q) => $q->where('username', 'like', $search));
+            $query->where(fn ($q) => $q
+                ->whereHas('user', fn ($user) => $user->where('username', 'like', $search))
+                ->orWhereHas('tester', fn ($user) => $user->where('username', 'like', $search))
+                ->orWhereHas('claimer', fn ($user) => $user->where('username', 'like', $search)));
         }
 
         return response()->json($query->paginate(30));
+    }
+
+    public function assign(Request $request, TierTest $tierTest, TierTestService $tests): JsonResponse
+    {
+        $data = $request->validate(['tester' => ['present', 'nullable', 'string', 'max:32']]);
+        $tester = array_key_exists('tester', $data) && $data['tester'] !== null
+            ? User::query()->where('username', $data['tester'])->first() : null;
+        abort_if($data['tester'] !== null && ! $tester?->isTester(), 422, 'Аккаунт тестера не найден.');
+        $tests->assignByStaff($tierTest, $request->user(), $tester);
+
+        return response()->json(['message' => 'Назначение обновлено.']);
+    }
+
+    public function events(TierTest $tierTest): JsonResponse
+    {
+        return response()->json(TierTestEvent::query()->where('tier_test_id', $tierTest->id)
+            ->orderByDesc('id')->paginate(50, ['id', 'actor_id', 'actor_name', 'action', 'subject_name', 'created_at']));
+    }
+
+    public function messages(TierTest $tierTest): JsonResponse
+    {
+        // Read-only: do not mark messages read or collect unrelated conversations.
+        $messages = TierTestMessage::query()->where('tier_test_id', $tierTest->id)
+            ->with('user:id,username')->orderByDesc('id')
+            ->paginate(50, ['id', 'user_id', 'body', 'created_at'])
+            ->through(fn (TierTestMessage $message) => [
+                'id' => $message->id,
+                'user_id' => $message->user_id,
+                'username' => $message->user?->username,
+                'body' => $message->body,
+                'created_at' => $message->created_at?->toIso8601String(),
+            ]);
+
+        return response()->json($messages);
     }
 
     /** Экономика: ставки и множители по тирам. */

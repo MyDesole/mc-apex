@@ -63,6 +63,14 @@ export const testerCabinetApi = {
         return api.get('/admin/testers/tests', { params })
     },
 
+    adminAssignTest(testId, tester) {
+        return api.put('/admin/testers/tests/' + testId + '/assignment', { tester })
+    },
+
+    adminTestHistory(testId, kind, page) {
+        return api.get('/admin/testers/tests/' + testId + '/' + kind, { params: { page } })
+    },
+
     adminSettings() {
         return api.get('/admin/testers/settings')
     },

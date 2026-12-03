@@ -2,6 +2,7 @@
 
 namespace App\Domains\Users\Concerns;
 
+use App\Domains\Users\Support\StaffAccess;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -63,7 +64,7 @@ trait HasRoles
     /** Администратор: куратор стоит выше всех и имеет все права администратора. */
     public function isAdmin(): bool
     {
-        return in_array($this->role, ['admin', 'curator'], true);
+        return StaffAccess::owner($this) || in_array($this->role, ['admin', 'curator'], true);
     }
 
     /** Куратор: высшая роль сайта, выдаёт и снимает роли администраторов. */
@@ -74,7 +75,12 @@ trait HasRoles
 
     public function isModerator(): bool
     {
-        return in_array($this->role, self::ADMIN_PANEL_ROLES, true);
+        return StaffAccess::enabled() ? StaffAccess::owner($this) : in_array($this->role, self::ADMIN_PANEL_ROLES, true);
+    }
+
+    public function canModerateForum(): bool
+    {
+        return StaffAccess::enabled() ? StaffAccess::allows($this, 'forum') : $this->isModerator();
     }
 
     /** Администратор сервера: доступ только к панели игрового сервера. */
@@ -91,7 +97,19 @@ trait HasRoles
 
     public function isTester(): bool
     {
-        return in_array($this->role, self::TESTER_ROLES, true);
+        return StaffAccess::enabled()
+            ? StaffAccess::owner($this) || in_array($this->role, ['tester'], true)
+            : in_array($this->role, self::TESTER_ROLES, true);
+    }
+
+    public function scopeEligibleTierTesters(Builder $query): Builder
+    {
+        if (! StaffAccess::enabled()) {
+            return $query->whereIn('role', self::TESTER_ROLES);
+        }
+
+        return $query->where(fn (Builder $staff) => $staff->where('role', 'tester')
+            ->orWhere('id', config('dot_inbox.owner_id')));
     }
 
     /**
@@ -106,13 +124,17 @@ trait HasRoles
     /** Бридж-тестер: проверяет заявки на виды бриджа. */
     public function isBridgeTester(): bool
     {
-        return in_array($this->role, self::BRIDGE_TESTER_ROLES, true);
+        return StaffAccess::enabled()
+            ? StaffAccess::owner($this) || in_array($this->role, ['bridge_tester', 'bridge_curator'], true)
+            : in_array($this->role, self::BRIDGE_TESTER_ROLES, true);
     }
 
     /** Куратор бриджа: ведёт каталог видов и подвидов. */
     public function isBridgeCurator(): bool
     {
-        return in_array($this->role, self::BRIDGE_CURATOR_ROLES, true);
+        return StaffAccess::enabled()
+            ? StaffAccess::owner($this) || in_array($this->role, ['bridge_curator'], true)
+            : in_array($this->role, self::BRIDGE_CURATOR_ROLES, true);
     }
 
     /** Персонал, включая тестеров. Медийка персоналом НЕ считается. */

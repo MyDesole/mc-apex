@@ -117,13 +117,13 @@ class TesterScheduleService
         $until = now()->addDays($days)->endOfDay();
 
         return TesterSlot::query()
-            ->with('tester:id,username,avatar')
+            ->with('tester:id,username,avatar,role')
             ->where('status', TesterSlot::OPEN)
             ->where('starts_at', '>', now())
             ->where('starts_at', '<=', $until)
             ->orderBy('starts_at')
             ->get()
-            ->filter(fn (TesterSlot $slot) => $slot->tester !== null && ! $this->isBlocked($slot->tester))
+            ->filter(fn (TesterSlot $slot) => $slot->tester?->isTester() && ! $this->isBlocked($slot->tester))
             ->values();
     }
 
@@ -148,7 +148,7 @@ class TesterScheduleService
             throw new RuntimeException('Это время уже прошло.');
         }
 
-        if ($this->isBlocked($slot->tester)) {
+        if (! $slot->tester?->isTester() || $this->isBlocked($slot->tester)) {
             throw new RuntimeException('Тестер сейчас не принимает записи.');
         }
 
