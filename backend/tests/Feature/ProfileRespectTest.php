@@ -13,6 +13,28 @@ class ProfileRespectTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_weekly_top_requires_login_but_not_admin_role(): void
+    {
+        $this->getJson('/api/respects/top')->assertUnauthorized();
+
+        $owner = User::factory()->create();
+        $player = User::factory()->create(['role' => 'user']);
+
+        $this->actingAs($player)
+            ->postJson("/api/players/{$owner->id}/respects")
+            ->assertOk();
+
+        $this->getJson('/api/respects/top')
+            ->assertOk()
+            ->assertJsonPath('players.0.username', $owner->username)
+            ->assertJsonPath('players.0.respects', 1)
+            ->assertExactJsonStructure([
+                'players' => [
+                    '*' => ['id', 'username', 'avatar_url', 'tier', 'name_effect', 'name_icon', 'respects'],
+                ],
+            ]);
+    }
+
     public function test_respect_once_a_day_guests_and_top(): void
     {
         $owner = User::factory()->create();

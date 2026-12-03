@@ -108,10 +108,10 @@ Route::get('/players/{user}/showcase', [DonorShowcaseController::class, 'show'])
 Route::get('/players/{user}/guestbook', [\App\Domains\Players\Controllers\Api\ProfileBuilderController::class, 'guestbook'])
     ->whereNumber('user');
 
-// Респекты профиля и топ самых уважаемых недели — видны всем
+// Респекты профиля видны всем; топ недели доступен вошедшим игрокам.
 Route::get('/players/{user}/respects', [\App\Domains\Players\Controllers\Api\RespectController::class, 'show'])
     ->whereNumber('user');
-Route::get('/respects/top', [\App\Domains\Players\Controllers\Api\RespectController::class, 'top'])->middleware(['auth:sanctum', 'role:admin']);
+Route::get('/respects/top', [\App\Domains\Players\Controllers\Api\RespectController::class, 'top'])->middleware('auth:sanctum');
 
 // Опрос в профиле: результаты видны всем
 Route::get('/players/{user}/polls/{block}', [\App\Domains\Players\Controllers\Api\ProfileBuilderController::class, 'poll'])
