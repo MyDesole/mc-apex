@@ -429,10 +429,24 @@
   z-index: 20;
 
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+}
 
-  gap: 16px;
+.profile-header__owner-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 480px) {
+  .profile-header__owner-actions {
+    width: 100%;
+    margin-inline-start: 0;
+  }
 }
 
 .profile-header__eyebrow {
@@ -472,26 +486,6 @@
   margin: 2px 0 6px;
 }
 
-/* «Рандом»: кубик крутится, пока сервер подбирает образ */
-/* Рядом с «Настроить», а не у левого края шапки */
-.profile-header__random {
-  margin-left: auto;
-  margin-right: -8px;
-}
-
-.profile-header__build {
-  margin-right: -8px;
-}
-
-@media (max-width: 560px) {
-  /* На телефоне три кнопки — только иконки */
-  .profile-header__random,
-  .profile-header__build {
-    font-size: 0;
-    gap: 0;
-  }
-}
-
 .profile-header__random.is-rolling svg {
   animation: random-roll 0.5s linear infinite;
 }
@@ -515,7 +509,8 @@
 
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .random-note-enter-active,
@@ -3243,28 +3238,18 @@
   }
 
   .profile-header--compact .profile-header__topline {
-    justify-content: flex-end;
-    gap: 6px;
-
     margin-bottom: 10px;
   }
 
-  .profile-header--compact .profile-header__topline .profile-header__edit {
-    width: 36px;
-    min-height: 36px;
-    margin: 0;
-    padding: 0;
-
-    justify-content: center;
-    gap: 0;
-
-    font-size: 0;
+  .profile-header .profile-header__topline .profile-header__edit {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
-  .profile-header--compact .profile-header__topline .profile-header__edit svg {
+  .profile-header .profile-header__topline .profile-header__edit svg {
     display: block;
-    width: 16px;
-    height: 16px;
+    flex-shrink: 0;
   }
 
   .profile-header__compact-content {
@@ -3431,6 +3416,8 @@
 /* Действия гостя (дружба, жалоба) — справа в верхнем ряду шапки */
 .profile-header__actions {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 8px;
 

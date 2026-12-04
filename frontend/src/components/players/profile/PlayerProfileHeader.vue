@@ -5,6 +5,7 @@ import { api } from '@/services/core/api.js'
 import { tierColor } from '@/composables/players/useTier.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { shopApi } from '@/services/shop/shop.js'
+import { confirm } from '@/utils/dialog.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import ProfileEffectLayer from '@/components/players/ProfileEffectLayer.vue'
 import AvatarFrameDecor from '@/components/players/AvatarFrameDecor.vue'
@@ -102,9 +103,18 @@ const nameIconData = computed(() => nameIcon(props.user?.name_icon))
 
 const randomizing = ref(false)
 const randomMessage = ref('')
+let confirmingRandom = false
 
 async function randomize() {
-  if (randomizing.value) return
+  if (randomizing.value || confirmingRandom) return
+
+  confirmingRandom = true
+  const accepted = await confirm(
+      'Случайные предметы из доступной косметики могут заменить текущее оформление и бейджи.',
+      { title: 'Сменить оформление случайно?', confirmText: 'Перемешать' },
+  )
+  confirmingRandom = false
+  if (!accepted) return
 
   randomizing.value = true
   randomMessage.value = ''
@@ -665,46 +675,46 @@ const partEmpty = computed(() => {
       <!-- Респекты: гость даёт раз в день, хозяин видит счёт и гостей -->
       <RespectBadge v-if="user.id" :key="`respect-${user.id}`" :user="user" :editable="editable" />
 
-      <!-- Рандом: случайный образ из своих предметов -->
-      <button
-          v-if="editable"
-          class="profile-header__edit profile-header__random"
-          :class="{ 'is-rolling': randomizing }"
-          type="button"
-          :disabled="randomizing"
-          :title="randomMessage || 'Надеть случайные рамку, эффект, фон, макет и бейджи из своих'"
-          @click="randomize"
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="4" />
-          <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" />
-          <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" />
-          <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" />
-          <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" />
-          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-        </svg>
-        Рандом
-      </button>
+      <div v-if="editable" class="profile-header__owner-actions">
+        <!-- Рандом: случайный образ из своих предметов -->
+        <button
+            class="profile-header__edit profile-header__random"
+            :class="{ 'is-rolling': randomizing }"
+            type="button"
+            :disabled="randomizing"
+            :title="randomMessage || 'Надеть случайные рамку, эффект, фон, макет и бейджи из своих'"
+            @click="randomize"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" />
+            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" />
+            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" />
+            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+          </svg>
+          Рандом
+        </button>
 
-      <!-- Студия: всё оформление и настройки профиля в одном месте -->
-      <button
-          v-if="editable"
-          class="profile-header__edit profile-header__build"
-          type="button"
-          title="Студия профиля: блоки, шапка, тема, данные профиля"
-          @click="emit('build')"
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="9" rx="1.5" />
-          <rect x="14" y="3" width="7" height="5" rx="1.5" />
-          <rect x="14" y="12" width="7" height="9" rx="1.5" />
-          <rect x="3" y="16" width="7" height="5" rx="1.5" />
-        </svg>
-        Студия
-      </button>
+        <!-- Студия: всё оформление и настройки профиля в одном месте -->
+        <button
+            class="profile-header__edit profile-header__build"
+            type="button"
+            title="Студия профиля: блоки, шапка, тема, данные профиля"
+            @click="emit('build')"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          Студия
+        </button>
+      </div>
 
       <Transition name="random-note">
-        <span v-if="randomMessage" class="profile-header__random-note">{{ randomMessage }}</span>
+        <span v-if="randomMessage" class="profile-header__random-note" role="status">{{ randomMessage }}</span>
       </Transition>
 
       <!-- Действия гостя: дружба, жалоба (передаёт страница игрока) -->
