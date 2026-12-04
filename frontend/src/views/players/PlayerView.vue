@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PlayerCard from '@/components/players/PlayerCard.vue'
 import ClanBadge from '@/components/clan/ClanBadge.vue'
 import RankBadge from '@/components/players/RankBadge.vue'
@@ -12,14 +12,18 @@ import PlayerRatingBreakdown from '@/components/players/profile/PlayerRatingBrea
 import { openReport } from '@/composables/core/useReport.js'
 import ShareToChatButton from '@/components/chat/ShareToChatButton.vue'
 import { api } from '@/services/core/api.js'
+import { chatApi } from '@/services/chat/chat.js'
+import { notifyError } from '@/utils/toast.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 
 const user = ref(null)
 const aspects = ref([])
 const friendship = ref(null)
+const openingChat = ref(false)
 const rank = ref({ position: null, total: 0 })
 const rating = ref(null)
 const bridge = ref({ techniques: [], summary: {}, rank: { position: null, total: 0 } })
@@ -86,6 +90,24 @@ async function load(id) {
   }
 }
 
+async function openChat() {
+  if (openingChat.value || !user.value || isMe.value) return
+
+  const targetId = user.value.id
+  const origin = route.fullPath
+  openingChat.value = true
+  try {
+    const { conversation } = await chatApi.startDirect(targetId)
+    if (route.fullPath === origin) {
+      await router.push({ name: 'messages', params: { id: conversation.id } })
+    }
+  } catch (e) {
+    notifyError(e, 'Не удалось открыть диалог.')
+  } finally {
+    openingChat.value = false
+  }
+}
+
 function onFriendshipUpdate(state) {
   friendship.value = state
 }
@@ -145,27 +167,31 @@ watch(
         <PlayerSeasons v-else-if="block.type === 'seasons'" :user-id="user.id" title-class="block-title" />
       </template>
 
-      <!-- Профиль из конструктора: дружба и жалоба — в шапке -->
       <template v-if="auth.isAuthenticated && !isMe" #header-actions>
-        <div class="profile-friend-actions">
-        <FriendButton
-            :user-id="user.id"
-            :friendship="friendship"
-            @update="onFriendshipUpdate"
-        />
-        <ShareToChatButton :path="`/players/${user.id}`" />
-        <button
-            type="button"
-            class="profile-header-report"
-            title="Пожаловаться на игрока"
-            aria-label="Пожаловаться на игрока"
-            @click="openReport({ type: 'user', id: user.id, name: user.username })"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 22V4" />
-            <path d="M4 4h13l-2 4 2 4H4" />
-          </svg>
-        </button>
+        <div class="profile-friend-actions" role="group" aria-label="Действия с профилем">
+          <button
+              type="button"
+              class="profile-header-message"
+              :disabled="openingChat"
+              :aria-busy="openingChat"
+              @click="openChat"
+          >
+            Написать
+          </button>
+          <FriendButton
+              :user-id="user.id"
+              :friendship="friendship"
+              @update="onFriendshipUpdate"
+          />
+          <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" />
+          <button
+              type="button"
+              class="profile-header-report"
+              title="Пожаловаться на игрока"
+              @click="openReport({ type: 'user', id: user.id, name: user.username })"
+          >
+            Пожаловаться
+          </button>
         </div>
       </template>
     </PlayerCard>
@@ -203,32 +229,10 @@ watch(
 
         <PlayerSeasons v-if="!isStaff" :user-id="user.id" />
 
-        <section v-if="auth.isAuthenticated && !isMe" class="fact">
-          <h3 class="block-title">Дружба</h3>
-          <div class="fact__actions">
-            <FriendButton
-                :user-id="user.id"
-                :friendship="friendship"
-                @update="onFriendshipUpdate"
-            />
-            <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" />
-          </div>
-        </section>
-
-        <!-- Свой профиль тоже можно отправить в сообщения -->
-        <section v-else-if="auth.isAuthenticated" class="fact">
+        <section v-if="auth.isAuthenticated && isMe" class="fact">
           <h3 class="block-title">Поделиться</h3>
           <ShareToChatButton :path="`/players/${user.id}`" label="Отправить в сообщения" />
         </section>
-
-        <button
-            v-if="!isMe && auth.isAuthenticated"
-            type="button"
-            class="report-link"
-            @click="openReport({ type: 'user', id: user.id, name: user.username })"
-        >
-          Пожаловаться на игрока
-        </button>
       </aside>
     </div>
 
@@ -247,24 +251,4 @@ watch(
 
 <style scoped>
 @import "@/views/players/PlayerView.css";
-
-.report-link {
-  align-self: flex-start;
-
-  padding: 0;
-
-  color: var(--text-muted);
-  background: none;
-  border: 0;
-
-  font: inherit;
-  font-size: 13px;
-
-  cursor: pointer;
-}
-
-.report-link:hover {
-  color: #fca5a5;
-  text-decoration: underline;
-}
 </style>

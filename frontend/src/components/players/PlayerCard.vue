@@ -615,7 +615,11 @@ const profileCompleteness = computed(() => {
           :bridge-techniques="bridgeTechniques"
           @edit="emit('edit')"
           @build="building = true"
-      />
+      >
+        <template v-if="$slots['header-actions']" #actions>
+          <slot name="header-actions" />
+        </template>
+      </PlayerProfileHeader>
 
       <!-- ===================================================
            PROFILE SUMMARY
