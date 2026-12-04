@@ -103,13 +103,9 @@ function closeActions() {
   actionsOpen.value = false
 }
 
-async function toggleActions() {
-  if (actionsOpen.value) {
-    closeActions()
-    return
-  }
-
-  const trigger = actionsTrigger.value.getBoundingClientRect()
+function positionActions() {
+  const trigger = actionsTrigger.value?.getBoundingClientRect()
+  if (!trigger) return
   const viewport = window.visualViewport
   const leftEdge = viewport?.offsetLeft ?? 0
   const topEdge = viewport?.offsetTop ?? 0
@@ -127,6 +123,14 @@ async function toggleActions() {
     width: `${width}px`,
     maxHeight: `${Math.max(0, openAbove ? above : below)}px`,
   }
+}
+
+async function toggleActions() {
+  if (actionsOpen.value) {
+    dismissActions()
+    return
+  }
+  positionActions()
   actionsOpen.value = true
   await nextTick()
   actionsPanel.value?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
@@ -145,11 +149,11 @@ function onActionsFocusout(event) {
 
 watch(actionsOpen, (open, _, onCleanup) => {
   if (!open) return
-  window.addEventListener('resize', closeActions)
-  window.addEventListener('scroll', closeActions, { passive: true })
+  window.addEventListener('resize', positionActions)
+  window.addEventListener('scroll', positionActions, { passive: true })
   onCleanup(() => {
-    window.removeEventListener('resize', closeActions)
-    window.removeEventListener('scroll', closeActions)
+    window.removeEventListener('resize', positionActions)
+    window.removeEventListener('scroll', positionActions)
   })
 })
 
