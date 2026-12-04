@@ -115,13 +115,6 @@ onMounted(loadHome)
       </template>
       <div class="home-hall__invitation"><span>Получи тир и место в рейтинге.</span><button type="button" :disabled="!auth.initialized || openingTest" @click="openTest">Пройти тир-тест <span aria-hidden="true">→</span></button></div>
     </section>
-    <section class="home-frontier">
-      <div>
-        <h2>Война за хребет</h2>
-        <p>Совместные операции, борьба за районы и эксклюзивные призы недели.</p>
-      </div>
-      <RouterLink class="btn btn-primary" to="/frontier">Открыть кампанию</RouterLink>
-    </section>
     <HomeForumPanel />
     <section v-if="topClans.length" class="home-hall home-hall--clans" aria-labelledby="clans-title"><header class="home-hall__head"><div><h2 id="clans-title">Топ кланов</h2></div><RouterLink to="/clans" class="home-hall__all">Все кланы <span aria-hidden="true">↗</span></RouterLink></header><ol class="home-hall__podium"><li v-for="(clan, index) in topClans" :key="clan.id" :class="`home-hall__place--${index + 1}`"><HomeHonorCard :entry="clan" :position="index + 1" clan /></li></ol><div class="home-hall__invitation"><span>Создай клан или вступи в существующий.</span><RouterLink to="/clans/create">Создать клан <span aria-hidden="true">→</span></RouterLink></div></section>
     <section v-if="visibleNews.length" class="home-news" aria-labelledby="news-title">
@@ -136,7 +129,4 @@ onMounted(loadHome)
 </template>
 <style scoped>
 @import "@/views/players/HomeView.css";
-.home-frontier{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px;border:1px solid #47524e;background:#242d2d;border-radius:8px}
-.home-frontier h2{margin:0 0 4px}
-.home-frontier p{margin:0;color:#c2c9bc}
 </style>
