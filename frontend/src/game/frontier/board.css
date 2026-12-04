@@ -1,0 +1,112 @@
+#apex-frontier{--bg:#1b2227;--surface:#242d33;--soft:#29343a;--line:#3d4a50;--ink:#f2efe9;--muted:#c0c8c7;--accent:#ead7b4;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+#apex-frontier *{box-sizing:border-box}
+#apex-frontier :is([data-panel],.af-actions,.af-status,.af-operation)[hidden]{display:none}
+#apex-frontier h1,#apex-frontier h2,#apex-frontier h3,#apex-frontier p{margin:0}
+#apex-frontier h1{font-size:clamp(23px,3.8vw,33px);letter-spacing:-.04em;line-height:1.12}
+#apex-frontier h2{font-size:22px;letter-spacing:-.025em;line-height:1.22}
+#apex-frontier h3{font-size:13px}
+#apex-frontier p{color:var(--muted)}
+#apex-frontier button,#apex-frontier input,#apex-frontier select{font:inherit;color:inherit;background:#2e383e;border:1px solid #536167;border-radius:5px;padding:5px 10px;min-height:36px}
+#apex-frontier button:hover:not(:disabled){background:#3a494e}
+#apex-frontier button:disabled{opacity:.45}
+#apex-frontier .af-primary{background:var(--accent);border-color:var(--accent);color:#322a20;font-weight:650}
+#apex-frontier .af-primary:hover:not(:disabled){background:#f2e4cc}
+#apex-frontier :is(button,input,select,summary):focus-visible{outline:2px solid #fff1cf;outline-offset:3px}
+#apex-frontier .af-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:14px 16px}
+#apex-frontier .af-head p,#apex-frontier nav span{font-size:12px;color:var(--muted)}
+#apex-frontier .af-head p{margin-top:4px}
+#apex-frontier nav{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;padding:0 8px;border-block:1px solid var(--line);background:#212a30}
+#apex-frontier nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted)}
+#apex-frontier nav button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+#apex-frontier nav span{margin-left:auto;padding:0 8px;font-variant-numeric:tabular-nums}
+#apex-frontier .af-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,.39fr)}
+#apex-frontier .af-mapcol{min-width:0}
+#apex-frontier .af-mapbar,#apex-frontier .af-legend{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:6px 12px;color:var(--muted);font-size:12px}
+#apex-frontier .af-mapbar{justify-content:space-between}
+#apex-frontier .af-mapbar button{font-size:11px;min-height:30px}
+#apex-frontier .af-mapbar button[aria-pressed=true]{border-color:#aabdae;color:#d2e7d8}
+#apex-frontier .af-map{position:relative;width:100%;aspect-ratio:1.82;min-height:282px;overflow:hidden;background:#323d42}
+#apex-frontier .af-map canvas,#apex-frontier [data-markers]{position:absolute;inset:0;width:100%;height:100%}
+#apex-frontier .af-marker{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent!important;padding:0;min-width:44px;min-height:44px;white-space:nowrap;z-index:1}
+#apex-frontier .af-marker i{display:grid;place-items:center;min-width:24px;height:24px;padding:0 3px;border:1px solid var(--region);border-radius:50%;background:#293239;color:var(--region);font-style:normal;font-size:12px;font-weight:700}
+#apex-frontier .af-marker[data-hq] i{border-radius:4px}
+#apex-frontier .af-marker b{min-width:0;background:#293239;color:#f8f3ec;font-size:11px;font-weight:550;border-radius:3px;padding:0 4px}
+#apex-frontier .af-marker[aria-pressed=true]{z-index:2}
+#apex-frontier .af-marker[aria-pressed=true] :is(i,b){background:var(--region);color:#252825}
+#apex-frontier .af-marker[aria-pressed=true] i{outline:1px solid var(--region);outline-offset:2px}
+#apex-frontier .af-swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;background:var(--region)}
+#apex-frontier .af-legend{min-height:31px;font-size:11px}
+#apex-frontier .af-tactics{min-width:0;padding:14px 12px;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+#apex-frontier .af-tactics header p{font-size:12px;margin-top:3px}
+#apex-frontier .af-status{display:grid;gap:5px;font-size:12px}
+#apex-frontier .af-status b{color:#f3e5c7;font-weight:600}
+#apex-frontier .af-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#apex-frontier .af-actions button{font-size:12px;min-width:0;padding-inline:3px}
+#apex-frontier .af-actions [data-order=claim]{grid-row:1;grid-column:1/-1}
+#apex-frontier .af-plan{border-top:1px solid var(--line);padding-top:8px}
+#apex-frontier .af-plan p{font-size:12px}
+#apex-frontier .af-order{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:5px;font-size:12px}
+#apex-frontier .af-order button{font-size:11px;min-height:26px;padding:2px 6px}
+#apex-frontier .af-operation{border-top:1px solid var(--line);padding-top:8px}
+#apex-frontier .af-operation summary{color:var(--accent);overflow-wrap:anywhere}
+#apex-frontier [data-operation-body]{display:grid;gap:7px;margin-top:8px;font-size:12px}
+#apex-frontier [data-operation-body] p{overflow-wrap:anywhere}
+#apex-frontier .af-task{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-bottom:5px}
+#apex-frontier .af-task button,#apex-frontier .af-operation button{font-size:11px;min-height:30px}
+#apex-frontier .af-task small{display:block;color:var(--muted);font-size:11px}
+#apex-frontier .af-note-box{background:#1b2227;padding:7px;display:grid;gap:4px}
+#apex-frontier .af-operation form{margin-top:0}
+#apex-frontier .af-operation form input:not([type=checkbox]){flex:1;min-width:0;width:auto}
+#apex-frontier .af-operation input[type=checkbox]{min-height:0}
+#apex-frontier .af-persona{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:6px 14px;border-top:1px solid var(--line)}
+#apex-frontier .af-persona select{font-size:12px;min-height:32px}
+#apex-frontier .af-guide-page,#apex-frontier .af-prizes{padding:16px}
+#apex-frontier .af-quickstart{display:grid;gap:12px;padding-left:22px;margin:12px 0}
+#apex-frontier .af-quickstart li::marker{font-weight:650;color:var(--accent)}
+#apex-frontier .af-quickstart li div{padding-left:3px}
+#apex-frontier .af-prizes header{margin-bottom:12px}
+#apex-frontier .af-week{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:stretch;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+#apex-frontier .af-week h3{margin-top:4px}
+#apex-frontier .af-week p{font-size:11px;margin-top:1px}
+#apex-frontier .af-days{display:grid;grid-template-columns:repeat(6,minmax(21px,.52fr)) minmax(106px,2fr);gap:3px}
+#apex-frontier .af-date,#apex-frontier .af-days button{min-width:0;padding:5px 3px;text-align:center;border-radius:4px}
+#apex-frontier .af-date{display:grid;place-items:center;min-height:36px;font-size:12px;color:var(--muted);background:#263239}
+#apex-frontier .af-date[aria-current=date]{font-weight:700;color:var(--ink);outline:1px solid #aebfb7;outline-offset:-1px}
+#apex-frontier .af-date.af-past{color:#d8e6db;background:#34443e}
+#apex-frontier .af-days button{font-size:11px;line-height:1.24;background:#33372f;border-color:#675d44;color:#f6e3bc}
+#apex-frontier .af-days button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#322a20}
+#apex-frontier .af-days button span{display:block;font-weight:650}
+#apex-frontier .af-prize-showcase{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:14px;padding-top:10px;border-top:1px solid var(--line)}
+#apex-frontier .af-prize-showcase canvas{display:block;width:100%;height:auto;background:#212a2d}
+#apex-frontier [data-prize-kind],#apex-frontier [data-prize-status]{color:var(--accent)}
+#apex-frontier [data-prize-name]{margin-top:2px}
+#apex-frontier [data-prize-summary]{margin-top:6px}
+#apex-frontier .af-report,#apex-frontier .af-panel{border-top:1px solid var(--line);padding:8px 14px}
+#apex-frontier summary{font-size:13px;color:var(--ink)}
+#apex-frontier .af-report p,#apex-frontier .af-panel p{font-size:12px;margin-top:5px}
+#apex-frontier .af-panel details{border-bottom:1px solid var(--line);padding:8px 0}
+#apex-frontier .af-panel details:last-child{border-bottom:0}
+#apex-frontier .af-row{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;border-bottom:1px solid var(--line);padding:8px 0}
+#apex-frontier .af-row:last-child{border-bottom:0}
+#apex-frontier .af-row button{flex-shrink:0;font-size:12px}
+#apex-frontier form{display:flex;align-items:end;gap:6px 8px;flex-wrap:wrap;margin-top:8px}
+#apex-frontier form label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+#apex-frontier form input{width:min(185px,100%)}
+@media(max-width:670px){
+ #apex-frontier .af-board{grid-template-columns:minmax(0,1fr)}
+ #apex-frontier .af-tactics{border-left:0;border-top:1px solid var(--line)}
+ #apex-frontier .af-marker:not([aria-pressed=true]):not([data-hq]) b{display:none}
+ #apex-frontier .af-marker b{overflow:hidden;text-overflow:ellipsis;max-width:76px}
+ #apex-frontier .af-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #apex-frontier .af-actions [data-order=claim]{grid-column:auto}
+ #apex-frontier .af-week{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:450px){
+ #apex-frontier .af-prize-showcase{grid-template-columns:minmax(0,1fr)}
+ #apex-frontier .af-prize-showcase canvas{max-width:320px}
+ #apex-frontier .af-days{grid-template-columns:repeat(6,minmax(21px,1fr)) minmax(99px,3.8fr)}
+}
+@media(pointer:coarse){#apex-frontier button,#apex-frontier .af-mapbar button,#apex-frontier .af-order button{min-height:44px}}
+
+#apex-frontier [data-sync]:empty{display:none}
+#apex-frontier [data-sync]{padding:6px 16px;color:#ffdfad}

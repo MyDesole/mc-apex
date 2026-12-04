@@ -67,3 +67,8 @@ Artisan::command('clans:freeze-inactive', function () {
     $this->info('Frozen clans: '.app(\App\Domains\Clan\Services\ClanFreezeService::class)->freezeDue());
 });
 Schedule::command('clans:freeze-inactive')->everyMinute()->withoutOverlapping();
+
+Schedule::call(fn () => app(\App\Domains\Games\Frontier\FrontierCampaign::class)->run())
+    ->everyMinute()
+    ->name('frontier:resolve')
+    ->withoutOverlapping();

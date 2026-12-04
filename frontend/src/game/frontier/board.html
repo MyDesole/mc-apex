@@ -1,0 +1,89 @@
+<div id="apex-frontier" lang="ru">
+  <p data-sync role="status"></p>
+  <header class="af-head">
+    <div><h1>Война за хребет</h1><p data-day></p></div>
+    <button class="af-primary cursor-interaction" data-turn>Завершить день</button>
+  </header>
+  <nav class="af-nav" aria-label="Кампания">
+    <button data-tab="map" aria-pressed="true">Карта</button>
+    <button data-tab="ops" aria-pressed="false">Операции</button>
+    <button data-tab="squads" aria-pressed="false">Сквады</button>
+    <button data-tab="hq" aria-pressed="false">Штаб</button>
+    <button data-tab="prizes" aria-pressed="false">Призы</button>
+    <button data-tab="guide" aria-pressed="false">Как играть</button>
+    <span data-ap></span>
+  </nav>
+  <section class="af-board" data-panel="map" aria-label="Карта кампании">
+    <div class="af-mapcol">
+      <div class="af-mapbar"><span data-mapstatus></span><button data-supply aria-pressed="false">Снабжение</button></div>
+      <div class="af-map">
+        <canvas width="840" height="510" role="img" aria-label="Границы районов, дороги и линии снабжения"></canvas>
+        <div data-markers></div>
+      </div>
+      <div class="af-legend" data-legend></div>
+    </div>
+    <aside class="af-tactics" aria-label="Приказы">
+      <header><h2 data-place></h2><p data-owner></p></header>
+      <div class="af-status" data-status aria-live="polite"></div>
+      <div class="af-actions">
+        <button data-order="scout">Разведать</button>
+        <button class="af-primary" data-order="claim">Занять</button>
+        <button data-order="fort">Укрепить</button>
+      </div>
+      <details class="af-operation" data-operation open><summary data-operation-title></summary><div data-operation-body></div></details>
+      <div class="af-plan"><h3>План на день</h3><div data-plan></div></div>
+    </aside>
+  </section>
+  <section class="af-panel" data-panel="ops" aria-label="Операции" hidden>
+    <div data-op-list></div>
+  </section>
+  <section class="af-panel" data-panel="squads" aria-label="Сквады" hidden>
+    <div data-roster></div>
+    <details class="af-create">
+      <summary>Создать сквад</summary>
+      <form data-create>
+        <label>Название<input name="name" required minlength="2" maxlength="24" autocomplete="off"></label>
+        <label>Цвет<select name="color" required></select></label>
+        <button class="af-primary" type="submit">Создать</button>
+      </form>
+      <p data-form-status role="status"></p>
+    </details>
+  </section>
+  <section class="af-panel" data-panel="hq" aria-label="Штаб" hidden>
+    <details open><summary>Находки</summary><div data-findings></div></details>
+    <details><summary>Спонсорство</summary><div data-patrons></div></details>
+    <details><summary>Полевая памятка</summary><div class="af-guide">
+      <p><b>Разведка и захват.</b> Метка даёт +2 к натиску. Можно поставить оба приказа в один день.</p>
+      <p><b>Клещи.</b> Два своих подхода со снабжением дают +2. Один район отправляет отряд на одну цель за день.</p>
+      <p><b>Опорный пункт.</b> Укрепление даёт +2 к защите своего района и +1 к атакам из него. Соседнее укрепление даёт +1 к защите. Сначала выполняются разведка и укрепления.</p>
+      <p><b>Снабжение.</b> Дорога до штаба должна проходить по своей территории. Отрезанный район не даёт очки, а после двух дней переходит под нейтральный контроль.</p>
+      <p><b>Зачёт.</b> Вечером каждый связанный район даёт 1 очко, Медногорск даёт 2, Ключевая — 3. Штабы защищены. Сумма за семь дней определяет победителя.</p>
+    </div></details>
+  </section>
+  <section class="af-panel af-guide-page" data-panel="guide" aria-labelledby="af-guide-title" hidden>
+    <h2 id="af-guide-title">Как играть</h2>
+    <ol class="af-quickstart">
+      <li><div><h3>Выбери район или операцию</h3><p>На карте можно разведать цель, занять район или укрепить свою точку. В операции бери одну из свободных задач за свой сквад или помогай как доброволец.</p></div></li>
+      <li><div><h3>Собери план на день</h3><p>У каждого игрока три приказа. Разведка усиливает захват. Два подхода дают бонус за клещи. Укреплённая точка помогает соседям. Приказы исполняются каждый день в 21:00 МСК.</p></div></li>
+      <li><div><h3>Удерживай пути до штаба</h3><p>Связанные со штабом районы приносят очки каждый день. За Ключевую дают три очка, за Медногорск два, за остальные районы вне столиц по одному.</p></div></li>
+      <li><div><h3>Выиграй неделю</h3><p>В воскресенье побеждает фракция с наибольшей суммой очков. Приз получают её игроки, чей приказ был исполнен хотя бы раз за неделю. При равном счёте приз доступен участникам всех лидирующих фракций.</p></div></li>
+    </ol>
+    <button class="af-primary" data-guide-map>Перейти на карту</button>
+  </section>
+  <section class="af-panel af-prizes" data-panel="prizes" aria-labelledby="af-prizes-title" hidden>
+    <header><h2 id="af-prizes-title">Календарь призов</h2><p>Награды выдаются за победу в воскресном расчёте.</p></header>
+    <div data-calendar></div>
+    <div class="af-prize-showcase">
+      <canvas width="460" height="230" role="img" aria-label="Предпросмотр награды" data-prize-art></canvas>
+      <div>
+        <p data-prize-kind></p>
+        <h2 data-prize-name></h2>
+        <p data-prize-summary></p>
+        <p data-prize-status aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <details class="af-report"><summary data-report-title>Сводка</summary><div data-report aria-live="polite"></div></details>
+  </footer>
+</div>

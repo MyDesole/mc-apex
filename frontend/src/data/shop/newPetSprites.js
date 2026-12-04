@@ -3,6 +3,21 @@
  * Ключ совпадает с effect_value питомца в магазине.
  */
 export const NEW_PET_SPRITES = {
+    frontier_tank: {
+        palette: { k:'#28322c', d:'#4c5946', g:'#7e8d63', h:'#bec591', p:'#e0a57f', w:'#f1d5a5' },
+        rows: [
+            '....gpp.....',
+            '....g.......',
+            '..kkgkkk....',
+            '..kghhgkkk..',
+            '.kgwgwgddkk.',
+            'kghhhhhggggk',
+            'kdgggggghggk',
+            'kkddddddddkk',
+            '.kdgddgddgk.',
+            '..kkkkkkkk..',
+        ],
+    },
     hawk: {
         palette: { b: '#92400e', B: '#d97706', w: '#fef3c7', y: '#facc15', k: '#1c1917' },
         rows: [

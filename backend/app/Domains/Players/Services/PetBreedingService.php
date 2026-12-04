@@ -364,6 +364,10 @@ class PetBreedingService
                 throw new RuntimeException('Это не твой питомец.');
             }
 
+            if ($row->item->metadata['frontier_only'] ?? false) {
+                throw new RuntimeException('Награда кампании не участвует в разведении.');
+            }
+
             return $row;
         }, $ids);
     }

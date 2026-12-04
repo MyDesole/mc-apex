@@ -1358,3 +1358,24 @@ body .profile-layout--desole_signature .profile-header__tier-watermark { display
 .profile-layout--lunar_shadow .profile-header__grid,.profile-layout--lunar_shadow .profile-header__aurora,.profile-layout--lunar_shadow .profile-header__noise,.profile-layout--lunar_shadow .profile-header__peak{display:none}
 .profile-layout--lunar_shadow .side-panel{background:#191722}
 @media(max-width:600px){.profile-layout--lunar_shadow .profile-header__content{padding-top:105px;gap:23px}}
+
+.profile-layout.profile-layout--frontier_commander {
+  --layout-page: #202827;
+  --layout-accent: #d3b88a;
+  --layout-edge: #a5905a50;
+  --bg-card: #283332;
+  --border: #655e48;
+  --text: #eee8d8;
+  --text-muted: #c9c4af;
+  background: #202827;
+}
+.profile-layout--frontier_commander .profile-header {
+  background: #202b2a;
+  border-color: #9c855a;
+}
+.profile-layout--frontier_commander .profile-header__cover {
+  background:
+    repeating-linear-gradient(128deg, transparent 0 28px, #c0a47224 29px 35px, transparent 36px 62px),
+    linear-gradient(147deg,#354542 0 45%,#273432 45% 59%,#43544a 59% 68%,#242f2d 68%);
+  opacity: 1;
+}

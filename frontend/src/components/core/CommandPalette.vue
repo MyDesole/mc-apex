@@ -41,6 +41,7 @@ const PAGES = [
   { label: 'Сравнить игроков', to: '/compare', hint: 'Двое игроков бок о бок', auth: true },
   { label: 'Кланы', to: '/clans', hint: 'Рейтинг и набор' },
   { label: 'Форум', to: '/forum', hint: 'Обсуждения сообщества' },
+  { label: 'Война за хребет', to: '/frontier', hint: 'Кампания и призы' },
   { label: 'Турниры', to: '/tournaments', hint: 'Расписание и сетки' },
   { label: 'Новости', to: '/news', hint: 'Обновления проекта' },
   { label: 'Магазин', to: '/shop', hint: 'Рамки, эффекты, приоритет' },

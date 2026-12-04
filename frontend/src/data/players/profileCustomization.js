@@ -1,4 +1,5 @@
 export const AVATAR_FRAMES = [
+    { id:'frontier_commander', name:'Командир', color:'#c8ae79', gradient:'linear-gradient(145deg,#eddbab,#766243 45%,#c9b181 72%,#5f503a)', rarity:'legendary' },
     { id:'lunar_shadow', name:'Лунный венец',color:'#c3b7e5',gradient:'transparent',rarity:'epic',decor:{kind:'artwork',image:'/images/cosmetics/lunar-shadow/frame-clean-v2.webp'} },
     { id: 'default', name: 'Обычная', color: 'transparent', rarity: 'common' },
     { id: 'noctis', name: 'Затмение', color: '#b9a0e4', gradient: 'linear-gradient(135deg, #cbd0dc, #39294d, #b9a0e4)', rarity: 'legendary', decor: { kind: 'artwork', image: '/images/cosmetics/noctis/frame.webp' } },

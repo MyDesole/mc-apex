@@ -155,7 +155,8 @@ class ShopItem extends Model
     /** Админу бесплатно: вся личная косметика и стикерпаки. */
     public function isFreeForAdmin(): bool
     {
-        return $this->isPersonalCosmetic() || $this->type === self::TYPE_STICKER_PACK;
+        return ! ($this->metadata['frontier_only'] ?? false)
+            && ($this->isPersonalCosmetic() || $this->type === self::TYPE_STICKER_PACK);
     }
 
     /** Предмет для клана: покупает лидер, можно оплатить из казны. */

@@ -52,6 +52,7 @@ export function profilePet(id) {
  */
 export const PROFILE_TITLES = {
     echo_witness: { text: 'Свидетель', style: 'chrome' },
+    frontier_commander: {text:'Командир',style:'gold'},
     lunar_shadow:{text:'лунная тень',style:'lunar_shadow'},
     nether_lord: { text: 'Повелитель Незера', style: 'fire' },
     night_hunter: { text: 'Ночной охотник', style: 'shadow' },

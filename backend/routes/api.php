@@ -282,6 +282,9 @@ Route::prefix('forum')->group(function () {
     Route::get('/attachments/{attachment}/download', [ForumController::class, 'download'])->whereNumber('attachment');
 });
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/frontier', [\App\Domains\Games\Frontier\FrontierController::class, 'show'])->middleware('throttle:30,1');
+    Route::post('/frontier', [\App\Domains\Games\Frontier\FrontierController::class, 'act'])->middleware('throttle:25,1');
+
 
     Route::post('/email/verification-notification', function (Request $request) {
         if ($request->user()->hasVerifiedEmail()) {

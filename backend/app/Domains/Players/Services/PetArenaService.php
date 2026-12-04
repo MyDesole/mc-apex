@@ -45,7 +45,7 @@ class PetArenaService
         'beast' => ['cat', 'dog', 'fox', 'panda', 'capybara'],
         'light' => ['unicorn', 'fairy'],
         'wind' => ['hawk', 'cloud', 'bat', 'griffin'],
-        'earth' => ['turtle', 'mole', 'golem'],
+        'earth' => ['turtle', 'mole', 'golem', 'frontier_tank'],
     ];
 
     /** Умения стихий: название, множитель урона, особенность. */

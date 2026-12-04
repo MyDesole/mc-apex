@@ -894,7 +894,7 @@ class ShopService
             ->first();
 
         // Админу запись в инвентаре создаётся при первом надевании
-        if (! $row && self::ownsAllCosmetics($user) && $item->isPersonalCosmetic()) {
+        if (! $row && self::ownsAllCosmetics($user) && $item->isPersonalCosmetic() && $item->isFreeForAdmin()) {
             $row = UserInventory::create([
                 'user_id' => $user->id,
                 'shop_item_id' => $item->id,

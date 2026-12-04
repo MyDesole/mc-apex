@@ -88,6 +88,7 @@ const router = createRouter({
     { path: '/farm', name: 'farm', redirect: (to) => ({ name: 'world', query: { at: to.query.tab === 'personal' ? 'personal' : 'farm' } }) },
     { path: '/pets', name: 'pets', redirect: (to) => ({ name: 'world', query: { at: PET_TABS[to.query.tab] ?? 'pets' } }) },
     { path: '/pets/dungeon', name: 'dungeons', redirect: { name: 'world', query: { at: 'dungeon' } } },
+    { path: '/frontier', name: 'frontier', component: () => import('@/views/games/FrontierView.vue'), meta: { title: 'Война за хребет', auth: true } },
     { path: '/miner', name: 'miner', component: () => import('@/views/games/MinerView.vue'), meta: { title: 'Шахтёр', auth: true } },
     { path: '/auction', name: 'auction', component: () => import('@/views/shop/AuctionView.vue'), meta: { title: 'Аукцион питомцев' } },
     { path: '/wallet', name: 'wallet', component: () => import('@/views/shop/WalletView.vue'), meta: { title: 'Кошелёк', auth: true } },

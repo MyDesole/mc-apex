@@ -107,6 +107,10 @@ class PetAuctionService
             throw new RuntimeException('На аукцион выставляются только питомцы.');
         }
 
+        if ($row->item->metadata['frontier_only'] ?? false) {
+            throw new RuntimeException('Награду кампании нельзя выставить на аукцион.');
+        }
+
         if (self::onAuction($row->id)) {
             throw new RuntimeException('Этот питомец уже на аукционе.');
         }

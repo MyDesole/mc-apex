@@ -130,6 +130,7 @@ const MOBILE_SECTIONS = [
   { to: '/clans', label: 'Кланы', icon: 'M12 2 3 6v6c0 5 3.8 9.3 9 10 5.2-.7 9-5 9-10V6l-9-4Z' },
   { to: '/forum', label: 'Форум', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' },
   { to: '/tournaments', label: 'Турниры', icon: 'M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2' },
+  { to: '/frontier', label: 'Война за хребет', icon: 'M3 19 9 5l4 9 3-6 5 11H3Z' },
   { to: '/news', label: 'Новости', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
 ]
 
