@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 /**
  * Превью товара магазина: как он будет выглядеть, а не просто иконка.
  *
@@ -248,12 +249,12 @@ onMounted(async () => {
     <div v-else-if="item.type === 'profile_entrance'" class="preview__mini-profile">
       <span class="preview__mini-avatar">{{ initial }}</span>
       <span class="preview__mini-lines"><i></i><i></i></span>
-      <ProfileEntrance :entrance="value" loop />
+      <ProfileEntrance v-if="!liteMode" :entrance="value" loop />
     </div>
 
     <!-- След курсора: курсор сам рисует восьмёрку -->
     <div v-else-if="item.type === 'cursor_trail'" class="preview__trail">
-      <CursorTrail :trail="value" auto />
+      <CursorTrail v-if="!liteMode" :trail="value" auto />
     </div>
 
     <!-- Значок у ника: ник со значком -->

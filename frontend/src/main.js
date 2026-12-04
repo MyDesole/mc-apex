@@ -20,6 +20,7 @@ import './assets/nameEffects.css'
 import './assets/chatBubbles.css'
 import './assets/petTricks.css'
 import './assets/content-page.css'
+import './assets/liteMode.css'
 import './echo'
 
 import { useAuthStore } from '@/stores/core/auth.js'

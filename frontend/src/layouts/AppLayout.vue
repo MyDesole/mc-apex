@@ -1,4 +1,6 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
+import LiteModeSwitch from '@/components/core/LiteModeSwitch.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
@@ -37,6 +39,9 @@ const route = useRoute()
 const sectionBackdrop = computed(() => ({ '/duels': 'duels', '/tournaments': 'tournaments' })[route.path.replace(/\/$/, '')] ?? null)
 
 const summitFlight = ref(false)
+watch(liteMode, (enabled) => {
+  if (enabled) summitFlight.value = false
+})
 const pageTransition = computed(() => summitFlight.value ? 'summit-page' : 'page')
 const menuOpen = ref(false)
 const accountMenuRoot = ref(null)
@@ -276,10 +281,10 @@ watch(mobileMenuOpen, (open) => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--section-art': Boolean(sectionBackdrop), 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
+  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--section-art': !liteMode && Boolean(sectionBackdrop), 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
 
-    <MountainBackdrop @flight="summitFlight = $event" />
-    <SectionBackdrop v-if="sectionBackdrop" :scene="sectionBackdrop" />
+    <MountainBackdrop v-if="!liteMode" @flight="summitFlight = $event" />
+    <SectionBackdrop v-if="!liteMode && sectionBackdrop" :scene="sectionBackdrop" />
 
     <VerifyEmailBanner v-if="auth.isAuthenticated" />
 
@@ -641,6 +646,8 @@ watch(mobileMenuOpen, (open) => {
 
                   
 
+                  <LiteModeSwitch />
+
                   <button type="button" class="dropdown-item" @click="openGuide">
                     <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="9" />
@@ -784,6 +791,8 @@ watch(mobileMenuOpen, (open) => {
           </RouterLink>
         </div>
 
+        <LiteModeSwitch />
+
         <template v-if="auth.isAuthenticated">
           <div class="mobile-label">Аккаунт</div>
 
@@ -846,7 +855,7 @@ watch(mobileMenuOpen, (open) => {
         перезапускать переход всей страницы.
       -->
       <RouterView v-slot="{ Component, route }">
-        <Transition :name="pageTransition" :mode="summitFlight ? undefined : 'out-in'">
+        <Transition :css="!liteMode" :name="pageTransition" :mode="liteMode || summitFlight ? undefined : 'out-in'">
           <component :is="Component" :key="route.name" />
         </Transition>
       </RouterView>

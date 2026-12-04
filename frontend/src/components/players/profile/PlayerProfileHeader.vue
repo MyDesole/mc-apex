@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 import { computed, ref, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import { tierColor } from '@/composables/players/useTier.js'
@@ -337,7 +338,7 @@ const effectId = computed(() =>
 )
 
 const hasProfileEffect = computed(() =>
-    !!effectId.value
+    !liteMode.value && !!effectId.value
 )
 
 const profileEffectStyle = computed(() => {

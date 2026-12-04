@@ -1,0 +1,20 @@
+:root[data-lite-mode] {
+  scroll-behavior: auto !important;
+}
+
+:root[data-lite-mode] *,
+:root[data-lite-mode] *::before,
+:root[data-lite-mode] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  backdrop-filter: none !important;
+}
+
+:root[data-lite-mode] .profile-header__avatar-glow,
+:root[data-lite-mode] .profile-header__aurora,
+:root[data-lite-mode] .profile-header__noise {
+  display: none !important;
+}

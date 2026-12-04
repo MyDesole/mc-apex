@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import TierHistoryChart from '@/components/tiers/TierHistoryChart.vue'
@@ -442,8 +443,8 @@ const profileCompleteness = computed(() => {
       :style="studioStyle"
   >
     <!-- Появление профиля и след курсора: косметика для гостей профиля -->
-    <ProfileEntrance :key="`entrance-${user?.id}`" :entrance="user?.profile_entrance" />
-    <CursorTrail :key="`trail-${user?.id}-${user?.cursor_trail}`" :trail="user?.cursor_trail" />
+    <ProfileEntrance v-if="!liteMode" :key="`entrance-${user?.id}`" :entrance="user?.profile_entrance" />
+    <CursorTrail v-if="!liteMode" :key="`trail-${user?.id}-${user?.cursor_trail}`" :trail="user?.cursor_trail" />
 
     <!-- =====================================================
          КОНСТРУКТОР: шапка сверху, дальше блоки игрока

@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 /**
  * Пошаговый бой на арене: два питомца на сцене выбранной арены, здоровье,
  * ярость, статусы, пять приёмов и журнал. Сервер считает раунд, здесь —
@@ -254,7 +255,7 @@ async function forfeit() {
       </div>
 
       <span class="pb-vs" aria-hidden="true">VS</span>
-      <PetBattleEffects v-if="cue && (cue.element || cue.species)" :key="cue.id" :element="cue.element" :species="cue.species"
+      <PetBattleEffects v-if="!liteMode && cue && (cue.element || cue.species)" :key="cue.id" :element="cue.element" :species="cue.species"
         :source="cue.entry.who" :target="cue.targets[0]" :ultimate="cue.entry.move === 'ultimate'"
         :duration="cue.duration" />
 

@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 /**
  * Питомец профиля (магазин, тип profile_pet): пиксельный зверёк живёт
  * в шапке профиля. Сам решает, что делать: гуляет, стоит, засыпает,
@@ -122,7 +123,7 @@ function nextAction() {
 
 function schedule(delay = rand(900, 2200)) {
   clearTimeout(timer)
-  timer = setTimeout(nextAction, delay)
+  if (!liteMode.value) timer = setTimeout(nextAction, delay)
 }
 
 function walkTo(target, speed = 70, mode = 'walk') {
@@ -141,11 +142,13 @@ function say(text, ms = 2400) {
 }
 
 function jump() {
+  if (liteMode.value) return
   jumping.value = false
   requestAnimationFrame(() => { jumping.value = true })
 }
 
 function burstHearts(count = 5) {
+  if (liteMode.value) return
   const burst = Array.from({ length: count }, () => ({
     id: ++heartId,
     dx: `${rand(-34, 34)}px`,
@@ -176,7 +179,7 @@ function freeze() {
 
 /** Наведение: замирает под курсором, просыпается, подпрыгивает и говорит. */
 function onHover() {
-  if (!data.value || busy.value) return
+  if (liteMode.value || !data.value || busy.value) return
   freeze()
   if (state.value === 'sleep') state.value = 'idle'
 
@@ -196,7 +199,7 @@ function onHover() {
 
 /** Курсор над шапкой: стоящий питомец смотрит на него. */
 function onZoneMove(event) {
-  if (state.value !== 'idle' || busy.value || !zoneEl.value) return
+  if (liteMode.value || state.value !== 'idle' || busy.value || !zoneEl.value) return
   const rect = zoneEl.value.getBoundingClientRect()
   const cursor = ((event.clientX - rect.left) / rect.width) * 100
   facingLeft.value = cursor < x.value
@@ -350,12 +353,14 @@ async function act(action) {
     return
   }
 
-  if (action === 'pet') await scenePet()
-  if (action === 'feed') await sceneFeed()
-  if (action === 'play') await scenePlay()
+  if (!liteMode.value) {
+    if (action === 'pet') await scenePet()
+    if (action === 'feed') await sceneFeed()
+    if (action === 'play') await scenePlay()
+  }
 
   stats.value = result
-  if (result.level_up) await sceneLevelUp(result.level)
+  if (!liteMode.value && result.level_up) await sceneLevelUp(result.level)
 
   busy.value = false
   state.value = 'idle'
@@ -436,6 +441,11 @@ async function saveName() {
    ЖИЗНЕННЫЙ ЦИКЛ
    ========================================================= */
 
+watch(liteMode, (enabled) => {
+  if (enabled) freeze()
+  else if (data.value) schedule()
+})
+
 onMounted(() => {
   if (!data.value) return
 
@@ -454,7 +464,7 @@ onMounted(() => {
 
   // Голодный время от времени напоминает о себе
   moodTimer = setInterval(() => {
-    if (stats.value?.mood === 'hungry' && !busy.value && !speech.value && Math.random() < 0.5) {
+    if (!liteMode.value && stats.value?.mood === 'hungry' && !busy.value && !speech.value && Math.random() < 0.5) {
       say(['Есть хочу…', 'Покорми меня…', '*урчит животом*'][Math.floor(Math.random() * 3)])
     }
   }, 9000)

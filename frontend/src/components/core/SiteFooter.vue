@@ -1,4 +1,5 @@
 <script setup>
+import LiteModeSwitch from '@/components/core/LiteModeSwitch.vue'
 /**
  * Подвал на всех страницах: разделы, правила, соцсети и адрес сервера.
  * Раньше подвал был только на главной.
@@ -64,6 +65,7 @@ onMounted(async () => {
         <RouterLink to="/changelog">Что нового</RouterLink>
         <RouterLink to="/roadmap">Роадмап</RouterLink>
         <RouterLink to="/support">Техподдержка</RouterLink>
+        <LiteModeSwitch />
       </nav>
 
       <nav class="site-footer__col" aria-label="Сообщество">

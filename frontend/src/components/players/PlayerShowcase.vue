@@ -1,16 +1,16 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 /**
  * Витрина игрока в профиле: 3D-скин (свой или из Minecraft), ник,
  * карточка игрока и сравнение с другим игроком. В своём профиле можно
  * загрузить свой PNG-скин: сначала предпросмотр в 3D, потом сохранение.
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import MinecraftSkinViewer from '@/components/minecraft/MinecraftSkinViewer.vue'
 import PlayerCardModal from '@/components/players/PlayerCardModal.vue'
 import BrandCube from '@/components/core/BrandCube.vue'
-import { guessSkinModel, loadSkin, readSkinFile } from '@/utils/minecraftSkin.js'
+import { guessSkinModel, loadSkin, readSkinFile, renderSkinFront } from '@/utils/minecraftSkin.js'
 import DonorShowcase from '@/components/players/DonorShowcase.vue'
 import { api } from '@/services/core/api.js'
 import { useAuthStore } from '@/stores/core/auth.js'
@@ -20,6 +20,8 @@ const props = defineProps({
   rank: { type: Object, default: null },
   isMe: { type: Boolean, default: false },
 })
+
+const MinecraftSkinViewer = defineAsyncComponent(() => import('@/components/minecraft/MinecraftSkinViewer.vue'))
 
 const emit = defineEmits(['link-minecraft'])
 
@@ -59,6 +61,10 @@ watch(() => props.user?.skin_version, (v) => { version.value = v ?? null })
 
 /** На сцене — предпросмотр выбранного файла или сохранённый скин. */
 const shownSkin = computed(() => pending.value ?? skin.value)
+const flatSkin = computed(() => liteMode.value && shownSkin.value
+    ? renderSkinFront(shownSkin.value.image, { model: shownSkin.value.model, scale: 4 }).toDataURL()
+    : null,
+)
 
 /** Карточке игрока — с актуальной версией скина. */
 const cardUser = computed(() => ({ ...props.user, skin_version: version.value }))
@@ -181,8 +187,9 @@ async function copyNickname() {
         class="showcase__stage mc-backdrop"
         :class="user.skin_backdrop ? `mc-backdrop--${user.skin_backdrop}` : null"
     >
+      <img v-if="flatSkin" :src="flatSkin" alt="Скин Minecraft" width="64" height="128" class="showcase__flat-skin" />
       <MinecraftSkinViewer
-          v-if="shownSkin"
+          v-else-if="shownSkin"
           :skin="shownSkin"
           :name-tag="nickname"
       />
@@ -312,6 +319,16 @@ async function copyNickname() {
 
   /* Фон — из assets/backdrops.css: шахматка или купленная сцена */
   border-right: 1px solid var(--border);
+}
+
+.showcase__stage > .showcase__flat-skin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: auto;
+  height: 72%;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 /* 3D-модель поверх декоративных слоёв сцены */

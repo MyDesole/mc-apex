@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { loadSkin, renderSkinFront } from '@/utils/minecraftSkin.js'
 import { rankingSkin } from '@/utils/rankingSkin.js'
@@ -15,8 +16,9 @@ async function load(){
   if(!alive || !skin)return
   const flat=renderSkinFront(skin.image,{model:skin.model,scale:4})
   figure.value=flat.toDataURL()
+  if(liteMode.value)return
   const frame=await rankingSkin(skin,`${props.player.id}@${props.player.skin_version ?? 0}`)
-  if(alive && frame)figure.value=frame
+  if(alive && !liteMode.value && frame)figure.value=frame
 }
 onMounted(()=>{
   if(!('IntersectionObserver' in window)){load();return}

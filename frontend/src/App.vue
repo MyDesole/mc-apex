@@ -1,4 +1,5 @@
 <script setup>
+import { liteMode } from '@/composables/core/useLiteMode.js'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DialogHost from '@/components/core/DialogHost.vue'
 import ToastHost from '@/components/core/ToastHost.vue'
@@ -11,7 +12,7 @@ import TierChatDock from '@/components/tiers/TierChatDock.vue'
   <AppLayout />
 
   <!-- Зимнее оформление: снег и ёлочки (с середины ноября по середину марта) -->
-  <WinterDecor />
+  <WinterDecor v-if="!liteMode" />
 
   <!-- Заметный чат тестируемого с тестером, пока идёт заявка на тир-тест -->
   <TierChatDock />

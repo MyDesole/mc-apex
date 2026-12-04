@@ -117,7 +117,8 @@ class AuthService
             'aspectBedwars',
             'clanMember.clan' => fn ($q) => $q->withCount('members'),
             'achievements',
-            'tierTests',
+            // The navigation banner only checks if the user has ever submitted a test.
+            'tierTests' => fn ($q) => $q->select('id', 'user_id')->limit(1),
             'friendsList',
             'friendsOf',
             'bridgeRank',
