@@ -466,8 +466,8 @@ const profileCompleteness = computed(() => {
             @edit="emit('edit')"
             @build="building = true"
         >
-          <template v-if="$slots['header-actions']" #actions>
-            <slot name="header-actions" />
+          <template v-if="$slots['header-actions']" #actions="{ close }">
+            <slot name="header-actions" :close="close" />
           </template>
         </PlayerProfileHeader>
       </main>
@@ -616,8 +616,8 @@ const profileCompleteness = computed(() => {
           @edit="emit('edit')"
           @build="building = true"
       >
-        <template v-if="$slots['header-actions']" #actions>
-          <slot name="header-actions" />
+        <template v-if="$slots['header-actions']" #actions="{ close }">
+          <slot name="header-actions" :close="close" />
         </template>
       </PlayerProfileHeader>
 

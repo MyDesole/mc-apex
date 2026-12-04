@@ -1,10 +1,11 @@
 <script setup>
 import { liteMode } from '@/composables/core/useLiteMode.js'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { api } from '@/services/core/api.js'
 import { tierColor } from '@/composables/players/useTier.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { shopApi } from '@/services/shop/shop.js'
+import ShareToChatButton from '@/components/chat/ShareToChatButton.vue'
 import { confirm } from '@/utils/dialog.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import ProfileEffectLayer from '@/components/players/ProfileEffectLayer.vue'
@@ -91,6 +92,66 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['edit', 'build'])
+
+const actionsId = useId()
+const actionsTrigger = ref(null)
+const actionsPanel = ref(null)
+const actionsOpen = ref(false)
+const actionsStyle = ref({})
+
+function closeActions() {
+  actionsOpen.value = false
+}
+
+async function toggleActions() {
+  if (actionsOpen.value) {
+    closeActions()
+    return
+  }
+
+  const trigger = actionsTrigger.value.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const leftEdge = viewport?.offsetLeft ?? 0
+  const topEdge = viewport?.offsetTop ?? 0
+  const viewportWidth = viewport?.width ?? window.innerWidth
+  const bottomEdge = topEdge + (viewport?.height ?? window.innerHeight)
+  const width = Math.min(232, viewportWidth - 16)
+  const below = bottomEdge - trigger.bottom - 16
+  const above = trigger.top - topEdge - 16
+  const openAbove = below < 208 && above > below
+
+  actionsStyle.value = {
+    left: `${Math.max(leftEdge + 8, Math.min(trigger.right - width, leftEdge + viewportWidth - width - 8))}px`,
+    top: openAbove ? 'auto' : `${trigger.bottom + 8}px`,
+    bottom: openAbove ? `${window.innerHeight - trigger.top + 8}px` : 'auto',
+    width: `${width}px`,
+    maxHeight: `${Math.max(0, openAbove ? above : below)}px`,
+  }
+  actionsOpen.value = true
+  await nextTick()
+  actionsPanel.value?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
+}
+
+function dismissActions() {
+  closeActions()
+  actionsTrigger.value?.focus({ preventScroll: true })
+}
+
+function onActionsFocusout(event) {
+  if (event.relatedTarget && !actionsPanel.value?.contains(event.relatedTarget) && event.relatedTarget !== actionsTrigger.value) {
+    closeActions()
+  }
+}
+
+watch(actionsOpen, (open, _, onCleanup) => {
+  if (!open) return
+  window.addEventListener('resize', closeActions)
+  window.addEventListener('scroll', closeActions, { passive: true })
+  onCleanup(() => {
+    window.removeEventListener('resize', closeActions)
+    window.removeEventListener('scroll', closeActions)
+  })
+})
 
 /*
  * «Рандом» на своём профиле: сервер надевает случайные предметы из
@@ -675,52 +736,49 @@ const partEmpty = computed(() => {
       <!-- Респекты: гость даёт раз в день, хозяин видит счёт и гостей -->
       <RespectBadge v-if="user.id" :key="`respect-${user.id}`" :user="user" :editable="editable" />
 
-      <div v-if="editable" class="profile-header__owner-actions">
-        <!-- Рандом: случайный образ из своих предметов -->
-        <button
-            class="profile-header__edit profile-header__random"
-            :class="{ 'is-rolling': randomizing }"
-            type="button"
-            :disabled="randomizing"
-            :title="randomMessage || 'Надеть случайные рамку, эффект, фон, макет и бейджи из своих'"
-            @click="randomize"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" />
-            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" />
-            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" />
-            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" />
-            <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-          </svg>
-          Рандом
-        </button>
+      <button
+          v-if="editable || $slots.actions"
+          ref="actionsTrigger"
+          type="button"
+          class="profile-header__edit profile-header__menu-trigger"
+          aria-label="Действия профиля"
+          :aria-expanded="actionsOpen"
+          :aria-controls="actionsOpen ? actionsId : undefined"
+          @click="toggleActions"
+          @keydown.esc.stop.prevent="dismissActions"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.7" />
+          <circle cx="12" cy="12" r="1.7" />
+          <circle cx="19" cy="12" r="1.7" />
+        </svg>
+      </button>
 
-        <!-- Студия: всё оформление и настройки профиля в одном месте -->
-        <button
-            class="profile-header__edit profile-header__build"
-            type="button"
-            title="Студия профиля: блоки, шапка, тема, данные профиля"
-            @click="emit('build')"
+      <Teleport to="body">
+        <div v-if="actionsOpen" class="profile-actions-backdrop" aria-hidden="true" @click="dismissActions" />
+        <div
+            v-if="actionsOpen"
+            :id="actionsId"
+            ref="actionsPanel"
+            class="profile-actions-panel"
+            role="group"
+            aria-label="Действия с профилем"
+            :style="actionsStyle"
+            @keydown.esc.stop.prevent="dismissActions"
+            @focusout="onActionsFocusout"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="9" rx="1.5" />
-            <rect x="14" y="3" width="7" height="5" rx="1.5" />
-            <rect x="14" y="12" width="7" height="9" rx="1.5" />
-            <rect x="3" y="16" width="7" height="5" rx="1.5" />
-          </svg>
-          Студия
-        </button>
-      </div>
+          <template v-if="editable">
+            <button type="button" class="profile-header__build" @click="closeActions(); emit('build')">Студия</button>
+            <button type="button" :disabled="randomizing" @click="dismissActions(); randomize()">Рандом</button>
+            <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" />
+          </template>
+          <slot v-else name="actions" :close="dismissActions" />
+        </div>
+      </Teleport>
 
       <Transition name="random-note">
         <span v-if="randomMessage" class="profile-header__random-note" role="status">{{ randomMessage }}</span>
       </Transition>
-
-      <!-- Действия гостя: дружба, жалоба (передаёт страница игрока) -->
-      <div v-if="!editable && $slots.actions" class="profile-header__actions">
-        <slot name="actions" />
-      </div>
 
     </div>
 

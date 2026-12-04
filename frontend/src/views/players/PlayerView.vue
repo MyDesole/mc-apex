@@ -50,7 +50,12 @@ const clanMember = computed(() => user.value?.clan_member ?? null)
  */
 // Вне рейтинга только админы и модераторы — тестеры и кураторы бриджа в топах участвуют
 const isStaff = computed(() => Boolean(user.value?.is_unranked))
-const isMe = computed(() => auth.user?.id === user.value?.id)
+const isMe = computed(() => Boolean(user.value && auth.user?.id === user.value.id))
+const ownPreview = computed(() => route.query.preview === '1')
+const redirectToOwnProfile = computed(() => isMe.value && !ownPreview.value)
+watch(redirectToOwnProfile, (redirect) => {
+  if (redirect) router.replace({ name: 'profile' })
+})
 
 async function load(id) {
   loading.value = true
@@ -122,7 +127,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="loading" class="loading">
+  <div v-if="loading || redirectToOwnProfile" class="loading">
     <div class="spinner" />
     <span>Загрузка...</span>
   </div>
@@ -167,15 +172,9 @@ watch(
         <PlayerSeasons v-else-if="block.type === 'seasons'" :user-id="user.id" title-class="block-title" />
       </template>
 
-      <template v-if="auth.isAuthenticated && !isMe" #header-actions>
-        <div class="profile-friend-actions" role="group" aria-label="Действия с профилем">
-          <button
-              type="button"
-              class="profile-header-message"
-              :disabled="openingChat"
-              :aria-busy="openingChat"
-              @click="openChat"
-          >
+      <template v-if="auth.isAuthenticated" #header-actions="{ close }">
+        <template v-if="!isMe">
+          <button type="button" :disabled="openingChat" :aria-busy="openingChat" @click="openChat">
             Написать
           </button>
           <FriendButton
@@ -183,16 +182,16 @@ watch(
               :friendship="friendship"
               @update="onFriendshipUpdate"
           />
-          <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" />
-          <button
-              type="button"
-              class="profile-header-report"
-              title="Пожаловаться на игрока"
-              @click="openReport({ type: 'user', id: user.id, name: user.username })"
-          >
-            Пожаловаться
-          </button>
-        </div>
+        </template>
+        <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" @click="close" />
+        <button
+            v-if="!isMe"
+            type="button"
+            class="profile-header-report"
+            @click="close(); openReport({ type: 'user', id: user.id, name: user.username })"
+        >
+          Пожаловаться
+        </button>
       </template>
     </PlayerCard>
 
@@ -229,10 +228,6 @@ watch(
 
         <PlayerSeasons v-if="!isStaff" :user-id="user.id" />
 
-        <section v-if="auth.isAuthenticated && isMe" class="fact">
-          <h3 class="block-title">Поделиться</h3>
-          <ShareToChatButton :path="`/players/${user.id}`" label="Отправить в сообщения" />
-        </section>
       </aside>
     </div>
 

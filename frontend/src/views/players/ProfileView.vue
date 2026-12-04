@@ -292,7 +292,7 @@ onMounted(async () => {
             <p>Тир, аспекты, ачивки и настройка оформления</p>
           </div>
 
-          <RouterLink :to="`/user/${encodeURIComponent(user.username)}`" class="btn btn-secondary">
+          <RouterLink :to="{ name: 'user', params: { id: user.username }, query: { preview: '1' } }" class="btn btn-secondary">
             Как видят другие
           </RouterLink>
         </div>

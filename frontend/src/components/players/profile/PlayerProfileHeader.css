@@ -427,26 +427,78 @@
 .profile-header__topline {
   position: relative;
   z-index: 20;
-
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.profile-header__owner-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 100%;
+.profile-header__topline .profile-header__menu-trigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
   margin-inline-start: auto;
+  flex-shrink: 0;
 }
 
-@media (max-width: 480px) {
-  .profile-header__owner-actions {
-    width: 100%;
-    margin-inline-start: 0;
-  }
+.profile-header--compact .profile-header__topline .profile-header__menu-trigger svg {
+  display: block;
+}
+
+.profile-actions-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1449;
+}
+
+.profile-actions-panel {
+  position: fixed;
+  z-index: 1450;
+  display: grid;
+  gap: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 4px;
+  background: var(--bg-card, #181622);
+  color: var(--text, #e8e4ef);
+  border: 1px solid var(--border, #363241);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+.profile-actions-panel :deep(button) {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-actions-panel :deep(button:hover:not(:disabled)) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  transform: none;
+}
+
+.profile-actions-panel :deep(button:focus-visible) {
+  outline: 2px solid var(--accent, #8b5cf6);
+  outline-offset: -2px;
+}
+
+.profile-actions-panel :deep(button:disabled) {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .profile-header__eyebrow {
@@ -484,14 +536,6 @@
 /* Титул под ником */
 .profile-header__title {
   margin: 2px 0 6px;
-}
-
-.profile-header__random.is-rolling svg {
-  animation: random-roll 0.5s linear infinite;
-}
-
-@keyframes random-roll {
-  to { transform: rotate(360deg); }
 }
 
 .profile-header__random-note {
@@ -3241,17 +3285,6 @@
     margin-bottom: 10px;
   }
 
-  .profile-header .profile-header__topline .profile-header__edit {
-    min-height: 44px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-
-  .profile-header .profile-header__topline .profile-header__edit svg {
-    display: block;
-    flex-shrink: 0;
-  }
-
   .profile-header__compact-content {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -3410,24 +3443,6 @@
 
   .profile-header__name.is-xlong {
     font-size: 18px;
-  }
-}
-
-/* Действия гостя (дружба, жалоба) — справа в верхнем ряду шапки */
-.profile-header__actions {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-
-  margin-left: auto;
-}
-
-@media (max-width: 640px) {
-  .profile-header__actions {
-    width: 100%;
-    margin-left: 0;
   }
 }
 
