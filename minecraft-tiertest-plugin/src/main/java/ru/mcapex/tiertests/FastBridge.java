@@ -239,7 +239,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     }
 
     private Location spawn(int lane, FbMap map) {
-        return new Location(world, 2.5, FLOOR_Y + 1, lane * SPACING + (map.side > 0 ? -1.5 : 0.5), map.side > 0 ? -45f : -90f, 0f);
+        double x = !map.endless() && map.side == 0 && map.rise == 0 ? 1.5 : 2.5;
+        return new Location(world, x, FLOOR_Y + 1, lane * SPACING + (map.side > 0 ? -1.5 : 0.5), map.side > 0 ? -45f : -90f, 0f);
     }
 
     private int freeLane(boolean personal) {
