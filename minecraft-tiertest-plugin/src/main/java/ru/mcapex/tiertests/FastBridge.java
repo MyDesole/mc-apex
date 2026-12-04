@@ -1246,13 +1246,22 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         for (FbMap map : FbMap.values()) {
             if (!map.playable()) continue;
             boolean selected = map == s.map;
-            ItemStack choice = item(map.icon, map.iconData, (selected ? "§a" : "§e") + map.title,
+            List<String> lore = new ArrayList<String>(Arrays.asList(
                     "§f" + map.dimensions(),
-                    "§7Рекорд: §6" + fmtVal(map, stats.best(u, map)),
-                    "§7Рекорд 24ч: §d" + fmtVal(map, stats.best24h(u, map)),
+                    "§7Твой рекорд: §6" + fmtVal(map, stats.best(u, map)),
+                    "§7Твой рекорд за 24ч: §d" + fmtVal(map, stats.best24h(u, map)),
                     "§7Попыток (24ч): §e" + stats.attempts24h(u, map),
                     "",
-                    selected ? "§aСейчас выбрана" : "§7Нажми, чтобы выбрать");
+                    "§6Топ игроков"));
+            List<String[]> leaders = stats.top(map, 3);
+            if (leaders.isEmpty()) lore.add("§8Пока нет результатов");
+            for (int i = 0; i < leaders.size(); i++) {
+                lore.add(leaderboardLine(map, i + 1, leaders.get(i)));
+            }
+            lore.add("");
+            lore.add(selected ? "§aСейчас выбрана" : "§7Нажми, чтобы выбрать");
+            ItemStack choice = item(map.icon, map.iconData, (selected ? "§a" : "§e") + map.title,
+                    lore.toArray(new String[0]));
             inv.setItem(map.menuSlot, choice);
             refs.put(map.menuSlot, "map:" + map.id);
         }
@@ -1777,8 +1786,12 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         List<String[]> rows = stats.top(m, 10);
         if (rows.isEmpty()) p.sendMessage("§7Пока никто не финишировал.");
         for (int i = 0; i < rows.size(); i++) {
-            p.sendMessage("§e" + (i + 1) + ". §f" + rows.get(i)[0] + " §7- §a" + fmtVal(m, Long.parseLong(rows.get(i)[1])));
+            p.sendMessage(leaderboardLine(m, i + 1, rows.get(i)));
         }
+    }
+
+    private String leaderboardLine(FbMap map, int place, String[] row) {
+        return "§e" + place + ". §f" + row[0] + " §7— §a" + fmtVal(map, Long.parseLong(row[1]));
     }
 
     /* ============================== защита мира ============================== */
