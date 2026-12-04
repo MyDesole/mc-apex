@@ -1,50 +1,88 @@
 package ru.mcapex.tiertests;
 
+import java.util.Locale;
 import org.bukkit.Material;
 
-/**
- * Карты fastbridge: длина пропасти между островками. У бесконечной карты финиша нет,
- * результат - сколько блоков построил до падения.
- */
 enum FbMap {
-    B16("16", 16, "16 блоков", Material.WOOL, 0),
-    B24("24", 24, "24 блока", Material.WOOL, 4),
-    B32("32", 32, "32 блока", Material.WOOL, 1),
-    B64("64", 64, "64 блока", Material.WOOL, 14),
-    INF("inf", -1, "Бесконечно", Material.EMERALD_BLOCK, 0);
+    B16("16", 16, 0, 0, "Extra short", 10),
+    B21("21", 21, 0, 0, "Short", 11),
+    B38("38", 38, 0, 0, "Standard", 12),
+    B51("51", 51, 0, 0, "Normal", 13),
+    B64("64", 64, 0, 0, "Long", 14),
+    B83("83", 83, 0, 0, "Extra long", 15),
 
-    /** Длина дорожки для бесконечной карты: дальше игрок не уйдёт. */
+    UP16("16x1", 16, 1, 0, "Extra short ↑", 19),
+    UP21("21x2", 21, 2, 0, "Short ↑", 20),
+    UP38("38x3", 38, 3, 0, "Standard ↑", 21),
+    UP51("51x5", 51, 5, 0, "Normal ↑", 22),
+    UP64("64x6", 64, 6, 0, "Long ↑", 23),
+    UP83("83x7", 83, 7, 0, "Extra long ↑", 24),
+
+    DIAG_SHORT("inclined-short", 13, 0, 13, "Inclined short", 28),
+    DIAG_NORMAL("inclined-normal", 24, 0, 24, "Inclined normal", 29),
+    DIAG_UP_SHORT("inclined-short-up", 13, 1, 13, "Inclined short ↑", 30),
+    DIAG_UP_NORMAL("inclined-normal-up", 24, 3, 24, "Inclined normal ↑", 31),
+    INF("inf", -1, 0, 0, "Бесконечно", 37),
+
+    // Existing replays and archive lookups retain their original geometry and IDs.
+    B24("24", 24, 0, 0, "24 блока", -1),
+    B32("32", 32, 0, 0, "32 блока", -1);
+
+    static final FbMap DEFAULT = B38;
     static final int INF_LIMIT = 1500;
 
     final String id;
-    /** Пропасть в блоках, -1 для бесконечной. */
     final int gap;
+    final int rise;
+    final int side;
     final String title;
+    final int menuSlot;
     final Material icon;
     final int iconData;
 
-    FbMap(String id, int gap, String title, Material icon, int iconData) {
+    FbMap(String id, int gap, int rise, int side, String title, int menuSlot) {
         this.id = id;
         this.gap = gap;
+        this.rise = rise;
+        this.side = side;
         this.title = title;
-        this.icon = icon;
-        this.iconData = iconData;
+        this.menuSlot = menuSlot;
+        this.icon = gap < 0 ? Material.EMERALD_BLOCK : Material.WOOL;
+        this.iconData = side > 0 ? 9 : rise > 0 ? 4 : 0;
     }
 
     boolean endless() {
         return gap < 0;
     }
 
+    boolean playable() {
+        return menuSlot >= 0;
+    }
+
+    boolean containsZ(double z, int margin) {
+        return z >= -margin && z <= side + margin;
+    }
+
+    String dimensions() {
+        if (endless()) return "До падения или предела трассы";
+        return gap + " бл." + (rise > 0 ? " · подъём " + rise : "")
+                + (side > 0 ? " · диагональ" : "");
+    }
+
     static FbMap of(String id) {
-        if (id != null) {
-            for (FbMap m : values()) {
-                if (m.id.equalsIgnoreCase(id) || (m == INF && (id.equalsIgnoreCase("infinite") || id.equals("∞")))) return m;
-            }
+        if (id == null) return null;
+        String normalized = id.toLowerCase(Locale.ROOT).replace('_', '-');
+        if ("infinite".equals(normalized) || "∞".equals(normalized)) return INF;
+        for (FbMap m : values()) {
+            if (m.id.equals(normalized) || m.title.toLowerCase(Locale.ROOT).replace(' ', '-').equals(normalized)) return m;
         }
         return null;
     }
 
-    /** Результат лучше? Время - меньше, дистанция - больше. */
+    static FbMap trainingMap(FbMap map) {
+        return map != null && map.playable() ? map : DEFAULT;
+    }
+
     boolean better(long candidate, long current) {
         return endless() ? candidate > current : candidate < current;
     }

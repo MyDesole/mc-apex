@@ -12,15 +12,22 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Cropped/rotated Akina islands. No builder world, ground, entities or playerdata. */
 final class FbIslands {
+    static final String NEW = "new-world-v1";
     static final String AKINA = "akina-v1";
     static final String LEGACY = "legacy";
     private final List<int[]> start = new ArrayList<int[]>(), finish = new ArrayList<int[]>();
+    private final List<int[]> newStart = new ArrayList<int[]>(), newFinish = new ArrayList<int[]>();
     private final JavaPlugin plugin;
     private final String[] installed = new String[FastBridge.LANES];
 
     FbIslands(JavaPlugin plugin) {
         this.plugin = plugin;
-        try (InputStream in = plugin.getResource("fastbridge/akina-v1.blocks")) {
+        load("fastbridge/akina-v1.blocks", start, finish, 234, 254);
+        load("fastbridge/new-world-v1.blocks", newStart, newFinish, 76, 188);
+    }
+
+    private void load(String resource, List<int[]> start, List<int[]> finish, int startSize, int finishSize) {
+        try (InputStream in = plugin.getResource(resource)) {
             if (in == null) throw new IOException("Missing Akina island resource");
             BufferedReader reader = new BufferedReader(new InputStreamReader(in, "UTF-8"));
             String line;
@@ -31,23 +38,49 @@ final class FbIslands {
                 for (int i = 0; i < b.length; i++) b[i] = Integer.parseInt(v[i + 1]);
                 (v[0].equals("S") ? start : finish).add(b);
             }
-            if (start.size() != 234 || finish.size() != 254) throw new IOException("Incomplete Akina template");
+            if (start.size() != startSize || finish.size() != finishSize) throw new IOException("Incomplete Akina template");
         } catch (IOException ex) { throw new IllegalStateException("FastBridge island resource cannot be loaded", ex); }
     }
 
     void build(World world, int lane, FbMap map) {
-        String key = AKINA + ":" + map.id;
+        build(world, lane, map, true);
+    }
+
+    void build(World world, int lane, FbMap map, boolean modern) {
+        String key = (modern ? NEW : AKINA) + ":" + map.id;
         if (key.equals(installed[lane])) return;
         int z = lane * FastBridge.SPACING;
         // Remove exact footprints for every supported layout. Also repairs persisted
         // previous-map islands on startup; never clears the entire world or player data.
-        paste(world, start, 0, z, true);
-        for (int gap : new int[]{16, 24, 32, 64}) paste(world, finish, 5 + gap, z, true);
-        for (int x = 0; x < 76; x++) for (int dz = -2; dz <= 2; dz++)
-            put(world, x, FastBridge.FLOOR_Y, z + dz, 0, 0);
-        paste(world, start, 0, z, false);
-        if (!map.endless()) paste(world, finish, 5 + map.gap, z, false);
+        paste(world, start, 0, 0, z, true);
+        paste(world, newStart, 0, 0, z, true);
+        for (FbMap previous : FbMap.values()) {
+            if (previous.endless()) continue;
+            pasteFinish(world, finish, z, previous, true);
+            pasteFinish(world, newFinish, z, previous, true);
+        }
+        paste(world, modern ? newStart : start, 0, 0, z, false);
+        if (!map.endless()) pasteFinish(world, modern ? newFinish : finish, z, map, false);
         installed[lane] = key;
+    }
+
+    /** Clear the exact starter/finish footprints saved under the former lane spacing. */
+    void clearOldLanes(World world) {
+        for (int lane = 0; lane < FastBridge.LANES; lane++) {
+            int z = lane * 30;
+            paste(world, start, 0, 0, z, true);
+            paste(world, newStart, 0, 0, z, true);
+            for (FbMap old : new FbMap[]{FbMap.B16, FbMap.B24, FbMap.B32, FbMap.B64}) {
+                pasteFinish(world, finish, z, old, true);
+                pasteFinish(world, newFinish, z, old, true);
+            }
+            for (int x = 0; x < 76; x++) for (int dz = -2; dz <= 2; dz++)
+                put(world, x, FastBridge.FLOOR_Y, z + dz, 0, 0);
+        }
+    }
+
+    private void pasteFinish(World world, List<int[]> cells, int laneZ, FbMap map, boolean clear) {
+        paste(world, cells, FastBridge.ISLAND + map.gap, map.rise, laneZ + map.side, clear);
     }
 
     /** All saved chunks, including old platforms outside today's lane coordinates. */
@@ -76,7 +109,7 @@ final class FbIslands {
                     if (states[i] == 0) continue;
                     int x = i & 15, y = i >> 8, z = (i >> 4) & 15;
                     int id = net.minecraft.server.v1_8_R3.Block.getId(section.getType(x, y, z).getBlock());
-                    if (id == Material.QUARTZ_BLOCK.getId() || id == Material.EMERALD_BLOCK.getId()) {
+                    if (id == Material.QUARTZ_BLOCK.getId() || id == Material.EMERALD_BLOCK.getId() || id == Material.VINE.getId()) {
                         world.getBlockAt(cx * 16 + x, section.getYPosition() + y, cz * 16 + z).setType(Material.AIR, false);
                         removed++;
                     }
@@ -90,20 +123,20 @@ final class FbIslands {
 
     boolean finishPlate(FbMap map, int x, int y, int z) {
         if (map.endless()) return false;
-        for (int[] b : finish) if (b[3] == Material.GOLD_PLATE.getId()
-                && b[0] + 5 + map.gap == x && b[1] == y && b[2] == z) return true;
+        for (int[] b : newFinish) if (b[3] == Material.GOLD_PLATE.getId()
+                && b[0] + FastBridge.ISLAND + map.gap == x && b[1] + map.rise == y && b[2] + map.side == z) return true;
         return false;
     }
 
     boolean protectedBlock(FbMap map, int x, int y, int z) {
-        return contains(start, x, y, z) || !map.endless() && contains(finish, x - 5 - map.gap, y, z);
+        return contains(newStart, x, y, z) || !map.endless() && contains(newFinish, x - FastBridge.ISLAND - map.gap, y - map.rise, z - map.side);
     }
     private boolean contains(List<int[]> cells, int x, int y, int z) {
         for (int[] b : cells) if (b[0] == x && b[1] == y && b[2] == z) return true;
         return false;
     }
-    private void paste(World world, List<int[]> cells, int x, int z, boolean clear) {
-        for (int[] b : cells) put(world, x + b[0], FastBridge.FLOOR_Y + b[1], z + b[2], clear ? 0 : b[3], clear ? 0 : b[4]);
+    private void paste(World world, List<int[]> cells, int x, int y, int z, boolean clear) {
+        for (int[] b : cells) put(world, x + b[0], FastBridge.FLOOR_Y + y + b[1], z + b[2], clear ? 0 : b[3], clear ? 0 : b[4]);
     }
     private void put(World world, int x, int y, int z, int id, int data) {
         Block b = world.getBlockAt(x, y, z);

@@ -31,6 +31,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.inventory.Inventory;
@@ -71,8 +72,7 @@ import java.util.function.Consumer;
  *
  * Отдельный пустой мир, у каждого игрока своя дорожка: стартовый островок, пропасть
  * выбранной длины и дальний островок. Нужно как можно быстрее построить мост. Таймер идёт
- * с первого блока, упал - дорожка очищается и всё заново. Есть карты на 16, 24, 32, 64 блока
- * и бесконечная (считается дальность моста).
+ * с первого блока, упал - дорожка очищается и всё заново. Есть прямые трассы, подъёмы, диагонали и бесконечная дорожка.
  *
  * Каждая попытка пишется (позиции игрока и все блоки) и проигрывается как реплей: «призрак»
  * повторяет движения, блоки появляются в те же моменты. Рекорды, рекорд за 24 часа и число
@@ -83,7 +83,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
 
     static final int LANES = 20;
     static final int PUBLIC_LANES = 16;
-    static final int SPACING = 30;     // шаг дорожек по z: между соседями есть запас на сносы в сторону
+    static final int SPACING = 64;     // Диагонали занимают до 24 блоков по Z дополнительно.
     static final int FLOOR_Y = 70;
     static final int ISLAND = 5;       // сторона островка; пропасть начинается с x = ISLAND
     private static final int HALF_WIDTH = 12;
@@ -96,6 +96,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     static final String SEP_BOTTOM = "§7§m                      ";
 
     private static final String T_MAP = "§8Fastbridge: карта";
+    private static final String T_CONTROLS = "§8Управление реплеем";
     private static final String T_REPLAYS = "§8Fastbridge: реплеи";
 
     private static final String I_MAP = "§bКарта §7(ПКМ)";
@@ -115,6 +116,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     private FbStats stats;
     private FbStats legacyStats;
     private FbStats islandStats;
+    private FbStats akinaPlateStats;
     private FbIslands islands;
     private FbHud hud;
     private File replayDir;
@@ -152,7 +154,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         perks = new FbPerks(plugin.getDataFolder(), plugin.getLogger());
         legacyStats = new FbStats(new File(plugin.getDataFolder(), "fastbridge-stats.yml"), plugin.getLogger());
         islandStats = new FbStats(new File(plugin.getDataFolder(), "fastbridge-akina-v1-stats.yml"), plugin.getLogger());
-        stats = new FbStats(new File(plugin.getDataFolder(), "fastbridge-akina-plates-v1-stats.yml"), plugin.getLogger());
+        akinaPlateStats = new FbStats(new File(plugin.getDataFolder(), "fastbridge-akina-plates-v1-stats.yml"), plugin.getLogger());
+        stats = new FbStats(new File(plugin.getDataFolder(), "fastbridge-new-world-v1-stats.yml"), plugin.getLogger());
         islands = new FbIslands(plugin);
 
         world = Bukkit.getWorld(WORLD);
@@ -169,7 +172,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         world.setGameRuleValue("doMobSpawning", "false");
         world.setSpawnFlags(false, false);
         islands.removeLegacyPlatforms(world);
-        for (int i = 0; i < LANES; i++) build(i, FbMap.B32);
+        islands.clearOldLanes(world);
+        for (int i = 0; i < LANES; i++) build(i, FbMap.DEFAULT);
 
         hud = new FbHud(plugin.getLogger(), this);
 
@@ -234,8 +238,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         return map.endless() ? ISLAND + FbMap.INF_LIMIT : ISLAND + map.gap;
     }
 
-    private Location spawn(int lane) {
-        return new Location(world, 2.5, FLOOR_Y + 1, lane * SPACING + 0.5, -90f, 0f);
+    private Location spawn(int lane, FbMap map) {
+        return new Location(world, 2.5, FLOOR_Y + 1, lane * SPACING + (map.side > 0 ? -1.5 : 0.5), map.side > 0 ? -45f : -90f, 0f);
     }
 
     private int freeLane(boolean personal) {
@@ -307,7 +311,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         }
         if (ex != null) detach(ex, false);
         if (w != null) w.cleanup(false);
-        Sess s = new Sess(p, lane, stats.lastMap(p.getUniqueId()));
+        Sess s = new Sess(p, lane, FbMap.trainingMap(stats.lastMap(p.getUniqueId())));
         s.personal = personal;
         sessions.put(p.getUniqueId(), s);
         laneOwner[lane] = s;
@@ -316,11 +320,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         p.setFlying(false);
         build(lane, s.map);
         kit(s);
-        p.teleport(spawn(lane));
+        p.teleport(spawn(lane, s.map));
         refreshHud(s);
         refreshVisibility();
         if (personal) p.sendMessage("§dПриватная дорожка: без зрителей и общего рейтинга. Реплеи доступны только тебе.");
-        p.sendMessage("§7Akina: финиш на золотых плитах. Старые рекорды: §f/fb oldtop§7; записи сохранены.");
+        p.sendMessage("§7Финиш на золотых плитах. Старые рекорды: §f/fb oldtop§7; записи сохранены.");
         p.sendMessage("§6Fastbridge: §7карта §f" + s.map.title + "§7. Построй мост и нажми золотую плиту на финише. Таймер — с первого блока.");
         p.sendMessage("§7Предметы: §bкарта§7, §dреплеи§7, §eзаново§7, §cвыход§7. Команды: §f/fb help");
     }
@@ -368,7 +372,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         s.run = new Run();
         s.speed = 0;
         kit(s);
-        s.p.teleport(spawn(s.lane));
+        s.p.teleport(spawn(s.lane, s.map));
         refreshHud(s);
         if (why != null) s.p.sendMessage(why);
     }
@@ -530,7 +534,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     private boolean inLane(Sess s, Block b) {
         int lz = s.lane * SPACING;
         return b.getWorld().equals(world) && !islands.protectedBlock(s.map, b.getX(), b.getY() - FLOOR_Y, b.getZ() - lz)
-                && Math.abs(b.getZ() - lz) <= HALF_WIDTH
+                && s.map.containsZ(b.getZ() - lz, HALF_WIDTH)
                 && b.getX() >= -2 && b.getX() <= endX(s.map) + ISLAND + 2
                 && b.getY() >= FLOOR_Y - 2 && b.getY() <= FLOOR_Y + maxHeight();
     }
@@ -701,8 +705,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     public void onMove(PlayerMoveEvent e) {
         if (!guardPrivate(e)) return;
         Watch watch = watches.get(e.getPlayer().getUniqueId());
-        if (watch != null && watch.firstPerson && !(e instanceof PlayerTeleportEvent)) {
-            e.setTo(e.getFrom());
+        if (watch != null && !(e instanceof PlayerTeleportEvent)) {
+            Location to = e.getTo();
+            if (to == null || !to.getWorld().equals(world)) return;
+            if (!watch.map.containsZ(to.getZ() - watch.lane * SPACING, 13)
+                    || to.getY() < FLOOR_Y - 10) e.setTo(e.getFrom());
             return;
         }
         Sess s = sessions.get(e.getPlayer().getUniqueId());
@@ -775,7 +782,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         rep.created = System.currentTimeMillis();
         rep.personal = s.personal;
         rep.material = blockType(s.p).name();
-        rep.layout = FbIslands.AKINA;
+        rep.layout = FbIslands.NEW;
         rep.finishRule = "gold-plate";
         if (s.personal) { perks.markPrivate(rep.id, s.p.getUniqueId()); perks.flush(); }
         rep.timerStartMs = r.timerStart >= 0 ? r.timerStart - r.recStart : 0;
@@ -786,6 +793,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         final Set<String> keep = new HashSet<String>(stats.recordReplays());
         keep.addAll(legacyStats.recordReplays());
         keep.addAll(islandStats.recordReplays());
+        keep.addAll(akinaPlateStats.recordReplays());
         keep.add(rep.id);
         final int retentionRank = rank(s.p);
         replayWriter.submit(new Runnable() {
@@ -839,6 +847,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         boolean ended;
         boolean firstPerson;
         Location freePosition;
+        Inventory controls;
+        int nextAnchorTick;
+        boolean ghostPoseDirty = true;
+        boolean previousCollision;
+        boolean collisionAdjusted;
         double t;
         int blockIdx;
         Ghost ghost;
@@ -865,8 +878,12 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
 
         boolean begin() {
             int lz = lane * SPACING;
-            build(lane, map);
+            buildReplayIsland();
+            if (!viewer.teleport(new Location(world, -3.5, FLOOR_Y + 4, lz + 0.5, -90f, 25f))) return false;
             viewer.setGameMode(GameMode.ADVENTURE);
+            previousCollision = ((org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer) viewer).getHandle().collidesWithEntities;
+            ((org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer) viewer).getHandle().collidesWithEntities = false;
+            collisionAdjusted = true;
             viewer.getInventory().clear();
             viewer.getInventory().setArmorContents(null);
             viewer.getInventory().setItem(0, item(Material.STICK, 0, W_SLOW, "§7Скорость меньше"));
@@ -877,9 +894,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             viewer.getInventory().setItem(6, item(Material.NETHER_STAR, 0, W_FAVORITE, "§7Закрепить свою запись от удаления"));
             viewer.getInventory().setItem(8, item(Material.BARRIER, 0, W_BACK, "§7Закрыть запись и вернуться на дорожку"));
             viewer.getInventory().setHeldItemSlot(4);
-            viewer.setAllowFlight(true);
-            viewer.teleport(new Location(world, -3.5, FLOOR_Y + 4, lz + 0.5, -90f, 25f));
-            viewer.setFlying(true);
+            keepFlight();
+            viewer.updateInventory();
             if (!spawnStand()) return false;
             viewer.sendMessage("§6Fastbridge: §7запись игрока §e" + rep.player + " §7на карте §f" + map.title + "§7, результат §a" + fmtVal(map, rep.value));
             viewer.sendMessage("§7Предметы: скорость, пауза, сначала. §cБарьер §7- назад на дорожку, §f/fb leave §7- в хаб.");
@@ -891,8 +907,19 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             return true;
         }
 
+        void buildReplayIsland() {
+            islands.build(world, lane, map, FbIslands.NEW.equals(rep.layout));
+        }
+
+        void keepFlight() {
+            if (!viewer.getAllowFlight()) viewer.setAllowFlight(true);
+            if (!viewer.isFlying()) viewer.setFlying(true);
+        }
+
         boolean spawnStand() {
-            Location at = spawn(lane);
+            double[] pose = rep.poseAt(t);
+            Location at = new Location(world, pose[0], FLOOR_Y + pose[1], lane * SPACING + pose[2],
+                    (float) pose[3], (float) pose[4]);
             at.getChunk().load();
             try {
                 ghost = new Ghost(plugin, viewer, world, rep.player, rep.uuid);
@@ -902,7 +929,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 ghost = null;
                 return false;
             }
-            clickIdx = 0;
+            ghostPoseDirty = true;
             if (firstPerson) FbCamera.attach(viewer, ghost.id());
             return true;
         }
@@ -913,32 +940,61 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 viewer.sendMessage("§7Запись закончилась. Нажми «Сначала», затем включи камеру.");
                 return;
             }
-            if (on && (ghost == null || !ghost.alive())) return;
             if (on) {
+                if (ghost == null || !ghost.alive()) return;
                 freePosition = viewer.getLocation().clone();
                 firstPerson = true;
+                nextAnchorTick = ticks;
+                double[] pose = rep.poseAt(t);
+                if (!updateCameraAnchor(pose)) {
+                    setFirstPerson(false);
+                    return;
+                }
+                moveGhost(pose);
                 FbCamera.attach(viewer, ghost.id());
+                viewer.sendMessage("§bВид от первого лица §8· §fShift §7или §f/fb controls §7— управление");
             } else {
                 firstPerson = false;
-                if (viewer.isOnline()) {
-                    FbCamera.reset(viewer);
-                    if (freePosition != null && viewer.getWorld().equals(world)) viewer.teleport(freePosition);
+                FbCamera.reset(viewer);
+                if (viewer.getWorld() == world && freePosition != null
+                        && viewer.getLocation().distanceSquared(freePosition) > 0.01) {
+                    viewer.teleport(freePosition);
                 }
                 freePosition = null;
+                keepFlight();
+                viewer.sendMessage("§bКамера: свободный вид.");
             }
-            viewer.sendMessage(on ? "§bКамера: от первого лица. §7/fb camera free — свободный вид."
-                    : "§bКамера: свободный вид.");
+        }
+
+        boolean updateCameraAnchor(double[] pose) {
+            Location current = viewer.getLocation();
+            double z = lane * SPACING + pose[2];
+            if (Math.abs(current.getX() - pose[0]) <= 32 && Math.abs(current.getZ() - z) <= 10
+                    && current.getY() >= FLOOR_Y - 10) return true;
+            if (ticks < nextAnchorTick) return true;
+            // Keep chunks loaded on long runs. Only the ghost follows individual frames.
+            nextAnchorTick = ticks + 20;
+            viewer.setFallDistance(0f);
+            return viewer.teleport(new Location(world, pose[0], FLOOR_Y + 4, z,
+                    current.getYaw(), current.getPitch()));
+        }
+
+        void moveGhost(double[] pose) {
+            int flags = (int) pose[5];
+            ghost.move(pose[0], FLOOR_Y + pose[1], lane * SPACING + pose[2], (float) pose[3], (float) pose[4],
+                    (flags & Replay.SNEAK) != 0, (flags & Replay.SPRINT) != 0);
         }
 
         void again() {
             for (int[] c : shown) world.getBlockAt(c[0], c[1], c[2]).setType(Material.AIR);
             shown.clear();
-            build(lane, map);
+            buildReplayIsland();
             blockIdx = 0;
             clickIdx = 0;
             t = 0;
             ended = false;
             paused = false;
+            ghostPoseDirty = true;
         }
 
         void tick() {
@@ -947,6 +1003,8 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 cleanup(false);
                 return;
             }
+            if (!viewer.getWorld().equals(world)) { cleanup(false); return; }
+            keepFlight();
             if (ghost == null || !ghost.alive()) {
                 if (!spawnStand()) {
                     viewer.sendMessage("§cНе удалось показать призрака, запись закрыта.");
@@ -955,7 +1013,6 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 }
             }
             if (!paused && !ended) t += 50 * speed();
-            if (!viewer.getWorld().equals(world)) { cleanup(false); return; }
             int lz = lane * SPACING;
             // блоки до текущего момента
             while (blockIdx < rep.blocks.length && rep.blocks[blockIdx][0] <= t) {
@@ -971,18 +1028,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             }
             double[] pose = rep.poseAt(t);
             int fl = (int) pose[5];
-            ghost.move(pose[0], FLOOR_Y + pose[1], lz + pose[2], (float) pose[3], (float) pose[4],
-                    (fl & Replay.SNEAK) != 0, (fl & Replay.SPRINT) != 0);
-            if (firstPerson) {
-                // Keep chunks around the camera loaded, including long/endless recordings.
-                Location anchor = new Location(world, pose[0], FLOOR_Y + pose[1] + 3, lz + pose[2]);
-                if (viewer.getLocation().distanceSquared(anchor) > 64) {
-                    if (!viewer.teleport(anchor)) { setFirstPerson(false); }
-                    else FbCamera.attach(viewer, ghost.id());
-                }
-            }
+            if (firstPerson && !updateCameraAnchor(pose)) setFirstPerson(false);
+            if ((!paused && !ended) || ghostPoseDirty) moveGhost(pose);
+            ghostPoseDirty = false;
             while (clickIdx < rep.clicks.length && rep.clicks[clickIdx][0] <= t) {
-                if (!paused && !ended) ghost.swing();
+                if (!paused && !ended && ghost != null) ghost.swing();
                 clickIdx++;
             }
             if (!ended && t >= rep.duration() + 1200) {
@@ -992,7 +1042,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             }
             if (ticks % 2 == 0) {
                 long shownT = (long) Math.min(t, rep.duration());
-                FbHud.actionBar(viewer, keysLine(fl) + " §8| §fЛКМ §e" + rep.cps(t, 1) + " §8| §fПКМ §e" + rep.cps(t, 2)
+                FbHud.actionBar(viewer, (firstPerson ? "§bShift §7· меню §8| " : "") + keysLine(fl) + " §8| §fЛКМ §e" + rep.cps(t, 1) + " §8| §fПКМ §e" + rep.cps(t, 2)
                         + " §8| §f" + fmt(shownT) + "/" + fmt(rep.duration()) + " §8| §bx" + trim(speed()) + (paused ? " §c(пауза)" : ""));
             }
         }
@@ -1032,8 +1082,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         }
 
         void cleanup(boolean sendToHub) {
-            // Reset before destroying the target, even on world changes and disable.
-            if (viewer.isOnline()) FbCamera.reset(viewer);
+            if (viewer.isOnline() && firstPerson) FbCamera.reset(viewer);
+            if (viewer.isOnline() && controls != null && viewer.getOpenInventory().getTopInventory() == controls) {
+                viewer.closeInventory();
+            }
+            controls = null;
             firstPerson = false;
             freePosition = null;
             if (task != null) task.cancel();
@@ -1047,9 +1100,14 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             refreshVisibility();
             if (laneOwner[lane] == this) laneOwner[lane] = null;
             if (FastBridge.this.hud != null) FastBridge.this.hud.release(viewer);
+            if (collisionAdjusted) {
+                ((org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer) viewer).getHandle().collidesWithEntities = previousCollision;
+            }
             if (viewer.isOnline()) {
-                viewer.setAllowFlight(false);
-                viewer.setFlying(false);
+                if (viewer.getWorld().equals(world)) {
+                    viewer.setFlying(false);
+                    viewer.setAllowFlight(false);
+                }
                 if (sendToHub) toHub.accept(viewer);
             }
         }
@@ -1059,7 +1117,19 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         return v == Math.floor(v) ? String.valueOf((int) v) : String.valueOf(v);
     }
 
+    private boolean mayOpenReplay(Player viewer) {
+        return viewer.getWorld() == world && (sessions.containsKey(viewer.getUniqueId())
+                || watches.containsKey(viewer.getUniqueId()));
+    }
+
+    private boolean requireReplayContext(Player viewer) {
+        if (mayOpenReplay(viewer)) return true;
+        viewer.sendMessage("§eСначала зайди в FastBridge: §f/fb §eи открой реплей на дорожке.");
+        return false;
+    }
+
     private void startWatch(Player viewer, Replay rep, double speed) {
+        if (!requireReplayContext(viewer)) return;
         if ((rep.personal && !viewer.getUniqueId().toString().equals(rep.uuid)) || !perks.mayWatch(rep.id, viewer.getUniqueId())) {
             viewer.sendMessage("§cЭто приватная запись."); return;
         }
@@ -1088,6 +1158,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
 
     /** Читаем файл не в основном потоке, показываем в основном. */
     private void startWatchFile(final Player viewer, final File f, final double speed) {
+        if (!requireReplayContext(viewer)) return;
         final long request = ++nextReplayRequest;
         replayRequests.put(viewer.getUniqueId(), request);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, new Runnable() {
@@ -1106,7 +1177,10 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 Bukkit.getScheduler().runTask(plugin, new Runnable() {
                     public void run() {
                         Long active = replayRequests.get(viewer.getUniqueId());
-                        if (viewer.isOnline() && active != null && active == request) startWatch(viewer, rep, speed);
+                        if (viewer.isOnline() && active != null && active == request && mayOpenReplay(viewer)) {
+                            replayRequests.remove(viewer.getUniqueId());
+                            startWatch(viewer, rep, speed);
+                        }
                     }
                 });
             }
@@ -1162,21 +1236,24 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     /* ============================== меню ============================== */
 
     private void openMapMenu(Sess s) {
-        Inventory inv = Bukkit.createInventory(null, 27, T_MAP);
+        Inventory inv = Bukkit.createInventory(null, 45, T_MAP);
         Map<Integer, String> refs = new HashMap<Integer, String>();
         UUID u = s.p.getUniqueId();
-        FbMap[] maps = FbMap.values();
-        for (int i = 0; i < maps.length; i++) {
-            FbMap m = maps[i];
-            boolean cur = m == s.map;
-            ItemStack it = item(m.icon, m.iconData, (cur ? "§a" : "§e") + m.title,
-                    "§7Рекорд: §6" + fmtVal(m, stats.best(u, m)),
-                    "§7Рекорд 24ч: §d" + fmtVal(m, stats.best24h(u, m)),
-                    "§7Попыток (24ч): §e" + stats.attempts24h(u, m),
+        inv.setItem(9, item(Material.PAPER, 0, "§fПрямые"));
+        inv.setItem(18, item(Material.PAPER, 0, "§fПодъёмы"));
+        inv.setItem(27, item(Material.PAPER, 0, "§fДиагонали"));
+        for (FbMap map : FbMap.values()) {
+            if (!map.playable()) continue;
+            boolean selected = map == s.map;
+            ItemStack choice = item(map.icon, map.iconData, (selected ? "§a" : "§e") + map.title,
+                    "§f" + map.dimensions(),
+                    "§7Рекорд: §6" + fmtVal(map, stats.best(u, map)),
+                    "§7Рекорд 24ч: §d" + fmtVal(map, stats.best24h(u, map)),
+                    "§7Попыток (24ч): §e" + stats.attempts24h(u, map),
                     "",
-                    cur ? "§aСейчас выбрана" : "§7Нажми, чтобы выбрать");
-            inv.setItem(11 + i, it);
-            refs.put(11 + i, "map:" + m.id);
+                    selected ? "§aСейчас выбрана" : "§7Нажми, чтобы выбрать");
+            inv.setItem(map.menuSlot, choice);
+            refs.put(map.menuSlot, "map:" + map.id);
         }
         menuRefs.put(u, refs);
         s.p.openInventory(inv);
@@ -1185,6 +1262,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     private void openReplayMenu(Player viewer, String nick) { openReplayMenu(viewer, nick, 0, false); }
 
     private void openReplayMenu(Player viewer, String nick, int page, boolean favorites) {
+        if (!requireReplayContext(viewer)) return;
         Inventory inv = Bukkit.createInventory(null, 54, T_REPLAYS);
         Map<Integer, String> refs = new HashMap<Integer, String>();
         List<File> files = new ArrayList<File>();
@@ -1193,20 +1271,21 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             String id = f.getName().replace(".json", "");
             if (perks.mayWatch(id, viewer.getUniqueId()) && (!favorites || starred.contains(id))) files.add(f);
         }
-        int pages = Math.max(1, (files.size() + 35) / 36);
+        int pages = Math.max(1, (files.size() + 26) / 27);
         page = Math.max(0, Math.min(page, pages - 1));
         Player online = Bukkit.getPlayerExact(nick);
         UUID target = online != null ? online.getUniqueId() : stats.uuidByName(nick);
-        for (int i = 0; i < FbMap.values().length; i++) {
-            FbMap m = FbMap.values()[i];
+        int recordSlot = 0;
+        for (FbMap m : FbMap.values()) {
+            if (!m.playable()) continue;
             String id = target == null ? null : stats.bestReplay(target, m);
             if (id != null && perks.mayWatch(id, viewer.getUniqueId()) && new File(replayDir, id + ".json").isFile()) {
-                inv.setItem(2 + i, item(Material.GOLD_INGOT, 0, "§6Рекорд: " + m.title,
+                inv.setItem(recordSlot, item(Material.GOLD_INGOT, 0, "§6Рекорд: " + m.title,
                         "§7Результат: §a" + fmtVal(m, stats.best(target, m)), "§eЛКМ §7— смотреть", "§eShift+ЛКМ §7— медленно"));
-                refs.put(2 + i, "watch:" + id);
+                refs.put(recordSlot++, "watch:" + id);
             }
         }
-        for (int i = page * 36; i < files.size() && i < (page + 1) * 36; i++) {
+        for (int i = page * 27; i < files.size() && i < (page + 1) * 27; i++) {
             File f = files.get(i);
             String[] meta = Replay.parseName(f.getName());
             FbMap m = FbMap.of(meta[2]);
@@ -1214,7 +1293,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             String id = f.getName().replace(".json", "");
             String d = meta[0];
             String when = d.substring(6, 8) + "." + d.substring(4, 6) + " " + d.substring(9, 11) + ":" + d.substring(11, 13);
-            int slot = 9 + i % 36;
+            int slot = 18 + i % 27;
             inv.setItem(slot, item(starred.contains(id) ? Material.NETHER_STAR : Material.PAPER, 0,
                     (starred.contains(id) ? "§e★ " : "§f") + m.title + " §7— §a" + fmtVal(m, Long.parseLong(meta[3])),
                     "§7" + when + (perks.privateReplay(id) ? " §dПриватная" : ""),
@@ -1231,13 +1310,29 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         viewer.openInventory(inv);
     }
 
+    private void openReplayControls(Watch watch) {
+        Inventory menu = Bukkit.createInventory(null, 9, T_CONTROLS);
+        for (int slot = 0; slot < menu.getSize(); slot++) {
+            menu.setItem(slot, watch.viewer.getInventory().getItem(slot));
+        }
+        watch.controls = menu;
+        watch.viewer.openInventory(menu);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onReplaySneak(PlayerToggleSneakEvent event) {
+        if (!event.isSneaking()) return;
+        Watch watch = watches.get(event.getPlayer().getUniqueId());
+        if (watch != null && watch.firstPerson) openReplayControls(watch);
+    }
+
     private boolean fbMenu(String title) {
         return T_MAP.equals(title) || T_REPLAYS.equals(title) || T_PERKS.equals(title) || T_HISTORY.equals(title);
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
-        if (fbMenu(e.getInventory().getTitle())) e.setCancelled(true);
+        if (fbMenu(e.getInventory().getTitle()) || T_CONTROLS.equals(e.getInventory().getTitle())) e.setCancelled(true);
     }
 
     @EventHandler
@@ -1245,6 +1340,20 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         if (!(e.getWhoClicked() instanceof Player)) return;
         final Player p = (Player) e.getWhoClicked();
         String title = e.getInventory() != null ? e.getInventory().getTitle() : null;
+        if (T_CONTROLS.equals(title)) {
+            e.setCancelled(true);
+            Watch watch = watches.get(p.getUniqueId());
+            ItemStack control = e.getCurrentItem();
+            if (watch == null || watch.controls != e.getView().getTopInventory() || e.getRawSlot() < 0
+                    || e.getRawSlot() >= watch.controls.getSize() || control == null || !control.hasItemMeta()) return;
+            String name = control.getItemMeta().getDisplayName();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (watches.get(p.getUniqueId()) != watch || p.getOpenInventory().getTopInventory() != watch.controls) return;
+                p.closeInventory();
+                buttonWatch(watch, name);
+            });
+            return;
+        }
         if (fbMenu(title)) {
             e.setCancelled(true);
             if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getInventory().getSize()) return;
@@ -1493,7 +1602,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 logAttempt(session, "загрузка пресета", -1, "");
                 for (String key : new String[]{"block", "effect", "auto"}) perks.putSetting(u, key, preset.get(key));
                 FbMap map = FbMap.of(preset.get("map"));
-                selectMap(session, map == null ? FbMap.B32 : map);
+                selectMap(session, FbMap.trainingMap(map));
                 p.sendMessage("§aПресет загружен: " + name);
             } else p.sendMessage("§7/fb preset save|load|delete имя");
         } else return false;
@@ -1535,7 +1644,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         boolean inPrivate = to.getZ() >= PUBLIC_LANES * SPACING - 14;
         if (own >= 0) {
             FbMap map = session != null ? session.map : watch.map;
-            if (Math.abs(to.getZ() - own * SPACING) <= 14 && to.getX() >= -12 && to.getX() <= endX(map) + ISLAND + 12) return true;
+            if (map.containsZ(to.getZ() - own * SPACING, 14) && to.getX() >= -12 && to.getX() <= endX(map) + ISLAND + 12) return true;
         } else if (!inPrivate) return true;
         e.setCancelled(true); return false;
     }
@@ -1568,7 +1677,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         String sub = a.length == 0 ? "play" : a[0].toLowerCase();
         replayRequests.remove(p.getUniqueId());
         if (perksCommand(p, sub, a)) return true;
-        if (sub.equals("camera")) {
+        if (sub.equals("controls")) {
+            Watch watch = watches.get(p.getUniqueId());
+            if (watch == null) p.sendMessage("§7Сначала открой запись: §f/fb replay");
+            else openReplayControls(watch);
+        } else if (sub.equals("camera")) {
             Watch watch = watches.get(p.getUniqueId());
             if (watch == null) p.sendMessage("§7Сначала открой запись: §f/fb replay");
             else if (a.length < 2) watch.setFirstPerson(!watch.firstPerson);
@@ -1578,9 +1691,11 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         } else if (sub.equals("oldtop")) {
             FbMap m = a.length > 1 ? FbMap.of(a[1]) : null;
             FbMap selected = m != null ? m : FbMap.B32;
-            for (int archive = 0; archive < 2; archive++) {
-                p.sendMessage("§6Архив " + (archive == 0 ? "Akina: финиш у края острова" : "прежних платформ") + ": §f" + selected.title);
-                List<String[]> rows = (archive == 0 ? islandStats : legacyStats).top(selected, 10);
+            FbStats[] archives = {akinaPlateStats, islandStats, legacyStats};
+            String[] names = {"Akina: золотые плиты", "Akina: край острова", "старые платформы"};
+            for (int archive = 0; archive < archives.length; archive++) {
+                p.sendMessage("§6Архив " + names[archive] + ": §f" + selected.title);
+                List<String[]> rows = archives[archive].top(selected, 10);
                 if (rows.isEmpty()) p.sendMessage("§7В этом архиве пока нет записей.");
                 for (int i = 0; i < rows.size(); i++) p.sendMessage("§e" + (i + 1) + ". §f" + rows.get(i)[0] + " §7— §a" + fmtVal(selected, Long.parseLong(rows.get(i)[1])));
             }
@@ -1596,12 +1711,12 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
                 if (s == null) return true;
             }
             FbMap m = a.length > 1 ? FbMap.of(a[1]) : null;
-            if (m != null) selectMap(s, m);
+            if (m != null && m.playable()) selectMap(s, m);
             else openMapMenu(s);
         } else if (sub.equals("top")) {
             FbMap m = a.length > 1 ? FbMap.of(a[1]) : null;
             Sess s = sessions.get(p.getUniqueId());
-            top(p, m != null ? m : s != null ? s.map : stats.lastMap(p.getUniqueId()));
+            top(p, m != null ? m : s != null ? s.map : FbMap.trainingMap(stats.lastMap(p.getUniqueId())));
         } else if (sub.equals("replays") || sub.equals("records")) {
             openReplayMenu(p, a.length > 1 ? a[1] : p.getName());
         } else if (sub.equals("replay") || sub.equals("watch")) {
@@ -1609,13 +1724,14 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
         } else {
             p.sendMessage("§6Камера реплея: §f/fb camera [first|free]§7. Архивный рейтинг: §f/fb oldtop [карта]");
             p.sendMessage("§6Новые функции: §f/fb settings, /fb preset, /fb favorites, /fb history, /fb private, /fb public");
-            p.sendMessage("§6Fastbridge: §f/fb §7- играть, §f/fb map [16|24|32|64|inf]§7, §f/fb top [карта]§7,");
+            p.sendMessage("§6Fastbridge: §f/fb §7- играть, §f/fb map [например, 38|38x3|inclined-short|inf]§7, §f/fb top [карта]§7,");
             p.sendMessage("§f/fb replays [ник] §7- список записей, §f/fb replay [last|best|ник|id] [скорость] §7- смотреть, §f/fb leave");
         }
         return true;
     }
 
     private void replayCommand(Player p, String[] a) {
+        if (!requireReplayContext(p)) return;
         String arg = a.length > 1 ? a[1] : "last";
         double speed = 1;
         if (a.length > 2) {
@@ -1636,7 +1752,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
             }
         } else if (arg.equalsIgnoreCase("best")) {
             Sess s = sessions.get(u);
-            String id = stats.bestReplay(u, s != null ? s.map : stats.lastMap(u));
+            String id = stats.bestReplay(u, s != null ? s.map : FbMap.trainingMap(stats.lastMap(u)));
             if (id != null) f = new File(replayDir, id + ".json");
         } else {
             String clean = arg.replaceAll("[^A-Za-z0-9_\\-]", "");
@@ -1699,6 +1815,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent e) {
         if (!e.getFrom().equals(world)) return;
+        replayRequests.remove(e.getPlayer().getUniqueId());
         Sess s = sessions.get(e.getPlayer().getUniqueId());
         if (s != null) detach(s, false);
         Watch w = watches.get(e.getPlayer().getUniqueId());
