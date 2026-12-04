@@ -1605,8 +1605,6 @@
   .header-inner { gap:8px; }
   .header-actions .search-trigger { display:none; }
 }
-@media(max-width:380px) { .brand-text { display:none; } }
-
 @media(max-width:960px) { .burger { display:flex; } .main-nav { display:none; } }
 
 .app.app--home { position:relative; isolation:isolate; background:transparent; }
