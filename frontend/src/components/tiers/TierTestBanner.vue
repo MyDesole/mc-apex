@@ -35,7 +35,7 @@ const bridgeConfirmed = computed(() =>
 const route = useRoute()
 
 const shouldShow = computed(() => {
-  if (route.name === 'home') return false
+  if (route.name === 'home' || route.name === 'world') return false
   if (!auth.initialized) return false
   if (!auth.isAuthenticated) return false
   if (hiddenInSession.value) return false

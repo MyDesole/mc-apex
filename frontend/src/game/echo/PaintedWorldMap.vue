@@ -1,5 +1,6 @@
 <script setup>
 import {computed,ref} from 'vue'
+import { RouterLink } from 'vue-router'
 import EchoVillage from './EchoVillage.vue'
 const props=defineProps({loc:String,places:Array,world:Object,story:Object,target:String,entering:String,error:String,journalReady:Boolean})
 const menu=ref(false)
@@ -28,7 +29,7 @@ const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
 </script>
 <template>
  <section class="painted-world" :class="{'is-interior':entering,'is-village':loc==='village'}" @keydown.esc="closeMenu" :aria-label="loc==='citadel'?'Карта Цитадели':'Карта Деревни'">
-  <header class="painted-world__bar"><span class="painted-world__brand"><img src="/favicon-round.svg" alt="" width="27" height="27"/>APEX <small>МИР</small></span><h1>{{loc==='citadel'?'Цитадель':'Деревня'}}</h1><button ref="menuButton" class="painted-world__menu-button" type="button" :aria-expanded="menu" @click="menu=!menu">Места</button><button class="painted-world__journal" type="button" :disabled="!journalReady" @click="emit('open-journal')">Журнал</button><slot name="settings" /><div class="painted-world__wallet"><span title="ApexCoin">₳ {{fmt(world?.coins)}}</span><span title="Рубли">₽ {{fmt(world?.rubles)}}</span><span title="Жетоны удачи">Жетоны {{fmt(world?.tokens)}}</span></div></header>
+  <header class="painted-world__bar"><span class="painted-world__brand"><img src="/favicon-round.svg" alt="" width="27" height="27"/>APEX <small>МИР</small></span><h1>{{loc==='citadel'?'Цитадель':'Деревня'}}</h1><button ref="menuButton" class="painted-world__menu-button" type="button" :aria-expanded="menu" @click="menu=!menu">Места</button><button class="painted-world__journal" type="button" :disabled="!journalReady" @click="emit('open-journal')">Журнал</button><slot name="settings" /><div class="painted-world__wallet"><span title="ApexCoin">₳ {{fmt(world?.coins)}}</span><span title="Рубли">₽ {{fmt(world?.rubles)}}</span><RouterLink class="painted-world__luck" :to="{ name: 'world', query: { at: 'quests', activity: 'luck' } }" title="Открыть колесо удачи">Жетоны {{fmt(world?.tokens)}}</RouterLink></div></header>
   <nav v-if="menu" class="painted-world__menu" aria-label="Места на карте">
     <div class="painted-world__menu-grid">
       <button v-for="place in places" :key="place.id" type="button" @click="menu=false;emit('enter',place)">{{place.name}}</button>
@@ -52,4 +53,5 @@ const badge=p=>p.badge?props.world?.badges?.[p.badge]||0:0
   <p v-if="error" class="painted-world__error" role="alert">{{error}}</p>
  </section>
 </template>
-<style scoped>@import "./gameMap.css";</style>
+<style scoped>@import "./gameMap.css";.painted-world__luck { color: #f4d184; text-decoration: underline; text-underline-offset: 3px; }
+</style>

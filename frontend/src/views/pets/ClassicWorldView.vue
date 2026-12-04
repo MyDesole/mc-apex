@@ -6,7 +6,7 @@
  * Сводка для значков — GET /api/world.
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/services/core/api.js'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import '@/game/gameKit.css'
@@ -96,6 +96,10 @@ let enterTimer = null
 
 const openId = computed(() => (PLACES.some((p) => p.id === route.query.at && p.view) ? route.query.at : null))
 const open = computed(() => PLACES.find((p) => p.id === openId.value) ?? null)
+
+function updateWallet({ coins, tokens }) {
+  if (world.value) world.value = { ...world.value, coins, tokens }
+}
 
 // Локация: открытое здание определяет её само, иначе берём из адреса
 const loc = computed(() => open.value?.loc ?? (route.query.loc === 'citadel' ? 'citadel' : 'village'))
@@ -225,7 +229,7 @@ onBeforeUnmount(() => {
         <div class="w-wallet">
           <span class="w-chip" title="ApexCoin">₳ {{ fmt(world?.coins) }}</span>
           <span class="w-chip w-chip--ruble" title="Рубли: падают только в Рублёвых копях, тратятся на ускорения и привилегии. Не передаются.">₽ {{ fmt(world?.rubles) }}</span>
-          <span class="w-chip" title="Жетоны удачи: дают задания, нужны для сундуков и колеса удачи">Жетоны {{ fmt(world?.tokens) }}</span>
+          <RouterLink class="w-chip" :to="{ name: 'world', query: { at: 'quests', activity: 'luck' } }" title="Открыть колесо удачи">Жетоны {{ fmt(world?.tokens) }}</RouterLink>
         </div>
       </header>
 
@@ -270,7 +274,7 @@ onBeforeUnmount(() => {
         <div class="room__wall" aria-hidden="true"><i v-for="n in 6" :key="n" /></div>
 
         <div class="room__body">
-          <component :is="open.view" :key="open.id" v-bind="open.props" />
+          <component :is="open.view" :key="open.id" v-bind="open.props" @wallet-change="updateWallet" />
         </div>
 
         <div class="room__floor" aria-hidden="true" />

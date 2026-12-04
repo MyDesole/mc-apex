@@ -501,6 +501,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{key}/claim', 'claim')->middleware('throttle:30,1');
     });
 
+    Route::prefix('world/luck')->controller(\App\Domains\Players\Controllers\Api\LuckWheelController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::post('/spin', 'spin')->middleware('throttle:20,1');
+    });
+
     // Лавка: привилегии сервера за Рубли и уникальные вещи за Осколки Разлома
     Route::prefix('lavka')->controller(\App\Domains\Players\Controllers\Api\RaidController::class)->group(function () {
         Route::get('/', 'lavka');

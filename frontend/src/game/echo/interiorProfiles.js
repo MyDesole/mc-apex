@@ -2,7 +2,7 @@ export const INTERIOR_PROFILES={
  pets:{host:'lika',role:'Смотритель дома',spots:[{key:'care',title:'Уход за питомцами',x:35,y:62},{key:'tricks',title:'Трюки и развитие',x:79,y:57}]},
  expeditions:{host:'naya',role:'Проводник',spots:[{key:'routes',title:'Карта экспедиций',x:60,y:73}]},
  gear:{host:'bran',role:'Кузнец',spots:[{key:'equipment',title:'Снаряжение',x:28,y:67},{key:'craft',title:'Верстак',x:65,y:54},{key:'upgrade',title:'Усиление',x:82,y:64}]},
- quests:{host:'ivar',role:'Курьер',spots:[{key:'tasks',title:'Доска заданий',x:55,y:43}]},
+ quests:{host:'ivar',role:'Курьер',spots:[{key:'tasks',title:'Доска заданий',x:55,y:43},{key:'luck',title:'Колесо удачи',x:72,y:52}]},
  farm:{host:'tessa',role:'Смотритель фермы',spots:[{key:'pens',title:'Загоны питомцев',x:31,y:50}]},
  personal:{host:'ruta',role:'Садовница',spots:[{key:'garden',title:'Грядки',x:32,y:57},{key:'storage',title:'Кладовка',x:78,y:60},{key:'breeding',title:'Разведение',x:62,y:43}]},
  miner:{host:'oren',role:'Горный мастер',spots:[{key:'mine',title:'Спуститься в шахту',x:47,y:49}]},

@@ -89,6 +89,11 @@ let enterTimer = null
 
 const openId = computed(() => (PLACES.some((p) => p.id === route.query.at && p.view) ? route.query.at : null))
 const open = computed(() => PLACES.find((p) => p.id === openId.value) ?? null)
+const requestedStation = computed(() => openId.value === 'quests' && route.query.activity === 'luck' ? 'luck' : null)
+
+function updateWallet({ coins, tokens }) {
+  if (world.value) world.value = { ...world.value, coins, tokens }
+}
 
 // Локация: открытое здание определяет её само, иначе берём из адреса
 const loc = computed(() => open.value?.loc ?? (route.query.loc === 'quarter' ? 'quarter' : route.query.loc === 'citadel' ? 'citadel' : 'village'))
@@ -213,7 +218,7 @@ onBeforeUnmount(() => {
 
 
         <div class="room__body">
-          <RoomInterior :place="open" :encounters="storyWorld.encounters" :talk="talkVisual" @workspace-change="interiorBusy=$event" @journal="storyController?.openJournal()" @meet="storyController?.meet($event)"><component :is="open.view" :key="open.id" v-bind="open.props" /></RoomInterior>
+          <RoomInterior :place="open" :requested-station="requestedStation" :encounters="storyWorld.encounters" :talk="talkVisual" @workspace-change="interiorBusy=$event" @journal="storyController?.openJournal()" @meet="storyController?.meet($event)"><component :is="open.view" :key="open.id" v-bind="open.props" @wallet-change="updateWallet" /></RoomInterior>
         </div>
 
         <div class="room__floor" aria-hidden="true" />

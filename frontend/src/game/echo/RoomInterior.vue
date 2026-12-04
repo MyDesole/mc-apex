@@ -6,7 +6,7 @@ import { gameRoomArt } from './gameSceneArt.js'
 import { INTERIOR_PROFILES } from './interiorProfiles.js'
 import { residents } from './roomResidents.js'
 
-const props = defineProps({ place: Object, encounters: Array, talk: Object })
+const props = defineProps({ place: Object, encounters: Array, talk: Object, requestedStation: String })
 const emit = defineEmits(['meet', 'workspace-change', 'journal'])
 const profile = computed(() => INTERIOR_PROFILES[props.place.id])
 const resident = computed(() => residents[props.place.id])
@@ -91,6 +91,9 @@ watch(() => props.place.id, () => {
   closeWorkspace()
   chatting.value = false
 })
+watch(() => props.requestedStation, (key) => {
+  if (key && profile.value.spots.some(spot => spot.key === key)) openActivity(key)
+}, { immediate: true, flush: 'post' })
 watch([farm, station, chatting], ([isFarm, current, localTalk]) => {
   emit('workspace-change', isFarm || !!current || localTalk)
 }, { immediate: true })
