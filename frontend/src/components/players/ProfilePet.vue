@@ -12,7 +12,7 @@
  *
  * В превью магазина и кейсов — просто гуляет, без сервера.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { profilePet } from '@/data/players/flair.js'
 import CozyKoala from '@/components/pets/CozyKoala.vue'
@@ -37,6 +37,7 @@ const props = defineProps({
   traits: { type: Object, default: null },
   // Несколько питомцев: какой экземпляр, его имя и «дорожка» (стартовая позиция)
   instanceId: { type: Number, default: null },
+  initialStats: { type: Object, default: null },
   name: { type: String, default: null },
   lane: { type: Number, default: 0 },
   // Выученный трюк: питомец иногда показывает его сам и при наведении
@@ -205,7 +206,10 @@ function onZoneMove(event) {
    КАРТОЧКА ПИТОМЦА И ДЕЙСТВИЯ
    ========================================================= */
 
-const stats = ref(null)
+const stats = ref(props.initialStats)
+watch(() => props.initialStats, (initialStats) => {
+  if (!stats.value) stats.value = initialStats
+})
 const panelOpen = ref(false)
 const panelPos = ref({ left: 0, top: 0 })
 const panelError = ref('')
@@ -304,6 +308,7 @@ function onPetClick() {
   placePanel()
   panelError.value = ''
   panelOpen.value = !panelOpen.value
+  if (panelOpen.value && !stats.value) loadStats()
 }
 
 function closePanel() {
@@ -431,7 +436,7 @@ async function saveName() {
    ЖИЗНЕННЫЙ ЦИКЛ
    ========================================================= */
 
-onMounted(async () => {
+onMounted(() => {
   if (!data.value) return
 
   // Несколько питомцев стартуют в разных местах, а не друг на друге
@@ -446,8 +451,6 @@ onMounted(async () => {
 
   window.addEventListener('keydown', onKey)
   window.addEventListener('scroll', closePanel, { passive: true })
-
-  await loadStats()
 
   // Голодный время от времени напоминает о себе
   moodTimer = setInterval(() => {

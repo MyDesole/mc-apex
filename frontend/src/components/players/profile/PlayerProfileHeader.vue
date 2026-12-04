@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { api } from '@/services/core/api.js'
 import { tierColor } from '@/composables/players/useTier.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { shopApi } from '@/services/shop/shop.js'
@@ -460,6 +461,29 @@ const walkingPets = computed(() => {
       : []
 })
 
+const petStats = ref({})
+const walkingPetKey = computed(() => props.part
+    ? ''
+    : walkingPets.value.map(pet => pet.inventory_id ?? pet.pet).join(','),
+)
+
+watch([() => props.user.id, walkingPetKey], async ([userId, petKey], _, onCleanup) => {
+  petStats.value = {}
+  if (!userId || !petKey) return
+
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const data = await api.get(`/players/${userId}/pet`, {
+      params: { profile: 1 },
+      signal: controller.signal,
+    })
+    if (!controller.signal.aborted) petStats.value = data.pets ?? {}
+  } catch {
+    // Карточку питомца всё ещё можно загрузить по клику.
+  }
+}, { immediate: true })
+
 // «33 дня», «21 день», «11 дней»
 const daysWord = computed(() => {
   const n = Math.abs(Number(props.user.days_on_platform) || 0)
@@ -580,6 +604,7 @@ const partEmpty = computed(() => {
         :owner="user"
         :editable="editable"
         :instance-id="pet.inventory_id"
+        :initial-stats="petStats[pet.inventory_id ?? 0]"
         :traits="pet.traits"
         :name="pet.name"
         :trick="pet.trick ?? null"

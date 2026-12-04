@@ -174,7 +174,7 @@ watch(
       Minecraft-витрина и факты об игроке одним рядом: раньше клан, место
       и дружба шли отдельными блоками друг под другом.
     -->
-    <div v-if="!builderOn" class="profile-row">
+    <div v-if="!builderOn && !Array.isArray(user.profile_blocks)" class="profile-row">
       <PlayerShowcase
           :user="user"
           :rank="rank"

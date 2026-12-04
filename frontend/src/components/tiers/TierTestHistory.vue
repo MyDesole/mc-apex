@@ -3,7 +3,7 @@
 import { tierTestsApi } from '@/services/tiers/tierTests.js'
 import { userLink } from '@/utils/links.js'
 import { alert, confirm, confirmWithReason } from '@/utils/dialog.js'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import {
   myTierTests,
   testerTierTests,
@@ -90,7 +90,6 @@ const statusLabels = {
   cancelled: 'Отменён',
 }
 
-onMounted(load)
 </script>
 
 <template>

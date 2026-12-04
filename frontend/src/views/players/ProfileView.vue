@@ -21,7 +21,6 @@ import { tierTestsApi } from '@/services/tiers/tierTests.js'
 
 import {
   activeTierTest,
-  refreshActiveTierTest,
   clearActiveTierTest,
   addCreatedTierTest,
   refreshTierTests,
@@ -56,7 +55,7 @@ const bridge = ref({
   },
 })
 
-const profileMode = ref('pvp')
+const profileMode = ref(user.value?.profile_mode ?? 'pvp')
 const bridgeRank = ref(null)
 
 const isBridgeProfile = computed(() => {
@@ -84,6 +83,10 @@ async function onBridgeCreated() {
  */
 const bridgeOpen = ref(true)
 const tierTestsOpen = ref(false)
+const bridgeHistoryOpened = ref(false)
+watch(bridgeOpen, (open) => {
+  if (open) bridgeHistoryOpened.value = true
+})
 
 watch(isBridgeProfile, (bridge) => {
   bridgeOpen.value = bridge
@@ -155,20 +158,6 @@ const showTierTestForm = ref(false)
 const activeTest = activeTierTest
 
 const showActiveTestModal = ref(false)
-
-async function loadActiveTest() {
-  if (!auth.user?.id) return
-
-  try {
-    const data = await tierTestsApi.list()
-
-    refreshActiveTierTest(
-        data.my_tests,
-    )
-  } catch {
-    clearActiveTierTest()
-  }
-}
 
 function openTierTestForm() {
   if (activeTierTest.value) {
@@ -267,8 +256,7 @@ onMounted(async () => {
   // Пришли по ссылке из плагина на сервере — сразу показываем окно привязки
   openLinkFromQuery()
 
-  await loadRecommendations()
-  await loadActiveTest()
+  await Promise.all([loadRecommendations(), refreshTierTests()])
 })
 </script>
 
@@ -347,7 +335,7 @@ onMounted(async () => {
       </section>
 
       <!-- Minecraft-витрина и факты одним рядом, как на странице игрока -->
-      <div v-if="!builderOn" class="profile-row">
+      <div v-if="!builderOn && !Array.isArray(user.profile_blocks)" class="profile-row">
         <PlayerShowcase
             :user="user"
             :rank="rank"
@@ -438,7 +426,7 @@ onMounted(async () => {
         </div>
 
         <div v-show="bridgeOpen">
-          <BridgeTechniqueHistory ref="bridgeHistory" />
+          <BridgeTechniqueHistory v-if="bridgeHistoryOpened || bridgeOpen" ref="bridgeHistory" />
         </div>
       </section>
 
