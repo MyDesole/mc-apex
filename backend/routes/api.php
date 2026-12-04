@@ -283,6 +283,7 @@ Route::prefix('forum')->group(function () {
 });
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/frontier', [\App\Domains\Games\Frontier\FrontierController::class, 'show'])->middleware('throttle:30,1');
+    Route::post('/frontier/launch-impression', \App\Domains\Games\Frontier\FrontierLaunchController::class.'@claim')->middleware('throttle:10,1');
     Route::post('/frontier', [\App\Domains\Games\Frontier\FrontierController::class, 'act'])->middleware('throttle:25,1');
 
 

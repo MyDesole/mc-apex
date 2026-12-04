@@ -3,6 +3,7 @@
 namespace App\Domains\Core\Controllers\Api;
 
 use App\Domains\Core\Models\SiteSetting;
+use App\Domains\Games\Frontier\FrontierLaunchController;
 use App\Domains\Minecraft\Services\MinecraftStatusService;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Users\Models\User;
@@ -40,6 +41,7 @@ class SiteController extends Controller
 
         return response()->json([
             ...$data,
+            'frontier_launch' => FrontierLaunchController::schedule(),
             'server_address' => config('services.minecraft.address') ?: config('services.minecraft.host'),
             // Очки за турниры и войны — для страницы правил (настраиваются в админке)
             'rating' => app(\App\Domains\Players\Services\RatingService::class)->weights(),

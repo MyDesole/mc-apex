@@ -5,11 +5,13 @@ import DialogHost from '@/components/core/DialogHost.vue'
 import ToastHost from '@/components/core/ToastHost.vue'
 import MaintenanceOverlay from '@/components/core/MaintenanceOverlay.vue'
 import WinterDecor from '@/components/core/WinterDecor.vue'
+import FrontierLaunchDialog from '@/components/core/FrontierLaunchDialog.vue'
 import TierChatDock from '@/components/tiers/TierChatDock.vue'
 </script>
 
 <template>
   <AppLayout />
+  <FrontierLaunchDialog />
 
   <!-- Зимнее оформление: снег и ёлочки (с середины ноября по середину марта) -->
   <WinterDecor v-if="!liteMode" />
