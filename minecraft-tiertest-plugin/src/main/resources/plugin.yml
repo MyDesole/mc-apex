@@ -10,6 +10,9 @@ depend: [Alley]
 softdepend: [TAB, BedWars1058]
 
 commands:
+  bwreplay:
+    description: Watch your BedWars replays
+    usage: /bwreplay
   tiertest:
     description: Тир-тесты (тестер - меню заявок; испытуемый - принять приглашение)
     usage: /tiertest [all | join | stop | decline]

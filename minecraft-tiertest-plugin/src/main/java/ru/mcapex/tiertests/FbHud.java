@@ -57,6 +57,18 @@ final class FbHud {
         s.show(source.title(p), lines);
     }
 
+    static void repair(FbHud hud) {
+        if (hud == null) return;
+        for (Sidebar sidebar : hud.own.values()) {
+            Player player = sidebar.p;
+            if (player.isOnline() && (player.getScoreboard() != sidebar.sb
+                    || sidebar.obj.getDisplaySlot() != DisplaySlot.SIDEBAR)
+                    && hud.source.lines(player) != null) {
+                sidebar.ensureVisible();
+            }
+        }
+    }
+
     void release(Player p) {
         Sidebar s = own.remove(p.getUniqueId());
         // сбрасываем только свою доску: если игроку уже поставили чужую (Alley, BedWars), её не трогаем
@@ -85,7 +97,7 @@ final class FbHud {
         }
 
         void show(String title, List<String> lines) {
-            if (p.getScoreboard() != sb) p.setScoreboard(sb);
+            ensureVisible();
             if (title != null && !title.equals(obj.getDisplayName())) obj.setDisplayName(cut(title, 32));
             int n = Math.min(lines.size(), entries.length);
             for (int i = 0; i < n; i++) {
@@ -101,6 +113,11 @@ final class FbHud {
                 last[i] = null;
             }
             shown = n;
+        }
+
+        private void ensureVisible() {
+            if (obj.getDisplaySlot() != DisplaySlot.SIDEBAR) obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+            if (p.getScoreboard() != sb) p.setScoreboard(sb);
         }
 
         private void setLine(int i, String text) {

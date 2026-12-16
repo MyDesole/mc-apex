@@ -186,6 +186,7 @@ public class ApexTierTests extends JavaPlugin implements Listener {
             int m = new AlleyGate(this, bw, bwZone, bwWorld).withoutBoards().start();
             getLogger().info("AlleyGate: BedWars1058 работает только в мирах bw_*; обработчиков под контролем: " + m);
         }
+        BwReplays.enable(this);
     }
 
     Hub hub() {
@@ -198,6 +199,7 @@ public class ApexTierTests extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        BwReplays.disable();
         if (fastBridge != null) fastBridge.stop();
     }
 

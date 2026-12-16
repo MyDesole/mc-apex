@@ -411,6 +411,7 @@ final class FastBridge implements Listener, CommandExecutor, FbHud.Source {
     /* ============================== запись и HUD ============================== */
 
     private void sample() {
+        FbHud.repair(hud);
         tickCounter++;
         boolean slow = tickCounter % 3 == 0;
         for (Sess s : sessions.values()) {
