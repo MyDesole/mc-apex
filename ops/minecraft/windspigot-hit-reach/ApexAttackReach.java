@@ -27,27 +27,35 @@ public final class ApexAttackReach {
         }
 
         Vec3D eye = new Vec3D(attacker.locX, attacker.locY + attacker.getHeadHeight(), attacker.locZ);
-        AxisAlignedBB box = compensatedBox(attacker, victim).grow(LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER);
-        Vec3D hit = intersection(box, eye, attacker.yaw, attacker.pitch);
-        if (hit == null && (attacker.lastYaw != attacker.yaw || attacker.lastPitch != attacker.pitch)) {
-            hit = intersection(box, eye, attacker.lastYaw, attacker.lastPitch);
-        }
-        if (hit == null) {
-            // A 1.8 attack packet may precede the matching look update.
-            // Keep the existing distance check for unobstructed hits in that case.
-            return attacker.hasLineOfSightAccurate(victim)
-                    ? attacker.distanceSqrdAccurate(victim)
-                    : Double.POSITIVE_INFINITY;
-        }
-        if (attacker.world.rayTrace(eye, hit) != null) {
-            return Double.POSITIVE_INFINITY;
-        }
-
-        double squared = eye.distanceSquared(hit);
+        AxisAlignedBB current = victim.getBoundingBox();
+        AxisAlignedBB compensated = compensatedBox(attacker, victim);
         boolean creativeBypass = WindSpigotConfig.creativeBypass
                 && attacker.playerInteractManager.getGameMode() == WorldSettings.EnumGamemode.CREATIVE;
-        return creativeBypass || squared <= WindSpigotConfig.maxReachSqrd
-                ? squared
+        boolean rayFound = false;
+        int poses = current == compensated ? 1 : 2;
+        for (int pose = 0; pose < poses; pose++) {
+            AxisAlignedBB box = (pose == 0 ? compensated : current)
+                    .grow(LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER);
+            Vec3D hit = intersection(box, eye, attacker.yaw, attacker.pitch);
+            if (hit == null && (attacker.lastYaw != attacker.yaw || attacker.lastPitch != attacker.pitch)) {
+                hit = intersection(box, eye, attacker.lastYaw, attacker.lastPitch);
+            }
+            if (hit == null) {
+                continue;
+            }
+
+            rayFound = true;
+            double squared = eye.distanceSquared(hit);
+            if ((creativeBypass || squared <= WindSpigotConfig.maxReachSqrd)
+                    && attacker.world.rayTrace(eye, hit) == null) {
+                return squared;
+            }
+        }
+
+        // A 1.8 attack packet may precede the matching look update.
+        // Keep the existing distance check when neither pose intersects a known look direction.
+        return !rayFound && attacker.hasLineOfSightAccurate(victim)
+                ? attacker.distanceSqrdAccurate(victim)
                 : Double.POSITIVE_INFINITY;
     }
 
@@ -63,7 +71,10 @@ public final class ApexAttackReach {
         if (previous == null || previous.getWorld() != victim.getBukkitEntity().getWorld()) {
             return box;
         }
-        return box.c(previous.getX() - victim.locX, previous.getY() - victim.locY, previous.getZ() - victim.locZ);
+        double dx = previous.getX() - victim.locX;
+        double dy = previous.getY() - victim.locY;
+        double dz = previous.getZ() - victim.locZ;
+        return dx == 0 && dy == 0 && dz == 0 ? box : box.c(dx, dy, dz);
     }
 
     private static Vec3D intersection(AxisAlignedBB box, Vec3D eye, float yaw, float pitch) {
