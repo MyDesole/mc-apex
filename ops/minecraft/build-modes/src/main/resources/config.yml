@@ -1,0 +1,28 @@
+# Координаты в строительных оригиналах. Игры проходят в копиях Alley.
+arenas:
+  StickFight:
+    world: build_stickfight
+    min: [-12, 50, -105]
+    max: [12, 110, 10]
+    spawn-a: [0.5, 81, -14.5, 180]
+    spawn-b: [0.5, 81, -81.5, 0]
+    height: 7
+    void: 50
+  FireballFight:
+    world: build_fireballfight
+    min: [-42, 50, -124]
+    max: [42, 110, 28]
+    spawn-a: [0.5, 81, 12.5, 180]
+    spawn-b: [0.5, 81, -108.5, 0]
+    height: 12
+    void: 50
+  TheBridge:
+    world: build_thebridge
+    min: [-20, 65, -98]
+    max: [20, 105, 2]
+    spawn-a: [0.5, 81, -12.5, 180]
+    spawn-b: [0.5, 81, -83.5, 0]
+    portal-a: [-0.5, 79, -4.5]
+    portal-b: [1.5, 79, -90.5]
+    height: 10
+    void: 60

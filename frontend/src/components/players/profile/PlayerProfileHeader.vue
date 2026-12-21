@@ -883,6 +883,8 @@ const partEmpty = computed(() => {
             </svg>
           </span>
 
+          <span v-if="user.staff" class="profile-header__role" title="Персонал APEX">Staff</span>
+
           <span
               v-if="roleLabel"
               class="profile-header__role"
@@ -1068,6 +1070,8 @@ const partEmpty = computed(() => {
       <path d="m5 12 4 4L19 6" />
     </svg>
   </span>
+
+          <span v-if="user.staff" class="profile-header__role" title="Персонал APEX">Staff</span>
 
           <span
               v-if="roleLabel"

@@ -558,6 +558,18 @@ class AuthTest extends TestCase
     // /me и выход
     // ------------------------------------------------------------------
 
+    public function test_me_identity_is_authenticated_and_returns_only_the_account_id(): void
+    {
+        $path = '/api/auth/me?view=identity';
+        $this->getJson($path)->assertUnauthorized();
+
+        $user = User::factory()->create();
+        $this->actingAs($user)->getJson($path)
+            ->assertOk()
+            ->assertExactJson(['user' => ['id' => $user->id]])
+            ->assertHeaderContains('Cache-Control', 'no-store');
+    }
+
     public function test_me_returns_user_with_aspects_and_rank(): void
     {
         User::factory()->create(['tier' => 'A', 'tier_score' => 80]);

@@ -52,10 +52,10 @@ class GameServerService
     /** @return array<string, mixed> */
     public function status(): array
     {
-        $result = $this->ssh('bash ' . self::PANEL . ' status');
+        $result = $this->ssh('bash '.self::PANEL.' status');
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Сервер не ответил: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Сервер не ответил: '.trim($result['err'] ?: $result['out']));
         }
 
         $data = [];
@@ -97,10 +97,10 @@ class GameServerService
      */
     public function players(): array
     {
-        $result = $this->ssh('bash ' . self::PANEL . ' players', 30);
+        $result = $this->ssh('bash '.self::PANEL.' players', 30);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Сервер не ответил: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Сервер не ответил: '.trim($result['err'] ?: $result['out']));
         }
 
         $data = [];
@@ -123,10 +123,10 @@ class GameServerService
     /** @return array<int, array{name: string, size: string}> */
     public function plugins(): array
     {
-        $result = $this->ssh('bash ' . self::PANEL . ' plugins', 20);
+        $result = $this->ssh('bash '.self::PANEL.' plugins', 20);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Сервер не ответил: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Сервер не ответил: '.trim($result['err'] ?: $result['out']));
         }
 
         $plugins = [];
@@ -150,16 +150,16 @@ class GameServerService
     public const CONFIG_EXT = ['properties', 'yml', 'yaml', 'json', 'txt', 'conf'];
 
     /**
-     * Список редактируемых конфигов: корень сервера и plugins/*//*.
+     * Список редактируемых конфигов: корень сервера и plugins/*/ /*.
      *
      * @return array<int, array{path: string, size: string, group: string}>
      */
     public function files(): array
     {
-        $result = $this->ssh('bash ' . self::PANEL . ' files', 25);
+        $result = $this->ssh('bash '.self::PANEL.' files', 25);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Сервер не ответил: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Сервер не ответил: '.trim($result['err'] ?: $result['out']));
         }
 
         $files = [];
@@ -187,10 +187,10 @@ class GameServerService
     {
         $this->assertConfigPath($path);
 
-        $result = $this->ssh('bash ' . self::PANEL . ' read ' . escapeshellarg($path), 20);
+        $result = $this->ssh('bash '.self::PANEL.' read '.escapeshellarg($path), 20);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Не удалось прочитать: ' . trim($result['out'] ?: $result['err']));
+            throw new RuntimeException('Не удалось прочитать: '.trim($result['out'] ?: $result['err']));
         }
 
         return $result['out'];
@@ -205,10 +205,10 @@ class GameServerService
             throw new RuntimeException('Файл больше 500 КБ — так не сохранить.');
         }
 
-        $result = $this->ssh('bash ' . self::PANEL . ' write ' . escapeshellarg($path), 30, $content);
+        $result = $this->ssh('bash '.self::PANEL.' write '.escapeshellarg($path), 30, $content);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Не удалось сохранить: ' . trim($result['out'] ?: $result['err']));
+            throw new RuntimeException('Не удалось сохранить: '.trim($result['out'] ?: $result['err']));
         }
     }
 
@@ -219,7 +219,7 @@ class GameServerService
             throw new RuntimeException('Некорректный путь.');
         }
 
-        if (str_contains($path, '..') || str_starts_with($path, '/') || str_contains($path, "\\")) {
+        if (str_contains($path, '..') || str_starts_with($path, '/') || str_contains($path, '\\')) {
             throw new RuntimeException('Некорректный путь.');
         }
 
@@ -230,7 +230,7 @@ class GameServerService
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
         if (! in_array($ext, self::CONFIG_EXT, true)) {
-            throw new RuntimeException('Такой файл не редактируется (.' . $ext . ').');
+            throw new RuntimeException('Такой файл не редактируется (.'.$ext.').');
         }
     }
 
@@ -239,19 +239,19 @@ class GameServerService
     /** @return array<int, array{name: string, size: string, created: string}> */
     public function archives(): array
     {
-        return $this->table($this->ssh('bash ' . self::PANEL . ' archives', 20), ['name', 'size', 'created']);
+        return $this->table($this->ssh('bash '.self::PANEL.' archives', 20), ['name', 'size', 'created']);
     }
 
     /** @return array<int, array{name: string, size: string, created: string}> */
     public function backups(): array
     {
-        return $this->table($this->ssh('bash ' . self::PANEL . ' backups', 20), ['name', 'size', 'created']);
+        return $this->table($this->ssh('bash '.self::PANEL.' backups', 20), ['name', 'size', 'created']);
     }
 
     private function table(array $result, array $columns): array
     {
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Сервер не ответил: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Сервер не ответил: '.trim($result['err'] ?: $result['out']));
         }
 
         $rows = [];
@@ -282,15 +282,15 @@ class GameServerService
         $result = $this->exec([
             'scp', '-i', $this->key(),
             '-o', 'BatchMode=yes',
-            '-o', 'StrictHostKeyChecking=no',
-            '-o', 'UserKnownHostsFile=/dev/null',
+            '-o', 'StrictHostKeyChecking=yes',
+            '-o', 'UserKnownHostsFile='.config('services.game_server.known_hosts', '/etc/apex/minecraft_known_hosts'),
             '-o', 'ConnectTimeout=10',
             (string) $file->getRealPath(),
-            $this->user() . '@' . $this->host() . ':/opt/minecraft/updates/' . $name,
+            $this->user().'@'.$this->host().':/opt/minecraft/updates/'.$name,
         ], 600);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Загрузка не удалась: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Загрузка не удалась: '.trim($result['err'] ?: $result['out']));
         }
 
         return ['name' => $name, 'size' => (int) $file->getSize()];
@@ -305,11 +305,11 @@ class GameServerService
     {
         $name = $this->safeArchiveName($name);
 
-        $result = $this->ssh('bash ' . self::PANEL . ' apply-zip ' . escapeshellarg($name), 600);
-        $out = trim($result['out'] . "\n" . $result['err']);
+        $result = $this->ssh('bash '.self::PANEL.' apply-zip '.escapeshellarg($name), 600);
+        $out = trim($result['out']."\n".$result['err']);
 
         if ($result['code'] !== 0 || ! str_contains($out, 'applied')) {
-            throw new RuntimeException('Применение не удалось: ' . ($out !== '' ? $out : 'нет ответа'));
+            throw new RuntimeException('Применение не удалось: '.($out !== '' ? $out : 'нет ответа'));
         }
 
         $backup = null;
@@ -325,10 +325,10 @@ class GameServerService
     {
         $name = $this->safeArchiveName($name);
 
-        $result = $this->ssh('bash ' . self::PANEL . ' rm-archive ' . escapeshellarg($name), 20);
+        $result = $this->ssh('bash '.self::PANEL.' rm-archive '.escapeshellarg($name), 20);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Не удалось удалить: ' . trim($result['out'] ?: $result['err']));
+            throw new RuntimeException('Не удалось удалить: '.trim($result['out'] ?: $result['err']));
         }
     }
 
@@ -339,11 +339,11 @@ class GameServerService
             throw new RuntimeException('Некорректное имя бэкапа.');
         }
 
-        $result = $this->ssh('bash ' . self::PANEL . ' restore ' . escapeshellarg($name), 600);
-        $out = trim($result['out'] . "\n" . $result['err']);
+        $result = $this->ssh('bash '.self::PANEL.' restore '.escapeshellarg($name), 600);
+        $out = trim($result['out']."\n".$result['err']);
 
         if ($result['code'] !== 0 || ! str_contains($out, 'restored')) {
-            throw new RuntimeException('Восстановление не удалось: ' . ($out !== '' ? $out : 'нет ответа'));
+            throw new RuntimeException('Восстановление не удалось: '.($out !== '' ? $out : 'нет ответа'));
         }
 
         return $out;
@@ -365,7 +365,7 @@ class GameServerService
     {
         $lines = max(20, min(500, $lines));
 
-        return $this->ssh('bash ' . self::PANEL . ' console ' . $lines)['out'];
+        return $this->ssh('bash '.self::PANEL.' console '.$lines)['out'];
     }
 
     public function start(): string
@@ -396,7 +396,7 @@ class GameServerService
             throw new RuntimeException('Команда слишком длинная.');
         }
 
-        return $this->simple('cmd ' . escapeshellarg($command), 20);
+        return $this->simple('cmd '.escapeshellarg($command), 20);
     }
 
     /* ==================== Мониторинг и файловый менеджер ==================== */
@@ -565,14 +565,14 @@ class GameServerService
         }
 
         if (! in_array($ext, self::FM_UPLOAD_EXT, true)) {
-            throw new RuntimeException('Такой файл загружать нельзя (.' . $ext . ').');
+            throw new RuntimeException('Такой файл загружать нельзя (.'.$ext.').');
         }
 
         if ($file->getSize() > self::MAX_UPLOAD) {
             throw new RuntimeException('Файл больше 20 МБ.');
         }
 
-        $rel = ltrim($dir . '/' . $name, '/');
+        $rel = ltrim($dir.'/'.$name, '/');
         $this->fm('put-new', [$rel], 180, (string) file_get_contents((string) $file->getRealPath()));
 
         return $rel;
@@ -600,14 +600,14 @@ class GameServerService
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
         if (! in_array($ext, ['properties', 'yml', 'yaml', 'json', 'txt', 'conf', 'cfg', 'log', 'toml', 'xml', 'sh', 'md'], true)) {
-            throw new RuntimeException('Такой файл не редактируется (.' . $ext . ').');
+            throw new RuntimeException('Такой файл не редактируется (.'.$ext.').');
         }
     }
 
     /** Вызов apex-files.sh; ненулевой код — понятная ошибка. */
     private function fm(string $cmd, array $args = [], int $timeout = 20, ?string $stdin = null): string
     {
-        $remote = 'bash ' . self::FILES . ' ' . $cmd . ' ' . implode(' ', array_map('escapeshellarg', $args));
+        $remote = 'bash '.self::FILES.' '.$cmd.' '.implode(' ', array_map('escapeshellarg', $args));
         $result = $this->ssh(rtrim($remote), $timeout, $stdin);
 
         if ($result['code'] !== 0) {
@@ -630,7 +630,7 @@ class GameServerService
 
     public function startCommand(): string
     {
-        return $this->ssh('bash ' . self::PANEL . ' get-start')['out'];
+        return $this->ssh('bash '.self::PANEL.' get-start')['out'];
     }
 
     public function saveStartCommand(string $content): void
@@ -645,10 +645,10 @@ class GameServerService
             throw new RuntimeException('В команде запуска должна быть java.');
         }
 
-        $result = $this->ssh('bash ' . self::PANEL . ' set-start', 20, $content . "\n");
+        $result = $this->ssh('bash '.self::PANEL.' set-start', 20, $content."\n");
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Не удалось сохранить: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Не удалось сохранить: '.trim($result['err'] ?: $result['out']));
         }
     }
 
@@ -658,27 +658,27 @@ class GameServerService
         $ext = strtolower((string) $file->getClientOriginalExtension());
 
         if (! in_array($ext, self::UPLOAD_EXT, true)) {
-            throw new RuntimeException('Такой файл загружать нельзя (.' . $ext . ').');
+            throw new RuntimeException('Такой файл загружать нельзя (.'.$ext.').');
         }
 
         if (! array_key_exists($target, self::UPLOAD_DIRS)) {
             throw new RuntimeException('Неизвестная папка для загрузки.');
         }
 
-        $remote = $this->dir() . self::UPLOAD_DIRS[$target];
+        $remote = $this->dir().self::UPLOAD_DIRS[$target];
 
         $result = $this->exec([
             'scp', '-i', $this->key(),
             '-o', 'BatchMode=yes',
-            '-o', 'StrictHostKeyChecking=no',
-            '-o', 'UserKnownHostsFile=/dev/null',
+            '-o', 'StrictHostKeyChecking=yes',
+            '-o', 'UserKnownHostsFile='.config('services.game_server.known_hosts', '/etc/apex/minecraft_known_hosts'),
             '-o', 'ConnectTimeout=10',
             (string) $file->getRealPath(),
-            $this->user() . '@' . $this->host() . ':' . $remote . '/',
+            $this->user().'@'.$this->host().':'.$remote.'/',
         ], 180);
 
         if ($result['code'] !== 0) {
-            throw new RuntimeException('Загрузка не удалась: ' . trim($result['err'] ?: $result['out']));
+            throw new RuntimeException('Загрузка не удалась: '.trim($result['err'] ?: $result['out']));
         }
 
         return [
@@ -690,8 +690,8 @@ class GameServerService
 
     private function simple(string $action, int $timeout): string
     {
-        $result = $this->ssh('bash ' . self::PANEL . ' ' . $action, $timeout);
-        $out = trim($result['out'] . "\n" . $result['err']);
+        $result = $this->ssh('bash '.self::PANEL.' '.$action, $timeout);
+        $out = trim($result['out']."\n".$result['err']);
 
         // Скрипт на сервере отвечает короткими кодами — переводим для панели
         $out = match ($out) {
@@ -714,10 +714,10 @@ class GameServerService
         return $this->exec([
             'ssh', '-i', $this->key(),
             '-o', 'BatchMode=yes',
-            '-o', 'StrictHostKeyChecking=no',
-            '-o', 'UserKnownHostsFile=/dev/null',
+            '-o', 'StrictHostKeyChecking=yes',
+            '-o', 'UserKnownHostsFile='.config('services.game_server.known_hosts', '/etc/apex/minecraft_known_hosts'),
             '-o', 'ConnectTimeout=10',
-            $this->user() . '@' . $this->host(),
+            $this->user().'@'.$this->host(),
             $remote,
         ], $timeout, $stdin);
     }

@@ -18,13 +18,18 @@ public final class PatchAttackReach {
 
         ClassReader reader = new ClassReader(source);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-        int[] replacements = {0};
+        boolean reachAlreadyPatched = Boolean.parseBoolean(args[2]);
+        int[] reachChecks = {0};
+        int[] teleportResets = {0};
         reader.accept(new ClassVisitor(Opcodes.ASM7, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor,
                     String signature, String[] exceptions) {
                 MethodVisitor visitor = super.visitMethod(access, name, descriptor, signature, exceptions);
-                if (!name.equals("a") || !descriptor.equals("(L" + NMS + "PacketPlayInUseEntity;)V")) {
+                if (name.equals("internalTeleport") && descriptor.equals("(DDDFFLjava/util/Set;)V")) {
+                    return resetHistoryAfterTeleport(visitor, teleportResets);
+                }
+                if (reachAlreadyPatched || !name.equals("a") || !descriptor.equals("(L" + NMS + "PacketPlayInUseEntity;)V")) {
                     return visitor;
                 }
 
@@ -33,7 +38,7 @@ public final class PatchAttackReach {
                     public void visitMethodInsn(int opcode, String owner, String method, String type, boolean iface) {
                         if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals(NMS + "EntityPlayer")
                                 && method.equals("distanceSqrdAccurate") && type.equals("(L" + NMS + "Entity;)D")) {
-                            replacements[0]++;
+                            reachChecks[0]++;
                             super.visitVarInsn(Opcodes.ALOAD, 1);
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, NMS + "ApexAttackReach", "distanceSquared",
                                     "(L" + NMS + "EntityPlayer;L" + NMS + "Entity;L" + NMS + "PacketPlayInUseEntity;)D", false);
@@ -45,11 +50,29 @@ public final class PatchAttackReach {
             }
         }, 0);
 
-        if (replacements[0] != 1) {
-            throw new IllegalStateException("Expected one reach check, found " + replacements[0]);
+        int expectedReachChecks = reachAlreadyPatched ? 0 : 1;
+        if (reachChecks[0] != expectedReachChecks || teleportResets[0] != 1) {
+            throw new IllegalStateException("Unexpected update sites: reach=" + reachChecks[0] + ", teleport=" + teleportResets[0]);
         }
         Path destination = Path.of(args[1], NMS + "PlayerConnection.class");
         Files.createDirectories(destination.getParent());
         Files.write(destination, writer.toByteArray());
+    }
+
+    private static MethodVisitor resetHistoryAfterTeleport(MethodVisitor visitor, int[] resets) {
+        return new MethodVisitor(Opcodes.ASM7, visitor) {
+            @Override
+            public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean iface) {
+                super.visitMethodInsn(opcode, owner, name, descriptor, iface);
+                if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals(NMS + "EntityPlayer")
+                        && name.equals("setLocation") && descriptor.equals("(DDDFF)V")) {
+                    resets[0]++;
+                    super.visitVarInsn(Opcodes.ALOAD, 0);
+                    super.visitFieldInsn(Opcodes.GETFIELD, NMS + "PlayerConnection", "player", "L" + NMS + "EntityPlayer;");
+                    super.visitMethodInsn(Opcodes.INVOKESTATIC, NMS + "ApexAttackReach", "resetPositionHistory",
+                            "(L" + NMS + "EntityPlayer;)V", false);
+                }
+            }
+        };
     }
 }

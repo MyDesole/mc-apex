@@ -6,7 +6,10 @@ use App\Domains\Minecraft\Models\MinecraftGrant;
 use App\Domains\Minecraft\Services\ServerPrefixService;
 use App\Domains\Minecraft\Services\ServerRankService;
 use App\Domains\Users\Models\User;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class ServerPrefixTest extends TestCase
@@ -36,7 +39,7 @@ class ServerPrefixTest extends TestCase
 
         foreach (array_keys(ServerRankService::RANKS) as $rank) {
             foreach (['S+', 'A', 'E'] as $tier) {
-                $user = User::factory()->create(['minecraft_username' => 'P' . random_int(1000, 9999), 'tier' => $tier, 'tier_score' => 10]);
+                $user = User::factory()->create(['minecraft_username' => 'P'.random_int(1000, 9999), 'tier' => $tier, 'tier_score' => 10]);
                 app(ServerRankService::class)->grant($user, $rank, null);
 
                 $tag = $service->compose($user->fresh())['tag'];
@@ -90,6 +93,42 @@ class ServerPrefixTest extends TestCase
         $user->forceFill(['tier' => 'S'])->save();
         $service->sync();
         $this->assertSame($count + 1, MinecraftGrant::count());
+    }
+
+    public function test_sync_visits_each_player_once_across_pages_and_keeps_stale_prefix_cleanup(): void
+    {
+        $players = User::factory()->count(205)->sequence(fn (Sequence $sequence) => [
+            'minecraft_username' => 'Prefix_'.$sequence->index,
+            'is_banned' => false,
+        ])->createQuietly();
+        $unlinked = User::factory()->createQuietly(['minecraft_username' => null]);
+        $banned = User::factory()->createQuietly(['minecraft_username' => 'BannedPrefix', 'is_banned' => true]);
+        User::factory()->createQuietly(['minecraft_username' => 'ExcludedPrefix', 'is_banned' => true]);
+        User::factory()->createQuietly(['minecraft_username' => null]);
+        foreach ([$unlinked, $banned] as $user) {
+            DB::table('server_prefix_state')->insert([
+                'user_id' => $user->id,
+                'nick' => 'PreviousNick',
+                'prefix' => '&7E &r',
+                'tag' => '&7E &r',
+                'updated_at' => now(),
+            ]);
+        }
+        $this->mock(ServerRankService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('syncAllRoles')->once();
+        });
+        $visited = [];
+        $service = $this->partialMock(ServerPrefixService::class, function (MockInterface $mock) use (&$visited): void {
+            $mock->shouldReceive('syncOne')->andReturnUsing(function (User $user) use (&$visited): bool {
+                $this->assertArrayNotHasKey($user->id, $visited, 'Keyset pagination must not process the same player twice.');
+                $visited[$user->id] = true;
+
+                return false;
+            });
+        });
+
+        $this->assertSame(0, $service->sync());
+        $this->assertEqualsCanonicalizing([...$players->modelKeys(), $unlinked->id, $banned->id], array_keys($visited));
     }
 
     public function test_prefix_is_resent_when_player_joins(): void

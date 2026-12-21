@@ -236,7 +236,7 @@ onMounted(load)
 .appeal__reason {
   margin: 0;
   padding: 10px 12px;
-  border-left: 3px solid var(--accent);
+
   background: rgba(255, 255, 255, 0.02);
   white-space: pre-wrap;
 }

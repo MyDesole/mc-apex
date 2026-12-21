@@ -1,0 +1,6 @@
+_DEFAULT_:
+  tabprefix: '%apextab_clan%%apextab_rank%'
+  tabsuffix: '%apextab_tier%    '
+  tagprefix: '%luckperms-suffix%'
+  tagsuffix: ''
+  customtabname: '%apextab_team%%player%'

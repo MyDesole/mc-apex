@@ -18,7 +18,7 @@ class Report extends Model
     public const STATUS_DISMISSED = 'dismissed';
 
     /** На что можно пожаловаться. */
-    public const SUBJECTS = ['user', 'message', 'forum_topic', 'forum_reply'];
+    public const SUBJECTS = ['user', 'message', 'forum_topic', 'forum_reply', 'feed_post'];
 
     public const REASONS = [
         'cheating' => 'Читы',

@@ -10,9 +10,25 @@ use Illuminate\Validation\ValidationException;
 
 final class StaffAccess
 {
-    // Null rules and routes not listed here are owner-only. Never delegate
-    // account recovery, role changes, server shell or server file access.
+    // Routes without an explicit permission remain owner-only.
     public const LABELS = [
+        'users' => 'Пользователи: список и поиск',
+        'dossier' => 'Досье игрока: просмотр',
+        'user-moderation' => 'Бан, разбан, чистка профиля и заметки',
+        'user-account' => 'Аккаунт: ник, пароль, почта, сессии и Minecraft',
+        'user-roles' => 'Менять основную роль игрока',
+        'user-coins' => 'Выдавать ApexCoin и смотреть операции',
+        'user-items' => 'Выдавать предметы и менять инвентарь',
+        'user-rating' => 'Менять аспекты, результаты тир-тестов и бриджа',
+        'user-achievements' => 'Выдавать и снимать достижения игроков',
+        'user-ranks' => 'Выдавать и снимать ранги сервера',
+        'project-analytics' => 'Отчёты проекта и PDF',
+        'control' => 'Пульт, события, раздачи и промокоды',
+        'home' => 'Главная и настройки сайта',
+        'staff-permissions' => 'Управлять ролями и доступами сотрудников',
+        'server-console' => 'Консоль сервера и отправка команд',
+        'server-files' => 'Файлы, обновления, архивы и команда запуска',
+
         'server-status' => 'Смотреть состояние сервера и метрики',
         'server-players' => 'Смотреть список игроков онлайн',
         'server-plugins' => 'Смотреть список и состояние плагинов',
@@ -26,6 +42,7 @@ final class StaffAccess
         'appeals' => 'Апелляции',
         'verification' => 'Верификация',
         'referrals' => 'Рефералы',
+        'feed' => 'Удалять публикации и комментарии в ленте',
         'forum' => 'Форум',
         'comments' => 'Комментарии',
         'events' => 'Клан-посты',
@@ -51,17 +68,30 @@ final class StaffAccess
         'bridge-ranks' => 'Выдавать и снимать звания бриджеров',
         'bridge-catalog' => 'Управлять видами и подвидами бриджа',
         'shop' => 'Каталог магазина',
+        'donate' => 'Продажи статусов и платёжные настройки',
         'achievements' => 'Каталог достижений',
     ];
 
     public const GROUPS = [
-        'admin' => ['title' => 'Админка', 'keys' => ['dashboard', 'support', 'reports', 'log', 'appeals', 'verification', 'referrals', 'forum', 'comments', 'events', 'news', 'project', 'tournaments', 'clans', 'shop', 'achievements']],
+        'players' => ['title' => 'Игроки и досье', 'keys' => ['users', 'dossier', 'user-moderation', 'user-account', 'user-roles', 'user-coins', 'user-items', 'user-rating', 'user-achievements', 'user-ranks']],
+        'admin' => ['title' => 'Админка', 'keys' => ['dashboard', 'project-analytics', 'control', 'home', 'staff-permissions', 'support', 'reports', 'log', 'appeals', 'verification', 'referrals', 'feed', 'forum', 'comments', 'events', 'news', 'project', 'tournaments', 'clans', 'shop', 'donate', 'achievements']],
         'tiers' => ['title' => 'Тир-тесты', 'keys' => ['tier-conduct', 'testers', 'tester-events', 'tester-chat', 'tester-assign', 'tester-roster', 'tester-calendar', 'tester-blocks', 'tester-rates', 'tester-rates-edit', 'tester-payouts', 'tester-payouts-manage']],
-        'server' => ['title' => 'Игровой сервер', 'keys' => ['server-status', 'server-players', 'server-plugins', 'server-start', 'server-stop', 'server-restart']],
+        'server' => ['title' => 'Игровой сервер', 'keys' => ['server-status', 'server-players', 'server-plugins', 'server-start', 'server-stop', 'server-restart', 'server-console', 'server-files']],
         'bridge' => ['title' => 'Бридж-тесты', 'keys' => ['bridge-queue', 'bridge-assess', 'bridge-history', 'bridge-ranks', 'bridge-catalog']],
     ];
 
     public const REQUIRES = [
+        'users' => 'dossier',
+        'user-moderation' => 'dossier',
+        'user-account' => 'dossier',
+        'user-roles' => 'dossier',
+        'user-coins' => 'dossier',
+        'user-items' => 'dossier',
+        'user-rating' => 'dossier',
+        'user-achievements' => 'dossier',
+        'user-ranks' => 'dossier',
+        'server-console' => 'server-status',
+        'server-files' => 'server-status',
         'server-players' => 'server-status',
         'server-plugins' => 'server-status',
         'server-start' => 'server-status',
@@ -106,7 +136,7 @@ final class StaffAccess
         $roles = self::rolePermissionQuery()->where('staff_role_users.user_id', $user->id)
             ->pluck('staff_role_permissions.permission')->all();
 
-        return self::effective($user, $stored, $roles);
+        return self::effective($user, $stored, $user->role === 'helper' ? [...$roles, 'support'] : $roles);
     }
 
     public static function rolePermissionQuery(): \Illuminate\Database\Query\Builder
@@ -173,7 +203,7 @@ final class StaffAccess
     public static function hasPanel(array $permissions): bool
     {
         return array_intersect($permissions, [
-            ...self::GROUPS['admin']['keys'], ...self::GROUPS['server']['keys'],
+            ...self::GROUPS['admin']['keys'], ...self::GROUPS['players']['keys'], ...self::GROUPS['server']['keys'],
             ...array_diff(self::GROUPS['tiers']['keys'], ['tier-conduct']),
         ]) !== [];
     }
@@ -222,10 +252,40 @@ final class StaffAccess
             return false;
         }
 
+        if ($request->route()->uri() === 'api/admin/counters') {
+            return self::hasPanel(self::permissions($user));
+        }
+        if ($request->isMethod('GET')) {
+            $catalog = match ($request->route()->uri()) {
+                'api/admin/achievements' => 'user-achievements',
+                'api/admin/shop-items' => 'user-items',
+                default => null,
+            };
+            if ($catalog !== null && self::allows($user, $catalog)) {
+                return true;
+            }
+        }
+
+        $permission = self::adminPermission($request);
+
+        return $permission !== null && self::allows($user, $permission);
+    }
+
+    public static function adminPermission(Request $request): ?string
+    {
         $uri = substr($request->route()->uri(), strlen('api/admin/'));
         $parts = explode('/', $uri);
-        $permission = match ($parts[0]) {
-            'dashboard', 'players' => 'dashboard',
+
+        return match ($parts[0]) {
+            'dashboard' => 'dashboard',
+            'donate' => 'donate',
+            'players' => 'dossier',
+            'project-analytics', 'control' => $parts[0],
+            'site-settings' => 'home',
+            'staff-roles', 'staff-permissions' => 'staff-permissions',
+            'coin-transactions' => 'user-coins',
+            'bridge' => 'user-rating',
+            'server-ranks' => 'user-ranks',
             'server' => match ($uri) {
                 'server/status', 'server/metrics' => 'server-status',
                 'server/players' => 'server-players',
@@ -236,21 +296,41 @@ final class StaffAccess
                     'restart' => 'server-restart',
                     default => null,
                 },
-                default => null,
+                'server/console', 'server/command' => 'server-console',
+                default => match (true) {
+                    str_starts_with($uri, 'server/fm/'), str_starts_with($uri, 'server/archives'), str_starts_with($uri, 'server/backups/') => 'server-files',
+                    in_array($uri, ['server/start-command', 'server/upload', 'server/files', 'server/file'], true) => 'server-files',
+                    default => null,
+                },
             },
             'counters' => null,
             'moderation-log' => 'log',
             'tier-test-appeals' => 'appeals',
             'clan-events' => 'events',
-            'shop-items', 'shop-rewards' => 'shop',
+            'shop-items', 'shop-rewards', 'workshop' => 'shop',
             'support', 'reports', 'forum', 'comments', 'events', 'news', 'project',
             'tournaments', 'clans', 'achievements', 'referrals' => $parts[0],
             'users' => match ($uri) {
                 'users/verified', 'users/{user}/verify', 'users/{user}/unverify' => 'verification',
-                default => null,
+                'users' => 'users',
+                'users/{user}', 'users/{user}/dossier' => 'dossier',
+                'users/{user}/ban', 'users/{user}/unban', 'users/{user}/remove-avatar', 'users/{user}/remove-cover',
+                'users/{user}/clear-profile', 'users/{user}/note' => 'user-moderation',
+                'users/{user}/rename', 'users/{user}/send-password-reset', 'users/{user}/temporary-password',
+                'users/{user}/verify-email', 'users/{user}/logout-everywhere', 'users/{user}/unlink-minecraft' => 'user-account',
+                'users/{user}/role', 'users/{user}/staff', 'users/{user}/staff/remove' => 'user-roles',
+                'users/{user}/coins' => 'user-coins',
+                'users/{user}/give-item' => 'user-items',
+                'users/{user}/aspects', 'users/{user}/tier-test', 'users/{user}/bridge' => 'user-rating',
+                default => match (true) {
+                    str_starts_with($uri, 'users/{user}/inventory') => 'user-items',
+                    str_starts_with($uri, 'users/{user}/achievements/') => 'user-achievements',
+                    str_starts_with($uri, 'users/{user}/ranks') => 'user-ranks',
+                    default => null,
+                },
             },
             'testers' => match ($uri) {
-                'testers' => 'tester-roster',
+                'testers', 'testers/feedback' => 'tester-roster',
                 'testers/calendar' => 'tester-calendar',
                 'testers/tests' => 'testers',
                 'testers/tests/{tierTest}/events' => 'tester-events',
@@ -265,7 +345,5 @@ final class StaffAccess
             default => null,
         };
 
-        // Counters can reveal data from several sections; do not delegate wholesale.
-        return $permission !== null && self::allows($user, $permission);
     }
 }

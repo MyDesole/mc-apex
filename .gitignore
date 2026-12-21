@@ -113,3 +113,19 @@ session.lock
 /minecraft-logs/
 **/latest.log
 *.log.gz
+
+# Source for the production TAB integration (dependencies/builds ignored inside).
+!/minecraft-tab-plugin/
+!/minecraft-bedwars-setup/
+/minecraft-bedwars-setup/*
+!/minecraft-bedwars-setup/spectator-visibility/
+!/minecraft-bedwars-setup/update_live_maps.py
+!/minecraft-reports-plugin/
+
+!/minecraft-rift-plugin/
+
+# APEX launcher client sources (generated jars remain ignored).
+!/minecraft-mod/
+/minecraft-mod/*
+!/minecraft-mod/core/
+!/minecraft-mod/forge-1.8.9/

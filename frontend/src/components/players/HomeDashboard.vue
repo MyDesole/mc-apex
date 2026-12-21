@@ -5,6 +5,7 @@
  * отметка в клане, бесплатный сундук, шахта, аукцион и надетый образ.
  * Ежедневное сбрасывается в полночь — таймер до сброса тикает на месте.
  */
+import { openFeedComposer } from '@/composables/feed/useFeedComposer.js'
 import { computed, onMounted, ref } from 'vue'
 import { useNow } from '@/composables/core/useNow.js'
 import { RouterLink } from 'vue-router'
@@ -90,6 +91,8 @@ onMounted(load)
     </header>
 
     <nav class="hd-launcher" aria-label="Функции сайта">
+      <button type="button" class="hd-post-launcher" @click="openFeedComposer()"><AppIcon icon="chat" :size="21" /><span>Написать пост</span></button>
+      <RouterLink to="/feed"><AppIcon icon="chat" :size="21" /><span>Лента</span></RouterLink>
       <RouterLink to="/profile"><AppIcon icon="palette" :size="21" /><span>Профиль</span></RouterLink>
       <RouterLink to="/messages"><AppIcon icon="chat" :size="21" /><span>Сообщения</span></RouterLink>
       <RouterLink to="/my-clan"><AppIcon icon="crown" :size="21" /><span>Мой клан</span></RouterLink>
@@ -226,6 +229,9 @@ onMounted(load)
 </template>
 
 <style scoped>
+
+.hd-post-launcher{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:76px;padding:12px;border:1px solid var(--border,#34303d);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}.hd-post-launcher:focus-visible{outline:2px solid #bea0df;outline-offset:3px}
+
 .hd {
   display: flex;
   flex-direction: column;

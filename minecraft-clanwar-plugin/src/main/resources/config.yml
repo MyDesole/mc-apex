@@ -3,8 +3,9 @@ api:
   server-key: ""
 
 war:
-  # Арена BedWars1058 для КВ (2 команды, без лимита игроков)
-  bedwars-arena: "bw_cw"
+  # Администратор допускает карты командой /cwmap allow <арена>.
+  approved-maps: []
+  bedwars-wins: 3
   # Пауза между дуэлями, секунд
   between-games-seconds: 6
   # Максимум раундов на режим

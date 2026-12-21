@@ -56,6 +56,9 @@ function notificationIcon(notification) {
     tournament_approved: 'check',
     tournament_rejected: 'close',
     tournament_won: 'trophy',
+    feed_like: 'heart',
+    feed_comment: 'chat',
+    feed_reply: 'chat',
     forum_reply: 'send',
     forum_reply_to_you: 'send',
     support_reply: 'info',
@@ -89,6 +92,9 @@ function notificationType(notification) {
     tournament_approved: 'Турнир',
     tournament_rejected: 'Турнир',
     tournament_won: 'Турнир',
+    feed_like: 'Лента',
+    feed_comment: 'Лента',
+    feed_reply: 'Лента',
     forum_reply: 'Форум',
     forum_reply_to_you: 'Форум',
     support_reply: 'Поддержка',
@@ -194,7 +200,7 @@ async function open(notification) {
 
     else if (type === 'tier_test_request') {
       if (['tester', 'admin'].includes(auth.user?.role)) {
-        await router.push('/tester')
+        await router.push(data.slot_id ? '/tester-dashboard' : '/tester')
       } else {
         await router.push('/profile')
       }
@@ -214,6 +220,10 @@ async function open(notification) {
 
     else if (type === 'support_player_reply') {
       await router.push('/admin?tab=support')
+    }
+
+    else if (['feed_like', 'feed_comment', 'feed_reply'].includes(type) && data.post_id) {
+      await router.push(`/feed/posts/${data.post_id}${data.comment_id ? '?comments=1' : ''}`)
     }
 
     else if (type?.startsWith('forum_reply') && data.topic_id) {

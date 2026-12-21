@@ -14,8 +14,12 @@ let hideTimer = null
 
 // Мета по типу уведомления: лейбл + цвет
 const TYPES = {
+  feed_like: { label: 'Лента', color: '#b995dd' },
+  feed_comment: { label: 'Лента', color: '#b995dd' },
+  feed_reply: { label: 'Лента', color: '#b995dd' },
   friend:        { label: 'Друзья',       color: '#60a5fa' },
   friend_request:{ label: 'Друзья',       color: '#60a5fa' },
+  tier_test_request: { label: 'Тир-тесты', color: '#a78bfa' },
   tier_test:     { label: 'Тир-тесты',    color: '#a78bfa' },
   tier_test_done:{ label: 'Тир-тесты',    color: '#22c55e' },
   clan:          { label: 'Клан',         color: '#fbbf24' },

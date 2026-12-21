@@ -18,6 +18,7 @@ const STATUSES = [
 ]
 
 const SUBJECTS = {
+  feed_post: 'Пост в ленте',
   user: 'Профиль',
   message: 'Сообщение в чате',
   forum_topic: 'Тема форума',
@@ -157,6 +158,8 @@ onMounted(load)
         <span v-if="r.target?.is_banned" class="kit-tag kit-tag--red">уже в бане</span>
       </p>
 
+      <RouterLink v-if="r.subject_type === 'feed_post'" :to="`/feed/posts/${r.subject_id}`" class="kit-link">Открыть пост →</RouterLink>
+
       <p v-if="r.comment" class="report__comment">«{{ r.comment }}»</p>
 
       <blockquote v-if="r.snapshot && r.subject_type !== 'user'" class="report__snapshot">
@@ -262,7 +265,7 @@ onMounted(load)
   max-height: 160px;
   overflow: auto;
 
-  border-left: 3px solid var(--border);
+
   background: rgba(255, 255, 255, 0.02);
 
   white-space: pre-wrap;

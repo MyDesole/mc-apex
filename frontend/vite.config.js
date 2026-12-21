@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
@@ -17,6 +17,9 @@ export default defineConfig({
     },
   },
   server: {
+    fs: {
+      allow: [searchForWorkspaceRoot(process.cwd()), fileURLToPath(new URL('../launcher/resources/client/devlog.js', import.meta.url))],
+    },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',

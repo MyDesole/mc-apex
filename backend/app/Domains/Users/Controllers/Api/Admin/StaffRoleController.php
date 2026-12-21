@@ -3,6 +3,7 @@
 namespace App\Domains\Users\Controllers\Api\Admin;
 
 use App\Domains\Clan\Models\ClanMember;
+use App\Domains\Discord\Services\DiscordEvents;
 use App\Domains\Moderation\Models\ModerationLog;
 use App\Domains\Players\Services\RatingService;
 use App\Domains\Users\Models\User;
@@ -18,7 +19,7 @@ final class StaffRoleController
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
 
         $permissions = DB::table('staff_role_permissions')->orderBy('permission')->get()->groupBy('staff_role_id');
         $counts = DB::table('staff_role_users')->selectRaw('staff_role_id, count(*) as total')
@@ -37,7 +38,7 @@ final class StaffRoleController
 
     public function save(Request $request, ?int $role = null): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:64', Rule::unique('staff_roles', 'name')->ignore($role)],
             'description' => ['nullable', 'string', 'max:240'],
@@ -61,6 +62,11 @@ final class StaffRoleController
                     $this->refreshRankingFor($this->clansForRole($id));
                 }
                 DB::table('staff_roles')->where('id', $id)->update($record);
+                if ($previous->name !== $record['name']) {
+                    app(DiscordEvents::class)->customRolesChanged(
+                        DB::table('staff_role_users')->where('staff_role_id', $id)->pluck('user_id')->all()
+                    );
+                }
                 DB::table('staff_role_permissions')->where('staff_role_id', $id)->delete();
             }
             if ($data['permissions'] !== []) {
@@ -79,15 +85,17 @@ final class StaffRoleController
 
     public function delete(Request $request, int $role): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
         DB::transaction(function () use ($request, $role) {
             $record = DB::table('staff_roles')->lockForUpdate()->find($role);
             abort_unless($record, 404);
             if ($record->ranking !== 'inherit') {
                 $this->refreshRankingFor($this->clansForRole($role));
             }
-            $affected = DB::table('staff_role_users')->where('staff_role_id', $role)->count();
+            $userIds = DB::table('staff_role_users')->where('staff_role_id', $role)->pluck('user_id')->all();
+            $affected = count($userIds);
             DB::table('staff_roles')->where('id', $role)->delete();
+            app(DiscordEvents::class)->customRolesChanged($userIds);
             ModerationLog::record($request->user(), 'staff_role.delete', null,
                 ['name' => $record->name, 'affected' => $affected], 'staff_role', $role);
         });
@@ -97,7 +105,7 @@ final class StaffRoleController
 
     public function assign(Request $request, User $user): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
         abort_if(StaffAccess::owner($user), 422, 'Роли владельца не меняются.');
         $data = $request->validate([
             'role_ids' => ['present', 'array', 'max:100'],
@@ -113,7 +121,7 @@ final class StaffRoleController
             }
 
             $assignments = DB::table('staff_role_users')->where('user_id', $user->id);
-            $before = $assignments->pluck('staff_role_id')->all();
+            $before = $assignments->orderBy('staff_role_id')->pluck('staff_role_id')->all();
             $rankingBefore = StaffAccess::rankingFor($user->id);
             $assignments->delete();
             if ($ids->isNotEmpty()) {
@@ -126,6 +134,10 @@ final class StaffRoleController
                 DB::table('staff_permissions')->insertOrIgnore($marker);
             } else {
                 DB::table('staff_permissions')->where($marker)->delete();
+            }
+
+            if ($before !== $ids->all()) {
+                app(DiscordEvents::class)->customRolesChanged([$user->id]);
             }
 
             if ($rankingBefore !== StaffAccess::rankingFor($user->id)) {

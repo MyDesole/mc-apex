@@ -1,0 +1,14 @@
+name: SpectatorVisibilityFix
+version: 2.4.1
+main: local.bedwarsfix.SpectatorVisibilityFix
+depend: [BedWars1058]
+softdepend: [ViaVersion]
+description: Targeted spectator visibility workaround for BedWars1058 on v1_8_R3.
+commands:
+  bwvis:
+    description: Check visibility from a fighter to a spectator
+    usage: /bwvis <fighter> <spectator>
+    permission: bwvis.admin
+permissions:
+  bwvis.admin:
+    default: op

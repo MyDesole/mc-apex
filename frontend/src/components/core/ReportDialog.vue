@@ -17,6 +17,7 @@ const REASONS = [
 ]
 
 const TITLES = {
+  feed_post: 'Пожаловаться на пост',
   user: 'Пожаловаться на игрока',
   message: 'Пожаловаться на сообщение',
   forum_topic: 'Пожаловаться на тему',

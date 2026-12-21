@@ -45,11 +45,16 @@ export function socialHref(key, value) {
 
     if (/^https?:\/\//i.test(raw)) return raw
 
-    // «t.me/name», «discord.gg/abc», «mysite.ru» — ссылка без https
-    if (LOOKS_LIKE_DOMAIN.test(raw) && !raw.startsWith('@')) return `https://${raw}`
-
     const network = networkOf(key)
     const handle = raw.replace(/^@+/, '')
+
+    // TikTok-ник с точкой может выглядеть как домен.
+    if (network === 'tiktok' && /^[A-Za-z0-9_.]{2,64}$/.test(handle) && !/(^|\.)tiktok\.com$/i.test(raw)) {
+        return PROFILE_URL.tiktok(handle)
+    }
+
+    // «t.me/name», «discord.gg/abc», «mysite.ru» — ссылка без https
+    if (LOOKS_LIKE_DOMAIN.test(raw) && !raw.startsWith('@')) return `https://${raw}`
     const build = PROFILE_URL[network]
 
     if (build && HANDLE.test(handle)) return build(handle)

@@ -72,7 +72,10 @@
 .room-edition__dialogue p { margin: 6px 0 0; line-height: 1.5; }
 .room-edition__dialogue-actions { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
 .room-edition__dialogue-actions button:first-child { border-color:#9e8d63; color:#f0d195; }
-.room-edition .farm-live { right: clamp(220px, 23vw, 320px); }
+/* The farm participates in the grid; an absolutely positioned farm left the
+   guide in column one, covering the whole courtyard. */
+.room-edition .farm-live { position:relative; inset:auto; grid-area:1 / 1; min-width:0; min-height:0; overflow:hidden; }
+.room-edition__guide { grid-area:1 / 2; }
 @media (max-width: 760px) {
   .room-edition__layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
   .room-edition__guide { max-height: 34dvh; padding: 10px; gap: 6px; border-left: 0; border-top: 1px solid var(--room-line); }

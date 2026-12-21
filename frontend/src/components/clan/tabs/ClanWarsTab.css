@@ -1642,3 +1642,18 @@
 
   accent-color: var(--accent);
 }
+
+.war-challenge-notice {
+  margin: 0 0 .4rem;
+  padding: .8rem 1rem;
+  border-radius: .65rem;
+  background: #292035;
+  color: #e0d2f3;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.war-challenge-notice a {
+  color: #d8b8ff;
+  text-decoration: underline;
+}

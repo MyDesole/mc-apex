@@ -1,5 +1,5 @@
 /* Карта-мир: деревня на холмах. Постройки стоят на земле и собраны из CSS-блоков в пиксельном стиле. */
-.world { position: fixed; z-index: 10; inset: 56px 0 0 0; overflow: hidden; image-rendering: pixelated; }
+.world { position: fixed; z-index: 10; inset: var(--header-height, 64px) 0 0 0; overflow: hidden; image-rendering: pixelated; }
 .world__scene {
   position: relative; height: 100%; overflow: clip; border: 0; box-shadow: inset 0 4px 0 #1b0f06;
   background: linear-gradient(#6ec1ff 0, #bfe6ff 36%, #4f9a3c 36%); transition: filter 0.25s;
@@ -201,7 +201,7 @@
 
 /* Интерьер: стены, пол, декор. Дверь-створки разъезжаются при входе. */
 .room {
-  position: fixed; z-index: 60; inset: 56px 0 0 0; display: flex; flex-direction: column; overflow: hidden;
+  position: fixed; z-index: 60; inset: var(--header-height, 64px) 0 0 0; display: flex; flex-direction: column; overflow: hidden;
   --wall-a: #6b4a2a; --wall-b: #5d3f23; --floor-a: #8a5a30; --floor-b: #7a4f29; --glow: #ffd45c;
   background: repeating-linear-gradient(90deg, var(--wall-a) 0 40px, var(--wall-b) 40px 44px);
 }
@@ -250,12 +250,12 @@
 @keyframes room-flame { 50% { height: 40px; opacity: 0.85; } }
 
 @media (max-width: 760px) {
-  .world { inset: 0; overflow-y: auto; }
+  .world { inset: var(--header-height, 64px) 0 0 0; overflow-y: auto; }
   .world__scene { height: auto; min-height: 100%; padding: 70px 10px 50px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 8px; background: linear-gradient(#6ec1ff 0, #bfe6ff 90px, #4f9a3c 90px); }
   .bld { position: relative; left: auto !important; top: auto !important; translate: none; margin: 0 auto; }
   .w-hills, .w-path { display: none; }
   .w-legend { position: static; grid-column: 1 / -1; }
-  .room { inset: 0; }
+  .room { inset: var(--header-height, 64px) 0 0 0; }
   .room__wall { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -264,3 +264,4 @@
 }
 
 @media (max-width:760px) { .w-wallet { display:none; } .w-hud { gap:8px; padding-inline:10px; } .room__wallet { display:none; } }
+

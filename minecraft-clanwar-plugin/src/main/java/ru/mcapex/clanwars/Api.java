@@ -12,6 +12,15 @@ import java.nio.charset.StandardCharsets;
 
 /** HTTP-клиент к интерфейсу сайта для сервера (/api/minecraft/...). Вызывать вне основного потока. */
 final class Api {
+    static final class HttpError extends IllegalStateException {
+        final int status;
+
+        HttpError(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+    }
+
     private final String base;
     private final String key;
 
@@ -55,7 +64,7 @@ final class Api {
         JsonObject json = text.isEmpty() ? new JsonObject() : new JsonParser().parse(text).getAsJsonObject();
         if (code >= 400) {
             String msg = json.has("message") ? json.get("message").getAsString() : ("HTTP " + code);
-            throw new IllegalStateException(msg);
+            throw new HttpError(code, msg);
         }
         return json;
     }

@@ -42,6 +42,7 @@ final class Ghost {
     private final Player viewer;
     private final EntityPlayer ep;
     private boolean sneak, sprint, alive;
+    private int spawnSequence;
     private int wireX,wireY,wireZ,resync;private byte wireYaw,wirePitch;
 
     Ghost(Plugin plugin, Player viewer, World world, String name, String uuid) {
@@ -104,6 +105,11 @@ final class Ghost {
     }
 
     void spawn(double x, double y, double z, float yaw, ItemStack hand) {
+        spawn(x,y,z,yaw,hand,20);
+    }
+
+    void spawn(double x, double y, double z, float yaw, ItemStack hand, int skinLoadTicks) {
+        int sequence=++spawnSequence;
         ep.setLocation(x, y, z, yaw, 0f);
         send(new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, ep));
         send(new PacketPlayOutNamedEntitySpawn(ep));
@@ -114,9 +120,9 @@ final class Ghost {
         final PacketPlayOutPlayerInfo rm = new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.REMOVE_PLAYER, ep);
         Bukkit.getScheduler().runTaskLater(Bukkit.getPluginManager().getPlugin("ApexTierTests"), new Runnable() {
             public void run() {
-                if (viewer.isOnline()) send(rm);
+                if (alive && spawnSequence==sequence && viewer.isOnline()) send(rm);
             }
-        }, 20L);
+        }, skinLoadTicks);
     }
 
     private static byte angle(float deg) {

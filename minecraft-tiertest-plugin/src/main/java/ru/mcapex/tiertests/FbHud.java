@@ -136,7 +136,8 @@ final class FbHud {
     }
 
     private static String cut(String s, int n) {
-        return s.length() <= n ? s : s.substring(0, n);
+        String out = s.length() <= n ? s : s.substring(0, n);
+        return out.endsWith("§") ? out.substring(0, out.length() - 1) : out;
     }
 
     /* ----------------------------- полоса над инвентарём ----------------------------- */

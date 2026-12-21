@@ -73,7 +73,6 @@ onMounted(load)
     </div>
 
     <div v-else-if="!applications.length" class="state-card state-empty">
-      <div class="state-icon">✓</div>
       <strong>Новых заявок нет</strong>
       <span>Когда кто-нибудь подаст заявку, она появится здесь</span>
     </div>
@@ -125,7 +124,6 @@ onMounted(load)
               :disabled="processing === app.id"
               @click="accept(app)"
           >
-            <span>✓</span>
             Принять
           </button>
 

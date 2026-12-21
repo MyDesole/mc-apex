@@ -22,6 +22,26 @@ class DonorShowcaseTest extends TestCase
         DB::table('server_rank_grants')->insert(['user_id' => $user->id, 'rank' => $rank, 'source' => 'admin', 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_unconfigured_active_donor_has_the_same_public_placeholder_without_edit_options(): void
+    {
+        $user = User::factory()->create();
+        $this->grant($user, 'legend');
+        $this->getJson('/api/players/'.$user->id.'/showcase')
+            ->assertOk()->assertJsonPath('placeholder', true)->assertJsonPath('rank', 'LEGEND')
+            ->assertJsonPath('visible', false)->assertJsonPath('settings', null)->assertJsonPath('options', null);
+        $this->actingAs($user)->getJson('/api/players/'.$user->id.'/showcase')
+            ->assertOk()->assertJsonPath('placeholder', true);
+    }
+
+    public function test_explicitly_hidden_donor_showcase_is_not_replaced_with_a_public_placeholder(): void
+    {
+        $user = User::factory()->create(['donor_showcase' => $this->payload(['enabled' => false])]);
+        $this->grant($user, 'legend');
+        $this->getJson('/api/players/'.$user->id.'/showcase')
+            ->assertOk()->assertJsonPath('placeholder', false)->assertJsonPath('visible', false)
+            ->assertJsonPath('settings', null)->assertJsonPath('options', null);
+    }
+
     public function test_guests_cannot_change_showcase(): void
     {
         $this->putJson('/api/players/me/showcase', $this->payload())->assertUnauthorized();

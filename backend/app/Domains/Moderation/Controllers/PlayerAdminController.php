@@ -3,8 +3,10 @@
 namespace App\Domains\Moderation\Controllers;
 
 use App\Domains\Auth\Services\PasswordResetService;
+use App\Domains\Minecraft\Services\MinecraftLinkService;
 use App\Domains\Moderation\Models\ModerationLog;
 use App\Domains\Users\Models\User;
+use App\Domains\Users\Support\StaffAccess;
 use App\Domains\Wallet\Models\CoinTransaction;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -219,6 +221,11 @@ class PlayerAdminController extends Controller
     private function guardTarget(Request $request, User $user): void
     {
         $actor = $request->user();
+        if (StaffAccess::enabled()) {
+            abort_if($user->id === $actor->id && ! StaffAccess::owner($actor), 422, 'Это действие нельзя применить к себе.');
+
+            return;
+        }
 
         abort_if($user->id === $actor->id && ! $actor->isAdmin(), 422, 'Это действие нельзя применить к себе.');
         abort_if($user->isAdmin() && $user->id !== $actor->id, 403, 'Нельзя менять аккаунт администратора.');
@@ -238,6 +245,7 @@ class PlayerAdminController extends Controller
      */
     private function revokeSessions(User $user): void
     {
+        app(MinecraftLinkService::class)->invalidateSessions($user);
         match (config('session.driver')) {
             'database' => DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete(),
             'file' => $this->revokeFileSessions($user),

@@ -96,6 +96,10 @@ watch(status, () => {
             <h3>{{ current.subject }}</h3>
             <button type="button" class="kit-btn" @click="openDossier(current.user.id)">Досье {{ current.user?.username }}</button>
           </div>
+          <p v-if="current.assignee_rating && current.assignee" class="kit-muted">
+            {{ current.assignee.username }} · средняя оценка {{ current.assignee_rating.average }} из 5
+            (оценок: {{ current.assignee_rating.count }})
+          </p>
           <div v-if="error" class="kit-muted" role="alert">{{ error }}</div>
 
           <SupportThread

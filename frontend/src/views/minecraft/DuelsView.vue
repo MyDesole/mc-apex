@@ -3,8 +3,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { duelsApi } from '@/services/minecraft/duels.js'
-import ServerAddress from '@/components/core/ServerAddress.vue'
+import ServerAddresses from '@/components/core/ServerAddresses.vue'
 import ModeStatsPanel from '@/components/minecraft/ModeStatsPanel.vue'
+import DuelMatchList from '@/components/minecraft/DuelMatchList.vue'
 import { siteApi } from '@/services/site/site.js'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
@@ -24,8 +25,6 @@ const kitNames = ['Boxing','Sumo','BedFight','NoDebuff','Classic','Gapple','Cobw
 let requestId = 0
 function pickMode(value) { router.replace({ name: 'duels', params: route.params.id ? {id:route.params.id} : {}, query: { ...route.query, mode: value } }) }
 function pickScope(value) { scope.value = value; page.value = 1; kit.value = '' }
-function duration(seconds = 0) { return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2,'0')}` }
-function date(iso) { return iso ? new Date(iso).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—' }
 async function load() {
   const request = ++requestId; error.value = ''; data.value = null
   if (mode.value !== 'duels') { loading.value = false; return }
@@ -47,7 +46,7 @@ onBeforeUnmount(() => { requestId++ })
 <template>
   <main class="content-page modes-page">
     <header class="content-page__head"><h1>Игровые режимы</h1><p>История дуэлей, статистика BedWars и рекорды FastBridge.</p></header>
-    <div class="modes-connection"><ServerAddress :address="serverAddress" /><span v-if="server?.online" class="mode-online">Сервер работает · {{ server.players }} онлайн</span><RouterLink to="/status">Как подключиться</RouterLink></div>
+    <div class="modes-connection"><ServerAddresses :address="serverAddress" /><span v-if="server?.online" class="mode-online">Сервер работает · {{ server.players }} онлайн</span><RouterLink to="/status">Как подключиться</RouterLink></div>
     <nav class="modes-tabs" aria-label="Игровой режим"><button v-for="(m,key) in MODES" :key="key" :class="{active:mode===key}" :aria-pressed="mode===key" @click="pickMode(key)">{{ m.title }}</button></nav>
     <section class="content-card mode-intro"><header class="mode-section-head"><h2>{{ current.title }}</h2><code>{{ current.command }}</code></header><p>{{ current.text }}</p><details><summary>Правила и команды</summary><ol><li v-for="text in current.details" :key="text">{{ text }}</li></ol></details></section>
     <ModeStatsPanel v-if="mode!=='duels'" :key="mode" :mode="mode" :user-id="route.params.id || null" />
@@ -59,7 +58,9 @@ onBeforeUnmount(() => { requestId++ })
       <div v-if="displayedStats" class="mode-numbers"><div><strong>{{ displayedStats.total.games }}</strong><span>Матчей</span></div><div><strong>{{ displayedStats.total.wins }}</strong><span>Побед</span></div><div><strong>{{ displayedStats.total.losses }}</strong><span>Поражений</span></div><div><strong>{{ displayedStats.total.win_rate }}%</strong><span>Побед</span></div></div>
       <p v-if="data?.server_stats" class="mode-note">Статистика сервера: обычные матчи из очереди. В истории сайта сохранено {{ data.meta.total }} матчей{{ kit ? ' по этому набору' : '' }}. Старые итоги, для которых сохранились только общие счётчики, не содержат списка соперников и времени.</p>
       <p v-if="loading" class="mode-state" role="status">Загружаю матчи…</p><div v-else-if="error" class="mode-state mode-state--error" role="alert">{{ error }} <button @click="load">Попробовать ещё</button></div>
-      <template v-else-if="data"><div v-if="data.duels.length" class="mode-table-wrap mode-match-list"><table class="mode-table"><thead><tr><th>Итог</th><th>{{ scope==='server'?'Игроки':'Соперник' }}</th><th>Набор</th><th>Время</th><th>Когда · МСК</th></tr></thead><tbody><tr v-for="d in data.duels" :key="d.id"><td><span :class="{'mode-win':scope==='player'&&d.won,'mode-loss':scope==='player'&&!d.won}">{{ scope==='player' ? (d.won?'Победа':'Поражение') : 'Победа' }}</span></td><td><template v-if="scope==='server'"><RouterLink v-if="d.winner_user_id" :to="`/duels/${d.winner_user_id}`">{{ d.winner }}</RouterLink><strong v-else>{{ d.winner }}</strong><span class="mode-versus"> — </span><RouterLink v-if="d.loser_user_id" :to="`/duels/${d.loser_user_id}`">{{ d.loser }}</RouterLink><span v-else>{{ d.loser }}</span></template><template v-else><RouterLink v-if="d.opponent_user_id" :to="`/duels/${d.opponent_user_id}`">{{ d.opponent }}</RouterLink><strong v-else>{{ d.opponent }}</strong></template></td><td><strong>{{ d.kit }}</strong><small class="mode-cell-note">{{ d.ranked?'Рейтинговый':'Обычный' }}</small></td><td>{{ duration(d.duration_seconds) }}</td><td class="mode-time">{{ date(d.played_at) }}</td></tr></tbody></table></div><p v-else class="mode-state">{{ data.server_stats?.total.games ? 'Подробности прошлых матчей не были переданы на сайт. Новые завершённые дуэли будут появляться здесь.' : 'Завершённых дуэлей по этому фильтру пока нет.' }}</p><nav v-if="data.meta.last_page>1" class="mode-pager" aria-label="Страницы истории"><button :disabled="page<=1" @click="page--">← Назад</button><span>{{ data.meta.current_page }} / {{ data.meta.last_page }} · {{ data.meta.total }} матчей</span><button :disabled="page>=data.meta.last_page" @click="page++">Дальше →</button></nav></template>
+      <template v-else-if="data">
+        <DuelMatchList v-if="data.duels.length" :matches="data.duels" :player="data.player" :kits="kitNames" />
+        <p v-else class="mode-state">{{ data.server_stats?.total.games ? 'Подробности прошлых матчей не были переданы на сайт. Новые завершённые дуэли будут появляться здесь.' : 'Завершённых дуэлей по этому фильтру пока нет.' }}</p><nav v-if="data.meta.last_page>1" class="mode-pager" aria-label="Страницы истории"><button :disabled="page<=1" @click="page--">← Назад</button><span>{{ data.meta.current_page }} / {{ data.meta.last_page }} · {{ data.meta.total }} матчей</span><button :disabled="page>=data.meta.last_page" @click="page++">Дальше →</button></nav></template>
       <p class="mode-note mode-fairplay">Приватные тренировки не влияют на общую статистику. Донат добавляет оформление и удобство; предметы, урон и ресурсы обычного матча одинаковы для всех.</p>
     </section>
   </main>

@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'discord' => [
+        'bot_key' => env('DISCORD_BOT_KEY'),
+        'punishments_enabled' => env('DISCORD_PUNISHMENTS_ENABLED', false),
+    ],
+
+    'launcher' => [
+        'public_downloads' => env('LAUNCHER_PUBLIC_DOWNLOADS', false),
+    ],
 
     /*
     |----------------------------------------------------------------------
@@ -42,6 +50,7 @@ return [
         'host' => env('GAME_SERVER_HOST', '168.113.181.145'),
         'user' => env('GAME_SERVER_USER', 'root'),
         'key' => env('GAME_SERVER_KEY', storage_path('app/server/id_ed25519')),
+        'known_hosts' => env('GAME_SERVER_KNOWN_HOSTS', '/etc/apex/minecraft_known_hosts'),
         'dir' => env('GAME_SERVER_DIR', '/opt/minecraft/server'),
     ],
 
@@ -64,6 +73,10 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    'microsoft' => [
+        'client_id' => env('MICROSOFT_CLIENT_ID'),
     ],
 
 ];

@@ -14,6 +14,15 @@ describe('ссылки на соцсети из ника', () => {
         expect(socialHref('social_telegram', '@apex_tiers')).toBe('https://t.me/apex_tiers')
     })
 
+    it('TikTok принимает ник с точкой и ссылку на профиль', () => {
+        const profile = 'https://www.tiktok.com/@apex.tiers'
+        for (const input of ['apex.tiers', '@apex.tiers', 'www.tiktok.com/@apex.tiers', profile]) {
+            expect(socialHref('tiktok', input)).toBe(profile)
+            expect(socialDisplay('tiktok', input)).toBe('@apex.tiers')
+        }
+        expect(socialHref('tiktok', '')).toBeNull()
+    })
+
     it('ссылки без https дополняются, полные — как есть', () => {
         expect(socialHref('telegram', 't.me/mydesole')).toBe('https://t.me/mydesole')
         expect(socialHref('discord', 'discord.gg/abc')).toBe('https://discord.gg/abc')

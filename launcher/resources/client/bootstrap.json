@@ -1,0 +1,25 @@
+{
+  "minecraft": {
+    "id": "1.8.9",
+    "type": "release",
+    "url": "https://piston-meta.mojang.com/v1/packages/d546f1707a3f2b7d034eece5ea2e311eda875787/1.8.9.json",
+    "time": "2021-12-15T15:44:12+00:00",
+    "releaseTime": "2015-12-03T09:24:39+00:00",
+    "sha1": "d546f1707a3f2b7d034eece5ea2e311eda875787",
+    "complianceLevel": 0
+  },
+  "forge": {
+    "url": "https://maven.minecraftforge.net/net/minecraftforge/forge/1.8.9-11.15.1.2318-1.8.9/forge-1.8.9-11.15.1.2318-1.8.9-installer.jar",
+    "sha1": "ec0293ff0776b8831f2ed90511bab76e635dda0c"
+  },
+  "java": {
+    "win32": {
+      "url": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u514-b01/OpenJDK8U-jre_x64_windows_hotspot_8u514b01.zip",
+      "sha256": "24c1162da5716dc261a57544a9a97ab302f5b3bd425ebea68769a39a29af3efe",
+      "size": 40149424,
+      "os": "win32",
+      "architecture": "x64",
+      "features": []
+    }
+  }
+}

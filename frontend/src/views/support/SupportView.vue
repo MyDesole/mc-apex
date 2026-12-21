@@ -82,6 +82,13 @@ function close() {
   })
 }
 
+function rate(rating) {
+  return run(async () => {
+    current.value = (await supportApi.rate(current.value.id, rating)).ticket
+    await loadList()
+  })
+}
+
 onMounted(async () => {
   try {
     await Promise.all([loadList(), loadTicket()])
@@ -174,7 +181,7 @@ watch(currentId, () => {
             <small class="support-page__muted">{{ current.category_label }}</small>
           </div>
 
-          <SupportThread :ticket="current" :busy="busy" @send="send" @close="close" />
+          <SupportThread :ticket="current" :busy="busy" @send="send" @close="close" @rate="rate" />
         </template>
       </section>
     </div>

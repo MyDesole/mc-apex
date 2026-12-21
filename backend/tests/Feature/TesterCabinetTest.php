@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Notifications\Events\NotificationCreated;
 use App\Domains\Testers\Models\TesterEarning;
 use App\Domains\Testers\Models\TesterPayout;
 use App\Domains\Testers\Models\TesterSlot;
@@ -10,6 +11,7 @@ use App\Domains\Testers\Support\TesterRates;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Users\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 /**
@@ -20,7 +22,9 @@ class TesterCabinetTest extends TestCase
     use RefreshDatabase;
 
     private User $tester;
+
     private User $player;
+
     private User $admin;
 
     protected function setUp(): void
@@ -121,6 +125,65 @@ class TesterCabinetTest extends TestCase
         $this->assertSame('booked', $slot->fresh()->status);
         $this->assertSame($test->id, $slot->fresh()->tier_test_id);
         $this->assertNotNull($test->fresh()->scheduled_at);
+    }
+
+    public function test_booking_notifies_only_the_selected_tester_with_time_and_realtime_link(): void
+    {
+        Event::fake([NotificationCreated::class]);
+        $slot = $this->openSlot();
+        $test = $this->makeTest(['mode' => 'bedwars']);
+        $other = User::factory()->create(['role' => 'tester']);
+
+        $this->actingAs($this->player)
+            ->postJson("/api/tier-tests/{$test->id}/book", ['slot_id' => $slot->id])
+            ->assertOk();
+
+        $notification = $this->tester->notifications()->sole();
+        $this->assertSame($slot->id, $notification->data['slot_id']);
+        $this->assertSame($this->tester->id, $notification->data['tester_id']);
+        $this->assertSame($slot->starts_at->toIso8601String(), $notification->data['scheduled_at']);
+        $this->assertSame('/tester-dashboard', $notification->data['url']);
+        $this->assertStringContainsString($this->player->username, $notification->data['message']);
+        $this->assertStringContainsString('BedWars', $notification->data['message']);
+        $this->assertStringContainsString($slot->starts_at->copy()->timezone('Europe/Moscow')->format('d.m в H:i'), $notification->data['message']);
+        $this->assertSame(0, $other->notifications()->count());
+        $this->assertSame(0, $this->admin->notifications()->count());
+        $this->assertSame(0, $this->player->notifications()->count());
+        Event::assertDispatchedTimes(NotificationCreated::class, 1);
+        Event::assertDispatched(NotificationCreated::class, fn ($event) => $event->userId === $this->tester->id
+            && $event->payload === $notification->data
+            && $event->payload['body'] === $notification->data['message']
+        );
+    }
+
+    public function test_failed_booking_does_not_send_a_notification(): void
+    {
+        Event::fake([NotificationCreated::class]);
+        $slot = $this->openSlot();
+        $slot->update(['status' => TesterSlot::CLOSED]);
+        $test = $this->makeTest();
+
+        $this->actingAs($this->player)
+            ->postJson("/api/tier-tests/{$test->id}/book", ['slot_id' => $slot->id])
+            ->assertUnprocessable();
+
+        $this->assertSame(0, $this->tester->notifications()->count());
+        Event::assertNotDispatched(NotificationCreated::class);
+    }
+
+    public function test_player_cannot_trigger_booking_notification_for_another_players_test(): void
+    {
+        Event::fake([NotificationCreated::class]);
+        $slot = $this->openSlot();
+        $test = $this->makeTest();
+        $other = User::factory()->create();
+
+        $this->actingAs($other)
+            ->postJson("/api/tier-tests/{$test->id}/book", ['slot_id' => $slot->id])
+            ->assertForbidden();
+
+        $this->assertSame(0, $this->tester->notifications()->count());
+        Event::assertNotDispatched(NotificationCreated::class);
     }
 
     public function test_slot_cannot_be_booked_twice(): void

@@ -138,7 +138,7 @@ class RatingService
         $bridge = $this->bridgePercent($ids);
         $matchWins = $this->matchWins($ids);
         $tournamentPoints = $this->tournamentWinPoints($ids);
-        [$wars, $warsWon] = $this->wars($ids);
+        $wars = $this->wars($ids, $weights['war_participation'], $weights['war_win']);
 
         $result = [];
 
@@ -158,10 +158,10 @@ class RatingService
             $row['tournament_wins'] = (int) ($tournamentPoints[$id]->wins ?? 0);
             $row['tournament_points'] = (int) ($tournamentPoints[$id]->points ?? 0);
 
-            $row['wars'] = (int) ($wars[$id] ?? 0);
-            $row['war_points'] = $row['wars'] * $weights['war_participation'];
-            $row['wars_won'] = (int) ($warsWon[$id] ?? 0);
-            $row['war_win_points'] = $row['wars_won'] * $weights['war_win'];
+            $row['wars'] = (int) ($wars[$id]->total ?? 0);
+            $row['war_points'] = (int) ($wars[$id]->participation_points ?? 0);
+            $row['wars_won'] = (int) ($wars[$id]->won ?? 0);
+            $row['war_win_points'] = (int) ($wars[$id]->win_points ?? 0);
 
             // Вверх: игрок с 1% в одном режиме не должен обнуляться и выпадать из рейтинга
             $row['tiers_points'] = (int) ceil(($row['pvp'] + $row['bedwars'] + $row['bridge']) / 3);
@@ -239,19 +239,21 @@ class RatingService
             ->keyBy('user_id');
     }
 
-    /** @return array{0: Collection, 1: Collection} участия и победы в завершённых войнах */
-    private function wars(array $ids): array
+    /** Участия, победы и очки в завершённых войнах. */
+    private function wars(array $ids, int $participationPoints, int $winBonus): Collection
     {
-        $rows = DB::table('clan_war_participants as cp')
+        return DB::table('clan_war_participants as cp')
             ->join('clan_wars as w', 'w.id', '=', 'cp.clan_war_id')
             ->join('clans as scoring_clan', 'scoring_clan.id', '=', 'cp.clan_id')
             ->whereNull('scoring_clan.frozen_at')
             ->whereIn('cp.user_id', $ids)
+            ->where('cp.is_guest', false)
             ->where('w.status', 'completed')
             ->groupBy('cp.user_id')
             ->selectRaw('cp.user_id, COUNT(*) as total, SUM(CASE WHEN w.winner_clan_id = cp.clan_id THEN 1 ELSE 0 END) as won')
-            ->get();
-
-        return [$rows->pluck('total', 'user_id'), $rows->pluck('won', 'user_id')];
+            ->selectRaw('SUM(COALESCE(w.rating_participation_points, ?)) as participation_points', [$participationPoints])
+            ->selectRaw('SUM(CASE WHEN w.winner_clan_id = cp.clan_id THEN COALESCE(w.rating_win_bonus, ?) ELSE 0 END) as win_points', [$winBonus])
+            ->get()
+            ->keyBy('user_id');
     }
 }

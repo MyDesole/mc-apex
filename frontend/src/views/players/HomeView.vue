@@ -1,5 +1,7 @@
 <script setup>
+import LauncherDownload from '@/components/minecraft/LauncherDownload.vue'
 import MountainJourney from '@/components/core/MountainJourney.vue'
+import ServerAddresses from '@/components/core/ServerAddresses.vue'
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { homeApi } from '@/services/players/home.js'
@@ -14,6 +16,7 @@ import HomeDashboard from '@/components/players/HomeDashboard.vue'
 import HomeForumPanel from '@/components/players/HomeForumPanel.vue'
 import HomeHonorCard from '@/components/players/HomeHonorCard.vue'
 
+const clientPublic = import.meta.env.VITE_APEX_CLIENT_PUBLIC === 'true'
 const TierTestForm = defineAsyncComponent(() => import('@/components/tiers/TierTestForm.vue'))
 const auth = useAuthStore()
 const route = useRoute()
@@ -27,7 +30,6 @@ const showTest = ref(false)
 const selectedMode = ref('pvp')
 const openingTest = ref(false)
 const activeTest = ref(null)
-const serverCopied = ref(false)
 const tiers = ['E', 'D', 'C', 'B', 'A', 'S']
 const topPlayers = computed(() => players.value.slice(0, 5))
 const topClans = computed(() => clans.value.slice(0, 3))
@@ -60,10 +62,6 @@ async function openTest(mode = 'pvp') {
 }
 
 function onTestCreated(test) { activeTest.value = test; auth.fetchMe() }
-async function copyServer() {
-  try { await navigator.clipboard.writeText('apexpvp.pro'); serverCopied.value = true }
-  catch { serverCopied.value = false }
-}
 function formatDate(value) { return value ? new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : '' }
 watch(() => [auth.initialized, auth.isAuthenticated, route.query.tierTest], async ([ready, signedIn, requested]) => {
   if (!ready || !signedIn || requested !== '1') return
@@ -84,6 +82,7 @@ onMounted(loadHome)
       <p class="home-hero__description"><strong>PvP и BedWars.</strong> Оценка навыков и рекомендации.</p>
       <div class="home-hero__actions">
         <button class="home-primary" type="button" :disabled="!auth.initialized || openingTest" @click="openTest">{{ openingTest ? 'Открываем заявку…' : 'Записаться на тир-тест' }} <span aria-hidden="true">↗</span></button>
+        <LauncherDownload v-if="clientPublic" />
         <RouterLink to="/players" class="home-text-link">Смотреть рейтинг <span aria-hidden="true">→</span></RouterLink>
       </div>
       <RouterLink to="/rules" class="home-tiers" aria-label="Узнать о тирах от E до S"><span v-for="tier in tiers" :key="tier" :style="{ color: tierColors[tier] }">{{ tier }}</span><small>Шкала тиров →</small></RouterLink>
@@ -123,7 +122,10 @@ onMounted(loadHome)
         <img v-if="item.cover_url" :src="item.cover_url" alt="" loading="lazy" decoding="async"><div><p class="home-news-card__meta"><span>{{ typeLabels[item.type] ?? 'Новость' }}</span><time :datetime="item.published_at ?? item.created_at">{{ formatDate(item.published_at ?? item.created_at) }}</time></p><h3>{{ item.title }}</h3></div>
       </RouterLink></div>
     </section>
-    <div class="home-server"><span>Сервер: <RouterLink to="/duels">Дуэли, BedWars и FastBridge →</RouterLink></span><button type="button" @click="copyServer" aria-live="polite">{{ serverCopied ? 'IP скопирован ✓' : 'apexpvp.pro ↗' }}</button></div>
+    <div class="home-server">
+      <span>Сервер Minecraft <RouterLink to="/duels">Дуэли, BedWars и FastBridge →</RouterLink></span>
+      <ServerAddresses address="apexpvp.pro" />
+    </div>
     <TierTestForm v-if="showTest" v-model="showTest" :active-test="activeTest" :initial-mode="selectedMode" @created="onTestCreated" />
   </div>
 </template>

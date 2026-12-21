@@ -56,6 +56,7 @@ const SOCIAL_FIELDS = [
   { key: 'telegram', label: 'Telegram', placeholder: '@username' },
   // Хватит и ника — ссылку соберёт utils/socialLinks.js
   { key: 'youtube', label: 'YouTube', placeholder: '@канал или ссылка' },
+  { key: 'tiktok', label: 'TikTok', placeholder: '@ник или ссылка на профиль' },
   { key: 'twitch', label: 'Twitch', placeholder: 'ник или ссылка' },
   { key: 'vk', label: 'VK', placeholder: 'ник или ссылка' },
   { key: 'steam', label: 'Steam', placeholder: 'ник, SteamID или ссылка' },

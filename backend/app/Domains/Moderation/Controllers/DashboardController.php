@@ -2,23 +2,28 @@
 
 namespace App\Domains\Moderation\Controllers;
 
-use App\Support\GameDay;
 use App\Domains\Clan\Models\ClanWar;
 use App\Domains\Forum\Models\ForumReply;
 use App\Domains\Forum\Models\ForumTopic;
 use App\Domains\Moderation\Models\ModerationLog;
 use App\Domains\Moderation\Models\Report;
+use App\Domains\Moderation\Services\AdminOverviewService;
+use App\Domains\Moderation\Services\SystemHealthService;
 use App\Domains\Players\Services\PlayerProfileService;
 use App\Domains\Players\Services\RatingService;
+use App\Domains\Support\Models\SupportTicket;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Tiers\Models\TierTestAppeal;
 use App\Domains\Tournaments\Models\Tournament;
 use App\Domains\Users\Models\User;
+use App\Domains\Users\Support\StaffAccess;
 use App\Domains\Wallet\Models\CoinTransaction;
 use App\Http\Controllers\Controller;
+use App\Support\GameDay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Дашборд админки, счётчики для бокового меню и досье игрока.
@@ -28,35 +33,37 @@ class DashboardController extends Controller
     private const ONLINE_MINUTES = 5;
 
     /** Что требует внимания — для бейджей в меню, опрашивается раз в минуту. */
-    public function counters(): JsonResponse
+    public function counters(Request $request): JsonResponse
     {
+        $can = fn (string $permission): bool => ! StaffAccess::enabled() || StaffAccess::allows($request->user(), $permission);
+
         return response()->json([
-            'reports' => Report::where('status', Report::STATUS_OPEN)->count(),
-            'appeals' => TierTestAppeal::where('status', TierTestAppeal::STATUS_PENDING)->count(),
-            'tests' => TierTest::where('status', 'pending')->count(),
-            'support' => \App\Domains\Support\Models\SupportTicket::where('status', \App\Domains\Support\Models\SupportTicket::STATUS_OPEN)->count(),
+            'reports' => $can('reports') ? Report::where('status', Report::STATUS_OPEN)->count() : 0,
+            'appeals' => $can('appeals') ? TierTestAppeal::where('status', TierTestAppeal::STATUS_PENDING)->count() : 0,
+            'tests' => $can('testers') ? TierTest::where('status', 'pending')->count() : 0,
+            'support' => $can('support') ? SupportTicket::where('status', SupportTicket::STATUS_OPEN)->count() : 0,
         ]);
     }
 
     /** Лёгкое обновление дашборда без перерисовки всего: лента событий, онлайн, состояние сервера. */
     public function live(Request $request): JsonResponse
     {
-        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
-            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+        $isAdmin = StaffAccess::enabled()
+            ? StaffAccess::owner($request->user())
             : $request->user()->isAdmin();
 
         return response()->json([
-            'activity' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->activity(),
+            'activity' => app(AdminOverviewService::class)->activity(),
             'online' => User::where('last_seen_at', '>=', now()->subMinutes(self::ONLINE_MINUTES))->count(),
             'attention' => $this->attention(),
-            'system' => $isAdmin ? app(\App\Domains\Moderation\Services\SystemHealthService::class)->snapshot() : null,
+            'system' => $isAdmin ? app(SystemHealthService::class)->snapshot() : null,
         ]);
     }
 
     public function index(Request $request): JsonResponse
     {
-        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
-            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+        $isAdmin = StaffAccess::enabled()
+            ? StaffAccess::owner($request->user())
             : $request->user()->isAdmin();
 
         return response()->json([
@@ -67,29 +74,29 @@ class DashboardController extends Controller
             'tests_by_day' => $this->testsByDay(),
             'economy' => $isAdmin ? $this->economy() : null,
             // Лента событий и динамика — для всего персонала; техсостояние сервера — только админу
-            'activity' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->activity(),
-            'growth' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->growth(),
-            'totals' => app(\App\Domains\Moderation\Services\AdminOverviewService::class)->totals(),
-            'system' => $isAdmin ? app(\App\Domains\Moderation\Services\SystemHealthService::class)->snapshot() : null,
-            'recent_actions' => ! $isAdmin && \App\Domains\Users\Support\StaffAccess::enabled()
+            'activity' => app(AdminOverviewService::class)->activity(),
+            'growth' => app(AdminOverviewService::class)->growth(),
+            'totals' => app(AdminOverviewService::class)->totals(),
+            'system' => $isAdmin ? app(SystemHealthService::class)->snapshot() : null,
+            'recent_actions' => ! $isAdmin && StaffAccess::enabled()
                 ? [] : ModerationLog::query()
-                ->with(['actor:id,username', 'target:id,username'])
-                ->latest('created_at')
-                ->latest('id')
-                ->limit(8)
-                ->get()
-                ->map(fn (ModerationLog $log) => [
-                    ...$log->toArray(),
-                    'label' => ModerationLog::LABELS[$log->action] ?? $log->action,
-                ]),
+                    ->with(['actor:id,username', 'target:id,username'])
+                    ->latest('created_at')
+                    ->latest('id')
+                    ->limit(8)
+                    ->get()
+                    ->map(fn (ModerationLog $log) => [
+                        ...$log->toArray(),
+                        'label' => ModerationLog::LABELS[$log->action] ?? $log->action,
+                    ]),
         ]);
     }
 
     /** Досье игрока: всё, что нужно модератору, на одной карточке. */
     public function dossier(Request $request, User $user, PlayerProfileService $profiles, RatingService $rating): JsonResponse
     {
-        $isAdmin = \App\Domains\Users\Support\StaffAccess::enabled()
-            ? \App\Domains\Users\Support\StaffAccess::owner($request->user())
+        $isAdmin = StaffAccess::enabled()
+            ? StaffAccess::allows($request->user(), 'dossier')
             : $request->user()->isAdmin();
         [$position, $total] = $profiles->rankOf($user);
 
@@ -104,6 +111,7 @@ class DashboardController extends Controller
                 'email' => $isAdmin ? $user->email : null,
                 'avatar_url' => $user->avatar_url,
                 'role' => $user->role,
+                'staff' => $user->isStaffMember(),
                 'tier' => $user->tier,
                 'tier_score' => (float) $user->tier_score,
                 'rating_points' => (int) $user->rating_points,
@@ -179,7 +187,7 @@ class DashboardController extends Controller
                     'id' => $r->id,
                     'topic_id' => $r->topic_id,
                     'topic_title' => $r->topic?->title,
-                    'body' => \Illuminate\Support\Str::limit(strip_tags((string) $r->body), 160),
+                    'body' => Str::limit(strip_tags((string) $r->body), 160),
                     'deleted' => (bool) $r->deleted_at,
                     'created_at' => $r->created_at,
                 ]),

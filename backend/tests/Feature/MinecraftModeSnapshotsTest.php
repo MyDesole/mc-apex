@@ -67,6 +67,20 @@ class MinecraftModeSnapshotsTest extends TestCase
         $this->getJson('/api/minecraft/modes/fastbridge?distance=32&table=islands')->assertOk()->assertJsonPath('players.0.best', 1000)->assertJsonPath('meta.total', 1);
     }
 
+    public function test_hidden_fastbridge_scores_are_filtered_before_public_ranking(): void
+    {
+        $body = $this->snapshot();
+        $hidden = ['uuid' => '00000000-0000-4000-8000-000000000003', 'name' => 'kInGdewieR', 'map' => '32', 'best' => 1, 'attempts24' => 2, 'finishes24' => 1];
+        foreach (array_keys($body['fastbridge']['tables']) as $table) {
+            $body['fastbridge']['tables'][$table][] = $hidden;
+        }
+        $this->postJson('/api/minecraft/modes/snapshot', $body, $this->headers)->assertOk();
+        $this->getJson('/api/minecraft/modes/fastbridge?distance=32')->assertOk()
+            ->assertJsonPath('players.0.name', 'Bob')->assertJsonPath('players.0.place', 1)->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/minecraft/modes/fastbridge?distance=32&table=islands')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/minecraft/modes/fastbridge?distance=32&table=classic')->assertOk()->assertJsonCount(0, 'players');
+    }
+
     public function test_detailed_history_is_only_returned_to_its_owner(): void
     {
         $alice = User::factory()->create(['minecraft_username' => 'Alice', 'minecraft_uuid' => self::ALICE]);

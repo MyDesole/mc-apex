@@ -13,7 +13,10 @@ final class BwReplayFile {
     static final int MAX_ACTORS = 32;
     static final int MAX_EDITS = 60000;
     static final int KEEP = 40;
-    private static final int MAGIC = 0x41504257;
+    private static final int MAGIC_V1 = 0x41504257;
+    private static final int MAGIC_V2 = 0x41504258;
+    private static final int MAGIC = 0x41504259;
+    static final int MAX_TNT = 60000;
     private static final String WORLD_FILE = "(?:level\\.dat|region/r\\.-?[0-9]+\\.-?[0-9]+\\.mca)";
 
     static final class Actor {
@@ -43,12 +46,37 @@ final class BwReplayFile {
         }
     }
 
+    static final class Tnt {
+        final int frame, id;
+        final float x, y, z;
+
+        Tnt(int frame, int id, float x, float y, float z) {
+            this.frame=frame; this.id=id; this.x=x; this.y=y; this.z=z;
+        }
+    }
+
+    static final class WarRound {
+        final int id, round;
+        final String red, blue;
+
+        WarRound(int id, int round, String red, String blue) {
+            this.id=id; this.round=round; this.red=red; this.blue=blue;
+        }
+
+        String title() { return "КВ #" + id + " · " + red + " vs " + blue; }
+    }
+
     final String id, arena;
     final long created;
     String map, winner = "";
+    WarRound war;
     final List<Actor> actors = new ArrayList<>();
     final List<Pose[]> frames = new ArrayList<>();
     final List<Edit> edits = new ArrayList<>();
+    final List<Tnt> tnt = new ArrayList<>();
+    final NavigableMap<Integer,List<String>> scoreboards = new TreeMap<>();
+    String seriesScore;
+    static final int BLAST = -1;
 
     BwReplayFile(String id, String arena, long created) {
         this.id=id; this.arena=arena; this.created=created;
@@ -76,6 +104,11 @@ final class BwReplayFile {
         try {
             try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(temp)))) {
                 out.writeInt(MAGIC); out.writeUTF(arena); out.writeLong(created); out.writeUTF(map); out.writeUTF(winner);
+                out.writeBoolean(war!=null);
+                if (war!=null) {
+                    out.writeInt(war.id); out.writeInt(war.round);
+                    out.writeUTF(war.red); out.writeUTF(war.blue);
+                }
                 out.writeInt(actors.size());
                 for (Actor actor : actors) {
                     out.writeLong(actor.id.getMostSignificantBits()); out.writeLong(actor.id.getLeastSignificantBits());
@@ -100,6 +133,16 @@ final class BwReplayFile {
                     out.writeInt(edit.frame); out.writeInt(edit.x); out.writeInt(edit.y);
                     out.writeInt(edit.z); out.writeInt(edit.state);
                 }
+                out.writeInt(tnt.size());
+                for (Tnt entity:tnt) {
+                    out.writeInt(entity.frame); out.writeInt(entity.id);
+                    out.writeFloat(entity.x); out.writeFloat(entity.y); out.writeFloat(entity.z);
+                }
+                out.writeInt(scoreboards.size());
+                for (Map.Entry<Integer,List<String>> board:scoreboards.entrySet()) {
+                    out.writeInt(board.getKey()); out.writeInt(board.getValue().size());
+                    for (String line:board.getValue()) out.writeUTF(line);
+                }
             }
             Files.move(temp, folder.resolve(id+".bwr"), StandardCopyOption.ATOMIC_MOVE);
         } finally { Files.deleteIfExists(temp); }
@@ -107,10 +150,17 @@ final class BwReplayFile {
 
     static BwReplayFile read(Path file, boolean frames) throws IOException {
         try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(file)))) {
-            if (in.readInt()!=MAGIC) throw new IOException("Invalid replay format");
+            int version=in.readInt();
+            if (version!=MAGIC && version!=MAGIC_V2 && version!=MAGIC_V1) throw new IOException("Invalid replay format");
             String name=file.getFileName().toString();
             BwReplayFile record=new BwReplayFile(name.substring(0,name.length()-4),in.readUTF(),in.readLong());
             record.map=in.readUTF(); record.winner=in.readUTF();
+            if (version!=MAGIC_V1 && in.readBoolean()) {
+                int warId=in.readInt(), round=in.readInt();
+                String red=in.readUTF(), blue=in.readUTF();
+                if (warId<=0 || round<=0 || round>100 || red.length()>64 || blue.length()>64) throw new IOException("Invalid clan war replay metadata");
+                record.war=new WarRound(warId,round,red,blue);
+            }
             if (!record.map.matches("[a-f0-9]{64}")) throw new IOException("Invalid replay map identifier");
             int actors=count(in,MAX_ACTORS);
             for (int i=0;i<actors;i++) {
@@ -147,6 +197,30 @@ final class BwReplayFile {
                 if (y<0 || y>255 || frame<0 || frame>size || data<0 || data>65535
                         || i>0 && frame<record.edits.get(i-1).frame) throw new IOException("Invalid block replay data");
                 record.edits.add(new Edit(frame,x,y,z,data));
+            }
+            if (version==MAGIC) {
+                int samples=count(in,MAX_TNT);
+                for (int i=0;i<samples;i++) {
+                    int frame=in.readInt(), id=in.readInt();
+                    float x=in.readFloat(), y=in.readFloat(), z=in.readFloat();
+                    if (frame<0 || frame>=size || id<BLAST || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+                        throw new IOException("Invalid replay TNT sample");
+                    }
+                    record.tnt.add(new Tnt(frame,id,x,y,z));
+                }
+                int boards=count(in,MAX_FRAMES);
+                for (int i=0;i<boards;i++) {
+                    int frame=in.readInt();
+                    if (frame<0 || frame>=size) throw new IOException("Invalid scoreboard frame");
+                    List<String> rows=new ArrayList<>();
+                    int lines=count(in,12);
+                    for (int row=0;row<lines;row++) {
+                        String line=in.readUTF();
+                        if (line.length()>64) throw new IOException("Invalid scoreboard line");
+                        rows.add(line);
+                    }
+                    record.scoreboards.put(frame,rows);
+                }
             }
             return record;
         }

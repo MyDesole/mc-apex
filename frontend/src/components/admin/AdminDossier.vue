@@ -31,6 +31,10 @@ const emit = defineEmits(['close', 'changed', 'open'])
 const auth = useAuthStore()
 const router = useRouter()
 const isAdmin = computed(() => ['admin', 'curator'].includes(auth.user?.role))
+const can = (permission) => auth.user?.staff_access
+  ? auth.user.staff_access.owner || auth.user.staff_access.permissions.includes(permission)
+  : isAdmin.value
+const canPlay = computed(() => ['user-rating', 'user-achievements', 'user-roles', 'user-ranks', 'user-coins', 'user-items'].some(can))
 
 const data = ref(null)
 const loading = ref(true)
@@ -55,9 +59,12 @@ const banDays = ref(7)
 
 const user = computed(() => data.value?.user)
 const isSelf = computed(() => user.value?.id === auth.user?.id)
+const canManageStaff = computed(() => auth.user?.role === 'admin' && can('user-roles') && user.value && (
+  user.value.staff ? !isSelf.value && !['admin', 'curator'].includes(user.value.role) : !user.value.is_banned
+))
 // Персонал меняет только админ, администратора — никто, кроме него самого
 const canModerate = computed(() =>
-    user.value && (isAdmin.value || (!isSelf.value && !['curator', 'admin', 'moderator', 'helper', 'tester', 'bridge_tester', 'bridge_curator'].includes(user.value.role))),
+    user.value && (can('user-moderation') || can('user-account') || (!isSelf.value && !['curator', 'admin', 'moderator', 'helper', 'tester', 'bridge_tester', 'bridge_curator'].includes(user.value.role))),
 )
 
 async function load() {
@@ -119,6 +126,23 @@ async function unban() {
   if (await confirm(`Разбанить ${user.value.username}?`, { confirmText: 'Разбанить' })) {
     await run(() => adminApi.unban(user.value.id))
   }
+}
+
+async function changeStaff() {
+  const target = user.value
+  if (!target.staff) {
+    await run(() => adminApi.playerAction(target.id, 'staff'))
+    return
+  }
+
+  const reason = await prompt('Основная роль станет «Игрок», служебные права будут отозваны.', {
+    title: 'Снять Staff',
+    placeholder: 'Причина снятия',
+    confirmText: 'Снять',
+    danger: true,
+  })
+  if (!reason?.trim()) return
+  await run(() => adminApi.playerAction(target.id, 'staff/remove', { reason: reason.trim() }))
 }
 
 async function simple(action, question) {
@@ -293,6 +317,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <span v-if="user.is_banned" class="kit-tag kit-tag--red">
                   Бан {{ user.banned_until ? `до ${date(user.banned_until)}` : 'навсегда' }}
                 </span>
+                <span v-if="user.staff" class="kit-tag kit-tag--blue">Staff</span>
                 <span v-if="user.is_verified" class="kit-tag kit-tag--green">Галочка</span>
                 <span v-if="!user.email_verified" class="kit-tag kit-tag--yellow">Почта не подтверждена</span>
                 <span v-if="user.clan" class="kit-tag">[{{ user.clan.tag }}] {{ user.clan.name }}</span>
@@ -308,12 +333,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
               <span class="dossier__group-title">Связь</span>
               <RouterLink :to="`/user/${encodeURIComponent(user.username)}`" class="kit-btn" @click="emit('close')">Профиль</RouterLink>
               <button v-if="!isSelf" type="button" class="kit-btn" :disabled="busy" @click="writeMessage">Написать</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="addNote">Заметка</button>
+              <button v-if="can('user-moderation')" type="button" class="kit-btn" :disabled="busy" @click="addNote">Заметка</button>
             </div>
 
-            <div v-if="canModerate" class="dossier__group">
+            <div v-if="canModerate && can('user-moderation')" class="dossier__group">
               <span class="dossier__group-title">Модерация</span>
-              <template v-if="isAdmin && !['admin', 'curator'].includes(user.role)">
+              <template v-if="can('user-moderation') && !['admin', 'curator'].includes(user.role)">
                 <button v-if="user.is_banned" type="button" class="kit-btn" :disabled="busy" @click="unban">Разбанить</button>
                 <span v-else class="dossier__inline">
                   <select v-model="banDays" class="kit-select" aria-label="Срок бана">
@@ -330,33 +355,40 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                       @click="simple('clear-profile', 'Стереть «о себе», статус и цитату?')">Очистить профиль</button>
             </div>
 
-            <div v-if="isAdmin" class="dossier__group">
+            <div v-if="can('user-account') || can('verification')" class="dossier__group">
               <span class="dossier__group-title">Аккаунт</span>
-              <button type="button" class="kit-btn" :disabled="busy" @click="rename">Сменить ник</button>
-              <button v-if="user.email" type="button" class="kit-btn" :disabled="busy"
+              <button v-if="can('user-account')" type="button" class="kit-btn" :disabled="busy" @click="rename">Сменить ник</button>
+              <button v-if="can('user-account') && user.email" type="button" class="kit-btn" :disabled="busy"
                       @click="simple('send-password-reset', `Отправить код сброса пароля на ${user.email}?`)">Письмо для сброса</button>
-              <button v-if="canModerate" type="button" class="kit-btn kit-btn--warn" :disabled="busy" @click="temporaryPassword">Временный пароль</button>
-              <button v-if="!user.email_verified" type="button" class="kit-btn" :disabled="busy"
+              <button v-if="can('user-account') && canModerate" type="button" class="kit-btn kit-btn--warn" :disabled="busy" @click="temporaryPassword">Временный пароль</button>
+              <button v-if="can('user-account') && !user.email_verified" type="button" class="kit-btn" :disabled="busy"
                       @click="simple('verify-email', 'Подтвердить почту вручную?')">Подтвердить почту</button>
-              <button v-if="canModerate" type="button" class="kit-btn" :disabled="busy"
+              <button v-if="can('user-account') && canModerate" type="button" class="kit-btn" :disabled="busy"
                       @click="simple('logout-everywhere', 'Завершить все сессии игрока?')">Выйти везде</button>
-              <button v-if="user.minecraft_username" type="button" class="kit-btn" :disabled="busy"
+              <button v-if="can('user-account') && user.minecraft_username" type="button" class="kit-btn" :disabled="busy"
                       @click="simple('unlink-minecraft', `Отвязать Minecraft-аккаунт ${user.minecraft_username}?`)">Отвязать Minecraft</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="toggleBadge">
+              <button v-if="can('verification')" type="button" class="kit-btn" :disabled="busy" @click="toggleBadge">
                 {{ user.is_verified ? 'Снять галочку' : 'Выдать галочку' }}
               </button>
             </div>
 
-            <div v-if="isAdmin" class="dossier__group">
+            <div v-if="canManageStaff" class="dossier__group">
+              <span class="dossier__group-title">Персонал</span>
+              <button type="button" class="kit-btn" :disabled="busy" @click="changeStaff">
+                {{ user.staff ? 'Снять Staff' : 'Выдать Staff' }}
+              </button>
+            </div>
+
+            <div v-if="canPlay" class="dossier__group">
               <span class="dossier__group-title">Игра</span>
-              <button type="button" class="kit-btn" :disabled="busy" @click="modal = 'aspects'">Аспекты</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="modal = 'tierTest'">Провести тест</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="modal = 'achievements'">Ачивки</button>
-              <button v-if="!isSelf" type="button" class="kit-btn" :disabled="busy" @click="modal = 'role'">Роль</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="modal = 'ranks'">Ранги сервера</button>
-              <button type="button" class="kit-btn" :disabled="busy" @click="grantCoins">ApexCoin</button>
-              <button v-if="!giftItems" type="button" class="kit-btn" :disabled="busy" @click="openGift">Подарить предмет</button>
-              <span v-else class="dossier__inline">
+              <button v-if="can('user-rating')" type="button" class="kit-btn" :disabled="busy" @click="modal = 'aspects'">Аспекты</button>
+              <button v-if="can('user-rating')" type="button" class="kit-btn" :disabled="busy" @click="modal = 'tierTest'">Провести тест</button>
+              <button v-if="can('user-achievements')" type="button" class="kit-btn" :disabled="busy" @click="modal = 'achievements'">Ачивки</button>
+              <button v-if="can('user-roles') && !isSelf" type="button" class="kit-btn" :disabled="busy" @click="modal = 'role'">Роль</button>
+              <button v-if="can('user-ranks')" type="button" class="kit-btn" :disabled="busy" @click="modal = 'ranks'">Ранги сервера</button>
+              <button v-if="can('user-coins')" type="button" class="kit-btn" :disabled="busy" @click="grantCoins">ApexCoin</button>
+              <button v-if="can('user-items') && !giftItems" type="button" class="kit-btn" :disabled="busy" @click="openGift">Подарить предмет</button>
+              <span v-else-if="can('user-items')" class="dossier__inline">
                 <select v-model="giftItemId" class="kit-select" aria-label="Предмет">
                   <option :value="null" disabled>Предмет…</option>
                   <option v-for="i in giftItems" :key="i.id" :value="i.id">{{ i.name }}</option>
@@ -404,7 +436,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           </section>
 
           <!-- Бридж: правка оценок тестера и звания — только админ -->
-          <AdminDossierBridge v-if="isAdmin" :user-id="user.id" @changed="load(); emit('changed')" />
+          <AdminDossierBridge v-if="can('user-rating')" :user-id="user.id" @changed="load(); emit('changed')" />
 
           <!-- Жалобы на игрока -->
           <section class="dossier__section">
@@ -446,7 +478,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <RouterLink :to="`/forum/${t.id}`" class="dossier__link" :class="{ deleted: t.deleted_at }" @click="emit('close')">
                   {{ t.title }}
                 </RouterLink>
-                <button v-if="!t.deleted_at" type="button" class="dossier__del" :disabled="busy" @click="deleteTopic(t)">Удалить</button>
+                <button v-if="can('forum') && !t.deleted_at" type="button" class="dossier__del" :disabled="busy" @click="deleteTopic(t)">Удалить</button>
                 <small v-else class="kit-muted">удалена</small>
               </li>
               <li v-for="r in data.forum.replies" :key="`r${r.id}`">
@@ -455,7 +487,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                   {{ r.body }}
                   <small class="kit-muted">— в «{{ r.topic_title }}»</small>
                 </RouterLink>
-                <button v-if="!r.deleted" type="button" class="dossier__del" :disabled="busy" @click="deleteReply(r)">Удалить</button>
+                <button v-if="can('forum') && !r.deleted" type="button" class="dossier__del" :disabled="busy" @click="deleteReply(r)">Удалить</button>
                 <small v-else class="kit-muted">удалён</small>
               </li>
             </ul>
@@ -520,7 +552,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
           <!-- Инвентарь: посмотреть и управлять -->
           <AdminDossierInventory
-              v-if="['admin', 'curator'].includes(auth.user?.role)"
+              v-if="can('user-items')"
               :user-id="user.id"
               :username="user.username"
               :refresh-key="inventoryKey"

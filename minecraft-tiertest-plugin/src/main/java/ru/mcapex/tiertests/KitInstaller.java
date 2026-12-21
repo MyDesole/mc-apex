@@ -36,8 +36,8 @@ final class KitInstaller {
         }
         List<String> created = new ArrayList<String>();
         make(ks, ss, "NoDebuff", "§bNoDebuff", Material.POTION, noDebuff(), armor(Material.DIAMOND_HELMET, 2), created);
-        make(ks, ss, "Classic", "§6Classic", Material.FISHING_ROD, classic(), armor(Material.IRON_HELMET, 1), created);
-        make(ks, ss, "Gapple", "§eGapple", Material.GOLDEN_APPLE, gapple(), armor(Material.DIAMOND_HELMET, 2), created);
+        make(ks, ss, "Classic", "§dClassic", Material.FISHING_ROD, classic(), armor(Material.IRON_HELMET, 1), created);
+        make(ks, ss, "Gapple", "§fGapple", Material.GOLDEN_APPLE, gapple(), armor(Material.DIAMOND_HELMET, 2), created);
         for (String n : new String[]{"NoDebuff", "Classic", "Gapple"}) {
             if (ks.getKit(n) != null && !arena.getKits().contains(n)) arena.getKits().add(n);
         }
@@ -54,7 +54,7 @@ final class KitInstaller {
     private static void installBuildKits(KitService ks, KitSettingService ss, ArenaService as, List<String> created) {
         make(ks, ss, "Cobweb", "§fПаутинка", Material.WEB, cobweb(), diamondArmor(), created, "Build");
         make(ks, ss, "UHC", "§cUHC", Material.LAVA_BUCKET, uhc(), uhcArmor(), created, "Build");
-        make(ks, ss, "BlockFight", "§6BlockFight", Material.SANDSTONE, blockFight(), diamondArmor(), created, "Build");
+        make(ks, ss, "BlockFight", "§dBlockFight", Material.SANDSTONE, blockFight(), diamondArmor(), created, "Build");
         for (String an : BUILD_ARENAS) {
             Arena a = as.getArenaByName(an);
             if (a == null) continue;

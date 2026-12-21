@@ -8,6 +8,7 @@ import com.andrei1058.bedwars.api.arena.generator.IGenerator;
 import com.andrei1058.bedwars.api.arena.team.ITeam;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftItem;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -22,7 +23,7 @@ import java.util.WeakHashMap;
 public final class GeneratorSplit implements Listener {
     private static final String ENABLED = "enable-gen-split";
     private static final Map<Item, IGenerator> SOURCES = new WeakHashMap<>();
-    private static final double HORIZONTAL_RADIUS_SQUARED = 2.25;
+    private static final double SPLIT_RADIUS_SQUARED = 3.0 * 3.0;
     private static boolean registered;
 
     private GeneratorSplit() {}
@@ -36,7 +37,9 @@ public final class GeneratorSplit implements Listener {
             BedWars.plugin.getServer().getPluginManager().registerEvents(new GeneratorSplit(), BedWars.plugin);
             registered = true;
         }
-        SOURCES.put(drop, generator);
+        // WindSpigot dropItem returns a fresh wrapper. The entity retains its canonical wrapper until despawn.
+        Item pickupItem = (Item) ((CraftItem) drop).getHandle().getBukkitEntity();
+        SOURCES.put(pickupItem, generator);
     }
 
     private static boolean supported(IGenerator generator, Material material) {
@@ -88,9 +91,7 @@ public final class GeneratorSplit implements Listener {
             return false;
         }
         Location position = player.getLocation();
-        double dx = position.getX() - origin.getX();
-        double dz = position.getZ() - origin.getZ();
-        return position.getWorld() == origin.getWorld() && Math.abs(position.getY() - origin.getY()) <= 1.5
-                && dx * dx + dz * dz <= HORIZONTAL_RADIUS_SQUARED;
+        return position.getWorld() == origin.getWorld()
+                && position.distanceSquared(origin) <= SPLIT_RADIUS_SQUARED;
     }
 }

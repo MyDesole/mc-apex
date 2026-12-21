@@ -27,6 +27,14 @@ public final class AuthSession {
     private volatile State state = State.NOT_CLAIMED;
     private volatile int attemptsLeft = 5;
     private volatile String siteUsername;
+    private volatile String authRevision;
+    private volatile ApiClient.BrowserChallenge browser;
+    final java.util.concurrent.atomic.AtomicBoolean browserPolling=new java.util.concurrent.atomic.AtomicBoolean();
+    final java.util.concurrent.atomic.AtomicBoolean passwordChecking=new java.util.concurrent.atomic.AtomicBoolean();
+    public String authRevision(){return authRevision;}
+    public void authRevision(String value){authRevision=value;}
+    public ApiClient.BrowserChallenge browser(){return browser;}
+    public void browser(ApiClient.BrowserChallenge value){browser=value;}
 
     /** Задача опроса сайта: заявлен ли ник. */
     private volatile Integer pollTaskId;

@@ -1,5 +1,5 @@
 /* Карта-мир: деревня на холмах. Постройки стоят на земле и собраны из CSS-блоков в пиксельном стиле. */
-.world { position: fixed; z-index: 10; inset: 56px 0 0 0; overflow: hidden; image-rendering: pixelated; }
+.world { position: fixed; z-index: 10; inset: var(--header-height, 64px) 0 0 0; overflow: hidden; image-rendering: pixelated; }
 .world__scene {
   position: relative; height: 100%; overflow: clip; border: 0; box-shadow: inset 0 4px 0 #1b0f06;
   background: linear-gradient(#6ec1ff 0, #bfe6ff 36%, #4f9a3c 36%); transition: filter 0.25s;
@@ -203,7 +203,7 @@
 
 /* Интерьер: стены, пол, декор. Дверь-створки разъезжаются при входе. */
 .room {
-  position: fixed; z-index: 60; inset: 56px 0 0 0; display: flex; flex-direction: column; overflow: hidden;
+  position: fixed; z-index: 60; inset: var(--header-height, 64px) 0 0 0; display: flex; flex-direction: column; overflow: hidden;
   --wall-a: #6b4a2a; --wall-b: #5d3f23; --floor-a: #8a5a30; --floor-b: #7a4f29; --glow: #ffd45c;
   background: repeating-linear-gradient(90deg, var(--wall-a) 0 40px, var(--wall-b) 40px 44px);
 }
@@ -253,7 +253,7 @@
 
 @media (max-width: 760px) {
   /* Под шапкой сайта, иначе заголовок и кошелёк уходят под неё; сцена прокручивается внутри */
-  .world { inset: 56px 0 0 0; overflow-y: auto; }
+  .world { inset: var(--header-height, 64px) 0 0 0; overflow-y: auto; }
   .w-hud { position: static; grid-column: 1 / -1; padding: 0 0 6px; }
   .w-error { position: static; grid-column: 1 / -1; }
   .w-title h1 { font-size: 16px; }
@@ -262,7 +262,7 @@
   .w-hills, .w-path, .w-herd { display: none; }
   .w-legend { position: static; grid-column: 1 / -1; }
   /* Шапка сайта остаётся сверху: иначе она закрывает кнопку выхода из здания */
-  .room { inset: 56px 0 0 0; }
+  .room { inset: var(--header-height, 64px) 0 0 0; }
   .room__wall { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -280,3 +280,4 @@
 
 @media(min-width:1180px){.world.has-story-sidebar{right:332px}}
 .w-story-route{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}.w-story-route path{fill:none;stroke:#c0a3f4;stroke-width:4;vector-effect:non-scaling-stroke;stroke-dasharray:5 7;animation:story-trail 1.2s linear infinite;filter:drop-shadow(0 0 3px #6d4eaa)}.w-story-route circle{fill:#d1bcf2;stroke:#5e467e;stroke-width:2;vector-effect:non-scaling-stroke}.bld__quest-pin{position:absolute;left:calc(50% - 7px);top:-22px;width:14px;height:14px;transform:rotate(45deg);background:#b79be7;border:3px solid #eee4ff;box-shadow:0 0 0 3px #6f4e8d,0 0 15px #bda4eb88;pointer-events:none}.bld.is-story-target .bld__name{border-color:#755499;box-shadow:inset 0 3px #9e78be;background:#533c72}.w-story-guide{position:absolute;z-index:6;bottom:45px;left:12px;padding:8px 11px;display:flex;align-items:center;gap:14px;background:#152033ed;border:1px solid #af9ad344;color:#cbd5e7;font-size:11px;image-rendering:auto;border-radius:6px}.w-story-guide button{font:inherit;color:#bca8db;background:none;border:0;cursor:pointer;font-size:10px}.has-story-hud .room__body{padding-bottom:90px}@keyframes story-trail{to{stroke-dashoffset:-24}}@media(max-width:1179px){.world.has-story-hud .world__scene{padding-bottom:170px}.world.has-story-hud .room__body{padding-bottom:150px}}@media(max-width:760px){.w-story-route{display:none}.w-story-guide{position:static;grid-column:1/-1;display:flex;justify-content:space-between;font-size:10px}.bld__quest-pin{top:-20px}}@media(prefers-reduced-motion:reduce){.w-story-route path{animation:none}}
+

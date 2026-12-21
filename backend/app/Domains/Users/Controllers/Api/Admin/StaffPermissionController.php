@@ -14,7 +14,7 @@ final class StaffPermissionController
 {
     public function index(Request $request): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
 
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:32'],
@@ -58,7 +58,7 @@ final class StaffPermissionController
 
     public function update(Request $request, User $user): JsonResponse
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'staff-permissions'), 403);
         abort_if(StaffAccess::owner($user), 422, 'Права владельца не меняются.');
 
         $data = $request->validate([

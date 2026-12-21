@@ -2,9 +2,15 @@
 
 namespace App\Domains\Core\Controllers\Api;
 
+use App\Domains\Control\Services\ControlService;
 use App\Domains\Core\Models\SiteSetting;
+use App\Domains\Core\Services\QuickActionsSettings;
 use App\Domains\Games\Frontier\FrontierLaunchController;
+use App\Domains\Games\Winter\WinterLaunchController;
 use App\Domains\Minecraft\Services\MinecraftStatusService;
+use App\Domains\Players\Services\RatingService;
+use App\Domains\Shop\Services\DonationDocuments;
+use App\Domains\Shop\Services\DonationSettings;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Users\Models\User;
 use App\Http\Controllers\Controller;
@@ -28,8 +34,7 @@ class SiteController extends Controller
 
     public function __construct(
         private readonly MinecraftStatusService $minecraft,
-    ) {
-    }
+    ) {}
 
     /** Подвал: соцсети, текст и адрес сервера — один лёгкий запрос на любую страницу. */
     public function index(): JsonResponse
@@ -39,14 +44,19 @@ class SiteController extends Controller
             'footer_text' => SiteSetting::group('footer')['footer_text'] ?? null,
         ]);
 
+        $winterAnnouncement = WinterLaunchController::announcement();
+
         return response()->json([
             ...$data,
-            'frontier_launch' => FrontierLaunchController::schedule(),
+            ...($winterAnnouncement ? ['winter_announcement' => $winterAnnouncement] : []),
+            ...(config('frontier.enabled') ? ['frontier_launch' => FrontierLaunchController::schedule()] : []),
+            'donation_store' => ['public_catalog' => (bool) app(DonationSettings::class)->get()['public_catalog'], 'offer_ready' => app(DonationDocuments::class)->publishedOffer() !== null, 'enabled' => (bool) app(DonationSettings::class)->get()['enabled'], 'documents_ready' => app(DonationSettings::class)->documentsVisible()],
+            'quick_actions_event' => QuickActionsSettings::event(),
             'server_address' => config('services.minecraft.address') ?: config('services.minecraft.host'),
             // Очки за турниры и войны — для страницы правил (настраиваются в админке)
-            'rating' => app(\App\Domains\Players\Services\RatingService::class)->weights(),
+            'rating' => app(RatingService::class)->weights(),
             // «Пульт»: баннер на весь сайт, выключенные функции, событие xN
-            'control' => \App\Domains\Control\Services\ControlService::publicState(),
+            'control' => ControlService::publicState(),
         ]);
     }
 

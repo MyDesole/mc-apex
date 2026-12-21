@@ -11,8 +11,8 @@
   padding: 10px 14px;
   color: #e6e3ee;
   background: rgba(139, 92, 246, 0.08);
-  border-left: 3px solid #8b5cf6;
-  border-radius: 0 10px 10px 0;
+
+  border-radius: 6px;
 }
 .news-prose a { color: #c4b5fd; text-decoration: underline; text-underline-offset: 3px; }
 .news-prose a.news-btn {

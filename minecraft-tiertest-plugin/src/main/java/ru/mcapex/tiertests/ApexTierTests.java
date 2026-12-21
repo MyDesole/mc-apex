@@ -312,9 +312,9 @@ public class ApexTierTests extends JavaPlugin implements Listener {
                     "§7Ожидаемый тир: §f" + dash(t.tier),
                     "§7Статус: §f" + statusRu(t.status),
                     online != null ? "§aСейчас на сервере" : "§cНе в сети", "",
-                    online != null ? "§eНажмите, чтобы настроить тест" : "§8Игрок должен зайти на сервер"));
+                    online != null ? "§fНажмите, чтобы настроить тест" : "§8Игрок должен зайти на сервер"));
             ItemStack it = item(online != null ? Material.EMERALD : Material.REDSTONE,
-                    "§f" + t.nick + (t.priority ? " §6*" : ""), lore);
+                    "§f" + t.nick + (t.priority ? " §d*" : ""), lore);
             inv.setItem(i, it);
         }
         if (tests.isEmpty()) {
@@ -341,7 +341,7 @@ public class ApexTierTests extends JavaPlugin implements Listener {
             inv.setItem(i, it);
         }
         inv.setItem(45, item(Material.REDSTONE_BLOCK, "§cМеньше раундов", Arrays.asList("§7Дуэлей на каждый режим")));
-        inv.setItem(46, item(Material.PAPER, "§fРаундов на режим: §e" + s.rounds,
+        inv.setItem(46, item(Material.PAPER, "§fРаундов на режим: §f" + s.rounds,
                 Arrays.asList("§7Всего дуэлей: §f" + (s.kits.size() * s.rounds))));
         inv.setItem(47, item(Material.EMERALD_BLOCK, "§aБольше раундов", Arrays.asList("§7Дуэлей на каждый режим")));
         inv.setItem(49, item(Material.DIAMOND, "§aПригласить " + s.test.nick,
@@ -456,7 +456,7 @@ public class ApexTierTests extends JavaPlugin implements Listener {
         for (String k : session.kits) modes.append(modes.length() == 0 ? "" : ", ").append(k);
 
         target.sendMessage("");
-        target.sendMessage(color("&6" + tester.getName() + " &fзовёт вас на тир-тест"));
+        target.sendMessage(color("&d" + tester.getName() + " &fзовёт вас на тир-тест"));
         target.sendMessage(color("&7Режимы: &f" + modes + "&7, раундов на режим: &f" + session.rounds));
         TextComponent btn = new TextComponent(color("&a&l[ПРИСОЕДИНИТЬСЯ]"));
         btn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tiertest join"));
@@ -551,8 +551,8 @@ public class ApexTierTests extends JavaPlugin implements Listener {
     private String prefix(String tier) {
         String c;
         switch (tier.toUpperCase()) {
-            case "S": c = "§e"; break;
-            case "A": c = "§6"; break;
+            case "S": c = "§f"; break;
+            case "A": c = "§d"; break;
             case "B": c = "§d"; break;
             case "C": c = "§b"; break;
             case "D": c = "§a"; break;

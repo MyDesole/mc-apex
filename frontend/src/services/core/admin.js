@@ -34,6 +34,9 @@ export const adminApi = {
     dossier(userId) {
         return api.get(`/admin/users/${userId}/dossier`)
     },
+    resetDiscordCooldown(userId) {
+        return api.delete('/admin/users/' + userId + '/discord/relink-cooldown')
+    },
     searchPlayers(q) {
         return api.get('/admin/players/search', { params: { q } })
     },

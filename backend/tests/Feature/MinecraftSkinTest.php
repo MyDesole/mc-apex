@@ -69,7 +69,7 @@ class MinecraftSkinTest extends TestCase
             ->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Skin-Model', 'slim');
 
-        Storage::disk('local')->assertExists('minecraft-skins/' . self::UUID . '.png');
+        Storage::disk('local')->assertExists('minecraft-skins/'.self::UUID.'.png');
 
         // Второй запрос не ходит к Mojang
         $this->get("/api/players/{$user->id}/skin")->assertOk();
@@ -108,7 +108,7 @@ class MinecraftSkinTest extends TestCase
 
     public function test_serves_stale_skin_when_mojang_is_down(): void
     {
-        Storage::disk('local')->put('minecraft-skins/' . self::UUID . '.png', $this->png());
+        Storage::disk('local')->put('minecraft-skins/'.self::UUID.'.png', $this->png());
 
         Http::fake(['*' => Http::response(null, 503)]);
 
@@ -132,6 +132,68 @@ class MinecraftSkinTest extends TestCase
         $this->getJson('/api/players/desole/skin')->assertNotFound();
 
         Http::assertNothingSent();
+    }
+
+    public function test_game_route_returns_original_signed_slim_skin_and_cape_without_a_site_account(): void
+    {
+        config(['services.minecraft.server_key' => 'skin-test-key']);
+        $value = base64_encode(json_encode([
+            'profileId' => self::UUID,
+            'textures' => [
+                'SKIN' => ['url' => 'http://textures.minecraft.net/texture/abc', 'metadata' => ['model' => 'slim']],
+                'CAPE' => ['url' => 'http://textures.minecraft.net/texture/def'],
+            ],
+        ]));
+        Http::fake([
+            'api.mojang.com/*' => Http::response(['id' => self::UUID]),
+            'sessionserver.mojang.com/*' => Http::response([
+                'properties' => [['name' => 'textures', 'value' => $value, 'signature' => 'mojang-signature']],
+            ]),
+        ]);
+
+        for ($i = 0; $i < 2; $i++) {
+            $this->getJson('/api/minecraft/skin?profile=1&nick=Notch', ['X-Minecraft-Server-Key' => 'skin-test-key'])
+                ->assertOk()
+                ->assertJson([
+                    'model' => 'slim',
+                    'value' => $value,
+                    'signature' => 'mojang-signature',
+                    'cape_url' => 'https://textures.minecraft.net/texture/def',
+                ]);
+        }
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'unsigned=false'));
+
+        $user = User::factory()->create([
+            'username' => 'local-skin',
+            'minecraft_username' => 'Notch',
+            'custom_skin_at' => now(),
+            'custom_skin_model' => 'classic',
+        ]);
+        Storage::disk('local')->put("custom-skins/{$user->id}.png", $this->png());
+        $this->getJson('/api/minecraft/skin?profile=1&nick=Notch', ['X-Minecraft-Server-Key' => 'skin-test-key'])
+            ->assertOk()
+            ->assertJsonPath('model', 'classic')
+            ->assertJsonPath('url', url('/api/players/local-skin/skin'))
+            ->assertJsonMissingPath('signature')
+            ->assertJsonPath('fallback.value', $value)
+            ->assertJsonPath('fallback.signature', 'mojang-signature');
+        Http::assertSentCount(2);
+    }
+
+    public function test_game_route_keeps_custom_skin_model_during_mojang_outage(): void
+    {
+        config(['services.minecraft.server_key' => 'skin-test-key']);
+        Http::fake(['*' => Http::response(null, 503)]);
+        $user = User::factory()->create(['minecraft_username' => 'Notch', 'custom_skin_at' => now(), 'custom_skin_model' => 'slim']);
+        Storage::disk('local')->put("custom-skins/{$user->id}.png", $this->png());
+
+        $this->getJson('/api/minecraft/skin?profile=1&nick=Notch', ['X-Minecraft-Server-Key' => 'skin-test-key'])
+            ->assertOk()
+            ->assertJson(['model' => 'slim', 'cape_url' => null])
+            ->assertJsonMissingPath('signature');
+        $this->getJson('/api/minecraft/skin?profile=1&nick=Dinnerbone', ['X-Minecraft-Server-Key' => 'skin-test-key'])
+            ->assertServiceUnavailable();
     }
 
     /* ------------------------------ Свой скин ------------------------------ */

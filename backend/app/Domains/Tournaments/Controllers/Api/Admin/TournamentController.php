@@ -2,16 +2,16 @@
 
 namespace App\Domains\Tournaments\Controllers\Api\Admin;
 
-use App\Http\Controllers\Controller;
+use App\Domains\Tournaments\Models\Tournament;
+use App\Domains\Tournaments\Models\TournamentMatch;
+use App\Domains\Tournaments\Models\TournamentParticipant;
+use App\Domains\Tournaments\Notifications\TournamentNotification;
 use App\Domains\Tournaments\Requests\Admin\SetTournamentSeedsRequest;
 use App\Domains\Tournaments\Requests\Admin\StoreTournamentRequest;
 use App\Domains\Tournaments\Requests\Admin\UpdateTournamentMatchRequest;
 use App\Domains\Tournaments\Requests\Admin\UpdateTournamentRequest;
-use App\Domains\Tournaments\Models\Tournament;
-use App\Domains\Tournaments\Models\TournamentMatch;
-use App\Domains\Tournaments\Models\TournamentParticipant;
 use App\Domains\Tournaments\Services\TournamentBracketService;
-use App\Domains\Tournaments\Notifications\TournamentNotification;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +40,7 @@ class TournamentController extends Controller
             $validated['banner'] = $request->file('banner')->store('tournaments', 'public');
         }
 
-        $validated['slug'] = Str::slug($validated['name']) . '-' . Str::random(6);
+        $validated['slug'] = Str::slug($validated['name']).'-'.Str::random(6);
         $validated['created_by'] = $request->user()->id;
         $validated['status'] = 'registration';
 
@@ -69,6 +69,7 @@ class TournamentController extends Controller
     public function destroy(Request $request, Tournament $tournament): JsonResponse
     {
         $tournament->delete();
+
         return response()->json(['ok' => true]);
     }
 
@@ -171,9 +172,9 @@ class TournamentController extends Controller
         $matches = $tournament->matches()
             ->with([
                 'participant1.user:id,username,avatar',
-                'participant1.clan:id,name,tag,banner_color',
+                'participant1.clan:id,name,tag,banner_color,avatar',
                 'participant2.user:id,username,avatar',
-                'participant2.clan:id,name,tag,banner_color',
+                'participant2.clan:id,name,tag,banner_color,avatar',
                 'winner',
             ])
             ->get();

@@ -55,6 +55,7 @@ trait HasRoles
         'helper' => 'Хелпер',
         'bridge_tester' => 'Бридж-тестер',
         'bridge_curator' => 'Куратор бридж-теста',
+        'screensharer' => 'ScreenSharer',
         'moderator' => 'Модератор',
         'server_admin' => 'Администратор сервера',
         'admin' => 'Администратор',

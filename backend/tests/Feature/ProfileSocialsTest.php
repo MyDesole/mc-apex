@@ -21,6 +21,7 @@ class ProfileSocialsTest extends TestCase
             'discord' => 'desole',
             'telegram' => '@desole',
             'youtube' => 'https://youtube.com/@desole',
+            'tiktok' => '@apex.tiers',
             'twitch' => 'https://twitch.tv/desole',
             'vk' => 'https://vk.com/desole',
             'steam' => 'https://steamcommunity.com/id/desole',
@@ -32,5 +33,10 @@ class ProfileSocialsTest extends TestCase
             ->assertOk();
 
         $this->assertEqualsCanonicalizing($socials, array_filter($user->fresh()->socials));
+
+        $this->actingAs(User::factory()->create())
+            ->getJson("/api/players/{$user->id}")
+            ->assertOk()
+            ->assertJsonPath('user.socials.tiktok', '@apex.tiers');
     }
 }

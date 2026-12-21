@@ -18,7 +18,7 @@ import java.util.*;
 final class BattleStyle implements Listener, CommandExecutor {
     static final String TITLE = "§8Стиль боя";
     static final String DONOR_TITLE = "§0Донат-меню";
-    static final String ENTRY = "§6Стиль боя: дуэли и BedWars";
+    static final String ENTRY = "§dСтиль боя: дуэли и BedWars";
     static final String[] RANK_NAMES={"Игрок","VIP","MVP","MVP+","APEX","LEGEND"};
     static final String[] FX = {"none", "hearts", "notes", "sparks", "aurora", "crown"};
     static final String[] FX_NAMES = {"Без эффекта", "Сердца", "Музыкальный круг", "Звёздный след", "Северное сияние", "Корона победителя"};
@@ -118,7 +118,7 @@ final class BattleStyle implements Listener, CommandExecutor {
             int r = rank(winner);
             if (visible(id)) {
                 String message = selected(id, r, "message");
-                if (!message.equals("none")) winner.sendMessage("§8§m------------------------\n§6★ §f" + winner.getName() + " §7· §b" + mode + "\n§e" + MESSAGE_NAMES[Arrays.asList(MESSAGES).indexOf(message)] + "\n§8§m------------------------");
+                if (!message.equals("none")) winner.sendMessage("§8§m------------------------\n§d★ §f" + winner.getName() + " §7· §b" + mode + "\n§f" + MESSAGE_NAMES[Arrays.asList(MESSAGES).indexOf(message)] + "\n§8§m------------------------");
                 playJingle(winner, selected(id, r, "sound"));
             }
             animate(winner, selected(id, r, "victory"), audience);
@@ -173,16 +173,16 @@ final class BattleStyle implements Listener, CommandExecutor {
     }
     void open(Player p) {
         Menu menu=new Menu(p.getUniqueId()); Inventory inv=Bukkit.createInventory(menu,54,TITLE);menu.inventory=inv;
-        inv.setItem(4,item(Material.DIAMOND,"§6Твой стиль: " + RANK_NAMES[rank(p)],"§7Только оформление, без боевых бонусов","§7Нажми вариант для выбора"));
+        inv.setItem(4,item(Material.DIAMOND,"§dТвой стиль: " + RANK_NAMES[rank(p)],"§7Только оформление, без боевых бонусов","§7Нажми вариант для выбора"));
         String[] categories={"victory","kill","message","sound"};String[] labels={"Победа","Личный эффект убийства","Личная карточка победы","Личный звук победы"};
         for(int row=0;row<4;row++)for(int i=0;i<6;i++) {
             String category=categories[row],id=options(category)[i];int slot=10+9*row+i;
             boolean allowed=rank(p)>=i,chosen=selected(p.getUniqueId(),rank(p),category).equals(id);
-            inv.setItem(slot,item(allowed?chosen?Material.EMERALD:Material.FIREWORK:Material.COAL,(allowed?"§a":"§c")+names(category)[i],"§7"+labels[row],chosen?"§aВыбрано":allowed?"§eНажми для выбора":"§7Нужен ранг "+RANK_NAMES[i]));
+            inv.setItem(slot,item(allowed?chosen?Material.EMERALD:Material.FIREWORK:Material.COAL,(allowed?"§a":"§c")+names(category)[i],"§7"+labels[row],chosen?"§aВыбрано":allowed?"§fНажми для выбора":"§7Нужен ранг "+RANK_NAMES[i]));
             menu.actions.put(slot,category+":"+id);
         }
         inv.setItem(47,item(Material.EYE_OF_ENDER,"§bПредпросмотр","§7Только тебе, вне активного матча","§7Не чаще раза в 15 секунд"));menu.actions.put(47,"preview");
-        inv.setItem(49,item(Material.REDSTONE_COMPARATOR,"§eПоказывать эффекты: "+(visible(p.getUniqueId())?"да":"нет"),"§7Бесплатный переключатель для всех","§7Отключает новые частицы, карточки и звуки для тебя"));menu.actions.put(49,"toggle");
+        inv.setItem(49,item(Material.REDSTONE_COMPARATOR,"§fПоказывать эффекты: "+(visible(p.getUniqueId())?"да":"нет"),"§7Бесплатный переключатель для всех","§7Отключает новые частицы, карточки и звуки для тебя"));menu.actions.put(49,"toggle");
         inv.setItem(51,item(Material.BARRIER,"§cСбросить выбранное"));menu.actions.put(51,"reset");
         p.openInventory(inv);
     }
@@ -195,13 +195,13 @@ final class BattleStyle implements Listener, CommandExecutor {
         victory("preview:"+p.getUniqueId()+":"+now,Collections.singleton(p.getUniqueId()),Collections.singleton(p.getUniqueId()),"Предпросмотр");
     }
     @EventHandler public void onOpen(InventoryOpenEvent e) {
-        if(DONOR_TITLE.equals(e.getInventory().getTitle())&&e.getInventory().getSize()>=27&&e.getInventory().getItem(22)==null)
+        if(DONOR_TITLE.equals(e.getInventory().getTitle())&&f.getInventory().getSize()>=27&&f.getInventory().getItem(22)==null)
             e.getInventory().setItem(22,item(Material.FIREWORK,ENTRY,"§7Нажми: эффекты победы и стиль боя","§7Дуэли и BedWars · /style"));
     }
     @EventHandler(priority=EventPriority.HIGH) public void onClick(InventoryClickEvent e) {
         if(!(e.getWhoClicked() instanceof Player))return;final Player p=(Player)e.getWhoClicked();
         Inventory top=e.getView().getTopInventory();
-        if(DONOR_TITLE.equals(top.getTitle())&&e.getRawSlot()==22){
+        if(DONOR_TITLE.equals(top.getTitle())&&f.getRawSlot()==22){
             ItemStack it=top.getItem(22);if(it!=null&&it.hasItemMeta()&&ENTRY.equals(it.getItemMeta().getDisplayName())){e.setCancelled(true);Bukkit.getScheduler().runTask(plugin,()->open(p));}return;
         }
         if(!(top.getHolder() instanceof Menu))return;e.setCancelled(true);

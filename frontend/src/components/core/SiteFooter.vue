@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '@/stores/core/auth.js'
+const auth = useAuthStore()
 import LiteModeSwitch from '@/components/core/LiteModeSwitch.vue'
 /**
  * Подвал на всех страницах: разделы, правила, соцсети и адрес сервера.
@@ -8,7 +10,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import BrandCube from '@/components/core/BrandCube.vue'
-import ServerAddress from '@/components/core/ServerAddress.vue'
+import ServerAddresses from '@/components/core/ServerAddresses.vue'
 import { siteApi } from '@/services/site/site.js'
 import { socialHref } from '@/utils/socialLinks.js'
 
@@ -52,7 +54,7 @@ onMounted(async () => {
 
         <p>{{ info.footer_text || 'Рейтинг игроков и кланов Minecraft PvP' }}</p>
 
-        <ServerAddress v-if="info.server_address" :address="info.server_address" />
+        <ServerAddresses v-if="info.server_address" :address="info.server_address" />
       </div>
 
       <nav class="site-footer__col" aria-label="Проект">
@@ -62,6 +64,11 @@ onMounted(async () => {
         <RouterLink to="/stats">Статистика</RouterLink>
         <RouterLink to="/status">Статус сервера</RouterLink>
         <RouterLink to="/news">Новости</RouterLink>
+        <RouterLink v-if="info.donation_store?.public_catalog || info.donation_store?.enabled || ['admin', 'curator'].includes(auth.user?.role)" to="/donate">Магазин привилегий</RouterLink>
+        <RouterLink v-if="info.donation_store?.offer_ready || info.donation_store?.documents_ready" to="/donate/documents/offer">Публичная оферта</RouterLink>
+        <RouterLink v-if="info.donation_store?.documents_ready" to="/donate/documents/seller">Реквизиты</RouterLink>
+        <RouterLink v-if="info.donation_store?.documents_ready" to="/donate/documents/refunds">Оплата и возвраты</RouterLink>
+        <RouterLink v-if="info.donation_store?.documents_ready" to="/donate/documents/privacy">Данные при покупке</RouterLink>
         <RouterLink to="/changelog">Что нового</RouterLink>
         <RouterLink to="/roadmap">Роадмап</RouterLink>
         <RouterLink to="/support">Техподдержка</RouterLink>

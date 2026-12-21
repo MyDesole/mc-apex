@@ -1,0 +1,4 @@
+name: ApexBedWarsBlockSync
+main: ru.mcapex.bedwars.BedWarsBlockSync
+version: 1.0.0
+depend: [BedWars1058]

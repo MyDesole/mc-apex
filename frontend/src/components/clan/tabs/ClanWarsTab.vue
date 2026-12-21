@@ -1,7 +1,9 @@
 <script setup>
 import { alert as alertDialog, confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
+import ClanWarGuide from '@/components/clan/ClanWarGuide.vue'
 import ClanWarCard from '@/components/clan/ClanWarCard.vue'
 import { clansApi } from '@/services/clan/clans.js'
 import { playSound } from '@/utils/sound.js'
@@ -36,16 +38,6 @@ const clansLoading = ref(false)
 // В выборе соперника — поиск: список кланов приходит постранично
 const clanSearch = ref('')
 let searchTimer = null
-
-const showResult = ref(false)
-const resultWar = ref(null)
-const resultForm = ref({
-  challenger_score: 0,
-  opponent_score: 0,
-  notes: '',
-})
-
-const myClanId = computed(() => props.clan.id)
 
 /* ---------- Призыв участников на войну ---------- */
 
@@ -254,44 +246,6 @@ async function decline(war) {
   }
 }
 
-function openResult(war) {
-  resultWar.value = war
-
-  resultForm.value = {
-    challenger_score: war.challenger_score ?? 0,
-    opponent_score: war.opponent_score ?? 0,
-    notes: war.notes ?? '',
-  }
-
-  showResult.value = true
-}
-
-function closeResult() {
-  if (processing.value === 'result') return
-
-  showResult.value = false
-  resultWar.value = null
-}
-
-async function submitResult() {
-  if (!resultWar.value) return
-
-  processing.value = 'result'
-
-  try {
-    await clansApi.completeWar(resultWar.value.id, resultForm.value)
-
-    showResult.value = false
-    resultWar.value = null
-
-    await load()
-  } catch (e) {
-    await alertDialog(e.message || 'Не удалось сохранить результат.')
-  } finally {
-    processing.value = null
-  }
-}
-
 function formatDate(value) {
   if (!value) return '—'
 
@@ -352,9 +306,7 @@ onMounted(load)
 
         <div class="hero-copy">
           <h2>Клановые войны</h2>
-          <p>
-            Вызывай соперников, собирай бойцов и фиксируй результаты матчей.
-          </p>
+          <p>Вызывай соперников и собирай состав для игры в Minecraft.</p>
         </div>
       </div>
 
@@ -374,6 +326,8 @@ onMounted(load)
           <span class="hero-stat__label">завершено</span>
         </div>
       </div>
+
+      <ClanWarGuide />
 
       <button
           v-if="permissions.wars"
@@ -487,7 +441,6 @@ onMounted(load)
             :clan="clan"
             :permissions="permissions"
             :on-changed="load"
-            @open-result="openResult"
             @accept="accept"
             @decline="decline"
             @call="openCall"
@@ -532,6 +485,10 @@ onMounted(load)
         </header>
 
         <div class="modal-body">
+          <p class="war-challenge-notice">
+            Для участия в КВ необходимы тир-тест и 7 полных дней в клане.
+            Если нужно исключение, <RouterLink to="/support">обратись в поддержку</RouterLink>.
+          </p>
           <div class="field">
             <div class="field-head">
               <label>Клан-соперник</label>
@@ -780,149 +737,6 @@ onMounted(load)
       </div>
     </div>
 
-    <!-- =========================
-         RESULT MODAL
-    ========================== -->
-
-    <div
-        v-if="showResult"
-        class="modal-bg"
-        @click.self="closeResult"
-    >
-      <div class="modal modal--result">
-        <header class="modal-head">
-          <div>
-            <h3>Результат войны</h3>
-            <p>Зафиксируй итог матча.</p>
-          </div>
-
-          <button
-              class="close"
-              @click="closeResult"
-              aria-label="Закрыть"
-          >
-            <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </header>
-
-        <div class="modal-body">
-          <div class="scoreboard">
-            <div class="score-team">
-              <span class="score-team__label">
-                {{
-                  resultWar?.challenger_clan_id === myClanId
-                      ? 'Ваш клан'
-                      : 'Соперник'
-                }}
-              </span>
-
-              <strong class="score-team__name">
-                [{{ resultWar?.challenger?.tag }}]
-              </strong>
-
-              <span class="score-team__full">
-                {{ resultWar?.challenger?.name }}
-              </span>
-
-              <input
-                  v-model.number="resultForm.challenger_score"
-                  type="number"
-                  min="0"
-                  max="100"
-                  class="score-input"
-              />
-            </div>
-
-            <div class="scoreboard__vs">
-              VS
-            </div>
-
-            <div class="score-team">
-              <span class="score-team__label">
-                {{
-                  resultWar?.opponent_clan_id === myClanId
-                      ? 'Ваш клан'
-                      : 'Соперник'
-                }}
-              </span>
-
-              <strong class="score-team__name">
-                [{{ resultWar?.opponent?.tag }}]
-              </strong>
-
-              <span class="score-team__full">
-                {{ resultWar?.opponent?.name }}
-              </span>
-
-              <input
-                  v-model.number="resultForm.opponent_score"
-                  type="number"
-                  min="0"
-                  max="100"
-                  class="score-input"
-              />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>Комментарий</label>
-
-            <textarea
-                v-model="resultForm.notes"
-                rows="3"
-                placeholder="Комментарий к матчу..."
-            />
-          </div>
-        </div>
-
-        <footer class="modal-foot">
-          <button
-              class="btn-cancel"
-              @click="closeResult"
-          >
-            Отмена
-          </button>
-
-          <button
-              class="btn-save"
-              :disabled="processing === 'result'"
-              @click="submitResult"
-          >
-            <template v-if="processing === 'result'">
-              ...
-            </template>
-
-            <template v-else>
-              Завершить войну
-
-              <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-              >
-                <path d="M5 12l5 5L20 7" />
-              </svg>
-            </template>
-          </button>
-        </footer>
-      </div>
-    </div>
   </div>
 </template>
 

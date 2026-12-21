@@ -132,6 +132,29 @@ class RatingPointsTest extends TestCase
         $this->assertSame(1, $clanB->fresh()->power);
     }
 
+    public function test_clan_war_can_use_its_own_rating_points(): void
+    {
+        $winner = User::factory()->create();
+        $loser = User::factory()->create();
+        $clanA = $this->clan($winner);
+        $clanB = $this->clan($loser);
+
+        foreach ([null, 4] as $winBonus) {
+            $war = ClanWar::create([
+                'challenger_clan_id' => $clanA->id, 'opponent_clan_id' => $clanB->id,
+                'created_by' => $winner->id, 'status' => 'completed', 'winner_clan_id' => $clanA->id,
+            ]);
+            $war->forceFill(['rating_participation_points' => $winBonus === null ? null : 3, 'rating_win_bonus' => $winBonus])->save();
+            $war->participants()->create(['user_id' => $winner->id, 'clan_id' => $clanA->id]);
+            $war->participants()->create(['user_id' => $loser->id, 'clan_id' => $clanB->id]);
+        }
+
+        app(RatingService::class)->recalculate([$winner->id, $loser->id]);
+
+        $this->assertSame(17, $winner->fresh()->rating_points);
+        $this->assertSame(6, $loser->fresh()->rating_points);
+    }
+
     public function test_member_contribution_is_half_of_rating_points(): void
     {
         $leader = User::factory()->create();

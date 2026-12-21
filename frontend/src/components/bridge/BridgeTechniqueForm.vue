@@ -11,6 +11,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { bridgeApi } from '@/services/bridge/bridge.js'
+import BridgeRankingHint from './BridgeRankingHint.vue'
 import BridgeVideoUploader from '@/components/bridge/BridgeVideoUploader.vue'
 
 const props = defineProps({
@@ -208,6 +209,7 @@ watch(
         </header>
 
         <div class="bridge-modal__body">
+          <BridgeRankingHint />
           <!-- Ошибка -->
           <div
               v-if="error"

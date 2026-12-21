@@ -1,0 +1,405 @@
+{
+  "created_at": "2026-12-14T20:30:15.618125+03:00",
+  "server": "WindSpigot 2.1.4",
+  "async_knockback": false,
+  "bind": "127.0.0.1:25596",
+  "production_modified": true,
+  "native_hits": 180,
+  "profiles": {
+    "current": {
+      "enchanted_held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.53325
+        ]
+      },
+      "falling": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.73325
+        ]
+      },
+      "first": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.73325
+        ]
+      },
+      "held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.53325
+        ]
+      },
+      "moving_away": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.93325
+        ]
+      },
+      "opposing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.53325
+        ]
+      },
+      "reset": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.73325
+        ]
+      },
+      "rising": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.73325
+        ]
+      },
+      "standing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.53325
+        ]
+      }
+    },
+    "vanilla": {
+      "enchanted_held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          1.4
+        ]
+      },
+      "falling": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.3,
+          0.9
+        ]
+      },
+      "first": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          0.9
+        ]
+      },
+      "held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.4,
+          0.4
+        ]
+      },
+      "moving_away": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          1.0
+        ]
+      },
+      "opposing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          0.8
+        ]
+      },
+      "reset": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          0.9
+        ]
+      },
+      "rising": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.5,
+          0.9
+        ]
+      },
+      "standing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.4,
+          0.4
+        ]
+      }
+    },
+    "control": {
+      "enchanted_held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          1.14
+        ]
+      },
+      "falling": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.149875,
+          0.78
+        ]
+      },
+      "first": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.78
+        ]
+      },
+      "held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.42
+        ]
+      },
+      "moving_away": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.88
+        ]
+      },
+      "opposing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.679875
+        ]
+      },
+      "reset": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.78
+        ]
+      },
+      "rising": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.39,
+          0.78
+        ]
+      },
+      "standing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.35,
+          0.42
+        ]
+      }
+    },
+    "tight": {
+      "enchanted_held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          1.12
+        ]
+      },
+      "falling": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.14,
+          0.76
+        ]
+      },
+      "first": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.76
+        ]
+      },
+      "held": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.4
+        ]
+      },
+      "moving_away": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.86
+        ]
+      },
+      "opposing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.66
+        ]
+      },
+      "reset": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.76
+        ]
+      },
+      "rising": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.38,
+          0.76
+        ]
+      },
+      "standing": {
+        "samples": 5,
+        "velocity": [
+          0.0,
+          0.34,
+          0.4
+        ]
+      }
+    }
+  },
+  "client_attacks": [
+    {
+      "scenario": "standing",
+      "velocity": [
+        0.0,
+        0.34,
+        0.4
+      ]
+    },
+    {
+      "scenario": "first",
+      "velocity": [
+        0.0,
+        0.34,
+        0.76
+      ]
+    },
+    {
+      "scenario": "held",
+      "velocity": [
+        0.0,
+        0.34,
+        0.4
+      ]
+    },
+    {
+      "scenario": "reset",
+      "velocity": [
+        0.0,
+        0.34,
+        0.76
+      ]
+    }
+  ],
+  "negative_control": "Missing arm-animation attack blocked by unchanged Grim PacketOrderB",
+  "baseline_runtime_profile": {
+    "name": "mmc",
+    "saveProfilePath": "knockback.profiles.mmc",
+    "horizontal": 0.5333,
+    "vertical": 0.6,
+    "verticalMin": 0.35,
+    "verticalMax": 0.0,
+    "extraHorizontal": 0.0,
+    "extraVertical": 0.0,
+    "frictionHorizontal": 1.0,
+    "frictionVertical": 1.0,
+    "stopSprint": true,
+    "rodHorizontal": 0.4,
+    "rodVertical": 0.4,
+    "arrowHorizontal": 0.4,
+    "arrowVertical": 0.4,
+    "pearlHorizontal": 0.4,
+    "pearlVertical": 0.4,
+    "snowballHorizontal": 0.4,
+    "snowballVertical": 0.4,
+    "eggHorizontal": 0.4,
+    "eggVertical": 0.4,
+    "wTapHorizontal": 0.2,
+    "wTapVertical": 0.0,
+    "addHorizontal": 0.0,
+    "addVertical": 0.0
+  },
+  "limits": [
+    "TCP protocol-47 clients, not complete Minecraft clients.",
+    "Stationary measurement harness; does not validate human feel, all movement/collision cases or all latencies.",
+    "Not an official Minemen Club configuration."
+  ],
+  "anticheat_changes": {
+    "ViaVersion.fix-1_21-placement-rotation": {
+      "before": true,
+      "after": false
+    },
+    "Grim.Punishments.Simulation.alert": {
+      "before": "100:40 [alert]",
+      "after": "10:10 [alert]"
+    },
+    "Grim.messages.prefix": {
+      "before": "Grim",
+      "after": "APEX · Античит"
+    },
+    "TAB.compensate-for-packetevents-bug": "Already true; verified, no value change",
+    "Reach.threshold": "0.0005 unchanged",
+    "Knockback.threshold": "0.001 unchanged",
+    "Reach.block-impossible-hits": "true unchanged",
+    "autobans_added": false
+  },
+  "references": [
+    "https://github.com/Wind-Development/WindSpigot",
+    "https://github-wiki-see.page/m/Wind-Development/WindSpigot/wiki/Knockback-Configuration",
+    "https://www.reddit.com/r/CompetitiveMinecraft/comments/1okzerh/6_cps_takes_the_same_kb_as_18_cps_mmc_18/"
+  ],
+  "activation": {
+    "profile": "apex_combo_verified",
+    "at": "2026-12-14T21:03:06.717125+03:00",
+    "async_knockback": false,
+    "server_restarted": false,
+    "previous_profile": "mmc",
+    "backup": "/opt/minecraft/updates/combo-kb-20261214/knockback-before.yml"
+  }
+}

@@ -125,6 +125,7 @@ final class Integrations {
             body.addProperty("duration_seconds", (int) Math.max(0, ((t.finishedAt > 0 ? t.finishedAt : System.currentTimeMillis()) - t.startedAt) / 1000L));
             body.addProperty("ranked", t.ranked);
             body.addProperty("played_at", java.time.Instant.ofEpochMilli(t.finishedAt > 0 ? t.finishedAt : System.currentTimeMillis()).toString());
+            StatsBridge.duel(body);
             if (outbox.offer(body)) it.remove();
             else plugin.getLogger().severe("Не удалось сохранить итог дуэли; запись остаётся в памяти для повторной попытки");
         }

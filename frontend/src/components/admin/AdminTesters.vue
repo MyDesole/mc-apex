@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import AdminTesterFeedback from './AdminTesterFeedback.vue'
 import AdminTierTestHistory from './AdminTierTestHistory.vue'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
@@ -18,6 +19,7 @@ const can = (permission) => !auth.user?.staff_access || auth.user.staff_access.o
 const TABS = computed(() => [
     ['history', 'История тестов', can('testers')],
     ['testers', 'Тестеры', can('tester-roster')],
+    ['feedback', 'Отзывы', can('tester-roster')],
     ['payouts', 'Выплаты', can('tester-payouts')],
     ['economy', 'Экономика', can('tester-rates')],
     ['calendar', 'Календарь', can('tester-calendar')],
@@ -151,7 +153,7 @@ async function load() {
     error.value = ''
 
     try {
-        if (tab.value === 'history') return
+        if (['history', 'feedback'].includes(tab.value)) return
 
         if (tab.value === 'testers') {
             testers.value = (await testerCabinetApi.adminTesters()).testers ?? []
@@ -297,6 +299,7 @@ onMounted(load)
         <p v-if="loading" class="at-hint">Загрузка…</p>
 
         <AdminTierTestHistory v-else-if="tab === 'history'" />
+        <AdminTesterFeedback v-else-if="tab === 'feedback'" />
 
         <!-- ================= Тестеры ================= -->
         <template v-else-if="tab === 'testers'">
@@ -317,6 +320,7 @@ onMounted(load)
                     <div class="at-tester__stats">
                         <span><b>{{ tester.completed }}</b><small>тестов</small></span>
                         <span><b>{{ tester.avg_score || '—' }}</b><small>средний балл</small></span>
+                        <span><b>{{ tester.feedback_rating == null ? '—' : `${tester.feedback_rating} / 5` }}</b><small>оценка · {{ tester.feedback_count ?? 0 }} отзывов</small></span>
                         <span><b>{{ tester.cancelled }}</b><small>отмен</small></span>
                         <span v-if="tester.earned_rub !== null"><b>{{ tester.earned_rub }} ₽</b><small>заработал</small></span>
                         <span v-if="tester.paid_rub !== null"><b>{{ tester.paid_rub }} ₽</b><small>выплачено</small></span>

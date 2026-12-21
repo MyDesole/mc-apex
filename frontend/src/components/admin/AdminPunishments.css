@@ -1,0 +1,33 @@
+.punish-admin {
+  display: grid;
+  gap: 16px;
+  padding: clamp(14px, 3vw, 24px);
+}
+
+.punish-admin h2,
+.punish-admin h3,
+.punish-admin p { margin: 0; }
+
+.punish-admin__form,
+.punish-admin__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+
+.punish-admin label { display: grid; flex: 1 1 150px; gap: 5px; font-size: 13px; }
+.punish-admin label > * { box-sizing: border-box; width: 100%; }
+.punish-admin .punish-admin__full { flex-basis: 100%; }
+.punish-admin textarea { resize: vertical; }
+.punish-admin__error { color: var(--danger); }
+.punish-admin__list { list-style: none; margin: 0; padding: 0; }
+
+.punish-admin__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.punish-admin__list li > div { flex: 1 1 200px; min-width: 0; }
+.punish-admin__list small { color: var(--text-dim); }

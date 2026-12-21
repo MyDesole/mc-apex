@@ -1,4 +1,5 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PlayerCard from '@/components/players/PlayerCard.vue'
@@ -52,6 +53,7 @@ const clanMember = computed(() => user.value?.clan_member ?? null)
 const isStaff = computed(() => Boolean(user.value?.is_unranked))
 const isMe = computed(() => Boolean(user.value && auth.user?.id === user.value.id))
 const ownPreview = computed(() => route.query.preview === '1')
+const showOwnerControls = computed(() => isMe.value && !ownPreview.value)
 const redirectToOwnProfile = computed(() => isMe.value && !ownPreview.value)
 watch(redirectToOwnProfile, (redirect) => {
   if (redirect) router.replace({ name: 'profile' })
@@ -158,7 +160,7 @@ watch(
     >
       <!-- Части страницы для конструктора профиля -->
       <template #block="{ block }">
-        <PlayerShowcase v-if="block.type === 'showcase'" :user="user" :rank="rank" :is-me="isMe" />
+        <PlayerShowcase v-if="block.type === 'showcase'" :user="user" :rank="rank" :is-me="showOwnerControls" />
         <ClanBadge v-else-if="block.type === 'clan'" :clan-member="clanMember" />
         <template v-else-if="isStaff">
           <p class="builder-staff">Персонал не участвует в рейтинге.</p>
@@ -203,7 +205,7 @@ watch(
       <PlayerShowcase
           :user="user"
           :rank="rank"
-          :is-me="isMe"
+          :is-me="showOwnerControls"
       />
 
       <aside class="profile-facts">
@@ -241,6 +243,7 @@ watch(
           :rank="bridge.rank"
       />
     </div>
+    <FeedList :user-id="user.id" heading="Публикации игрока" />
   </div>
 </template>
 

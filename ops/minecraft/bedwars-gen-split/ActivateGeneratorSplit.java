@@ -53,13 +53,19 @@ public final class ActivateGeneratorSplit {
         }
         try (ZipFile jar = new ZipFile(candidate.toFile())) {
             byte[] updatedGenerator = readClass(jar, "OreGenerator");
+            byte[] updatedHook = readClass(jar, "GeneratorSplit");
+            Class<?> hook;
             try {
-                Class.forName(ARENA_PACKAGE + "GeneratorSplit", false, loader);
+                hook = Class.forName(ARENA_PACKAGE + "GeneratorSplit", false, loader);
             } catch (ClassNotFoundException absent) {
-                byte[] hook = readClass(jar, "GeneratorSplit");
-                MethodHandles.privateLookupIn(generator, MethodHandles.lookup()).defineClass(hook);
+                MethodHandles.privateLookupIn(generator, MethodHandles.lookup()).defineClass(updatedHook);
+                instrumentation.redefineClasses(new ClassDefinition(generator, updatedGenerator));
+                return;
             }
-            instrumentation.redefineClasses(new ClassDefinition(generator, updatedGenerator));
+            instrumentation.redefineClasses(
+                    new ClassDefinition(generator, updatedGenerator),
+                    new ClassDefinition(hook, updatedHook)
+            );
         }
     }
 

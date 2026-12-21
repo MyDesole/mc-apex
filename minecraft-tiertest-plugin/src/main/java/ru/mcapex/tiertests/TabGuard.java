@@ -30,6 +30,7 @@ final class TabGuard implements Listener {
     private Method pause;
     private Method resume;
     private boolean ready;
+    private long lastWarning;
 
     TabGuard(ApexTierTests plugin) {
         this.plugin = plugin;
@@ -46,12 +47,16 @@ final class TabGuard implements Listener {
     }
 
     private boolean bind() {
-        if (ready) return true;
         try {
             Class<?> api = Class.forName("me.neznamy.tab.api.TabAPI");
             Object instance = api.getMethod("getInstance").invoke(null);
-            nameTags = api.getMethod("getNameTagManager").invoke(instance);
-            if (nameTags == null) return false;
+            Object currentNameTags = api.getMethod("getNameTagManager").invoke(instance);
+            if (currentNameTags == null) { ready = false; return false; }
+            if (ready && this.api == instance && nameTags == currentNameTags) return true;
+            // /tab reload replaces feature managers and resets their player state.
+            // Do not call pause/resume on the disabled manager or reuse its paused set.
+            nameTags = currentNameTags;
+            paused.clear();
             Class<?> tabPlayer = Class.forName("me.neznamy.tab.api.TabPlayer");
             // методы берём у интерфейса: класс реализации закрыт для чужих плагинов
             Class<?> manager = Class.forName("me.neznamy.tab.api.nametag.NameTagManager");
@@ -62,6 +67,7 @@ final class TabGuard implements Listener {
             ready = true;
             return true;
         } catch (Throwable t) {
+            ready = false;
             return false;
         }
     }
@@ -86,7 +92,13 @@ final class TabGuard implements Listener {
                     paused.remove(p.getUniqueId());
                 }
             } catch (Throwable t) {
-                plugin.getLogger().warning("TabGuard: " + t);
+                ready = false;
+                if (System.currentTimeMillis() - lastWarning > 60000) {
+                    Throwable reason = t instanceof java.lang.reflect.InvocationTargetException
+                            ? ((java.lang.reflect.InvocationTargetException) t).getTargetException() : t;
+                    plugin.getLogger().warning("TabGuard: " + reason.getClass().getSimpleName() + "; rebinding TAB manager.");
+                    lastWarning = System.currentTimeMillis();
+                }
                 return;
             }
         }

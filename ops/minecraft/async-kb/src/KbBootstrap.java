@@ -1,0 +1,2 @@
+import java.io.*;import java.net.*;import java.lang.instrument.Instrumentation;import org.bukkit.Bukkit;
+public class KbBootstrap {public static void agentmain(String directory,Instrumentation instrumentation)throws Exception {ClassLoader parent=Bukkit.getPluginManager().getPlugin("ApexPvpAudit").getClass().getClassLoader();URLClassLoader loader=new URLClassLoader(new URL[]{new File(directory,"audit.jar").toURI().toURL()},parent);Class.forName("KbAudit",true,loader).getMethod("agentmain",String.class,Instrumentation.class).invoke(null,directory,instrumentation);}}

@@ -4,6 +4,7 @@ namespace App\Domains\Minecraft\Services;
 
 use App\Domains\Minecraft\Models\MinecraftGrant;
 use App\Domains\Users\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,14 +38,12 @@ class ServerPrefixService
         'c' => [255, 85, 85], 'd' => [255, 85, 255], 'e' => [255, 255, 85], 'f' => [255, 255, 255],
     ];
 
-    public function __construct(private readonly ModPlayerService $players)
-    {
-    }
+    public function __construct(private readonly ModPlayerService $players) {}
 
     /**
      * Две строки для игрока: полный префикс и короткий для ника над головой.
      *
-     * @return array{prefix: string, tag: string}|null  null, если показывать нечего
+     * @return array{prefix: string, tag: string}|null null, если показывать нечего
      */
     public function compose(User $user): ?array
     {
@@ -84,7 +83,7 @@ class ServerPrefixService
             }
         }
 
-        return ['prefix' => implode(' ', $full) . ' &r', 'tag' => $tag];
+        return ['prefix' => implode(' ', $full).' &r', 'tag' => $tag];
     }
 
     /**
@@ -100,9 +99,11 @@ class ServerPrefixService
         $state = DB::table('server_prefix_state')->get()->keyBy('user_id');
 
         User::query()
-            ->whereNotNull('minecraft_username')
-            ->where('is_banned', false)
-            ->orWhereIn('id', $state->keys())
+            ->where(function (Builder $query) use ($state): void {
+                $query->where(function (Builder $query): void {
+                    $query->whereNotNull('minecraft_username')->where('is_banned', false);
+                })->orWhereIn('id', $state->keys());
+            })
             ->chunkById(200, function ($users) use ($state, &$changed) {
                 foreach ($users as $user) {
                     $changed += $this->syncOne($user, $state->get($user->id)) ? 1 : 0;
@@ -192,8 +193,8 @@ class ServerPrefixService
     private function setCommands(string $nick, string $prefix, string $tag): array
     {
         return [
-            "lp user {$nick} meta setprefix " . self::PRIORITY . " \"{$prefix}\"",
-            "lp user {$nick} meta setsuffix " . self::PRIORITY . " \"{$tag}\"",
+            "lp user {$nick} meta setprefix ".self::PRIORITY." \"{$prefix}\"",
+            "lp user {$nick} meta setsuffix ".self::PRIORITY." \"{$tag}\"",
         ];
     }
 
@@ -201,8 +202,8 @@ class ServerPrefixService
     private function clearCommands(string $nick): array
     {
         return [
-            "lp user {$nick} meta removeprefix " . self::PRIORITY,
-            "lp user {$nick} meta removesuffix " . self::PRIORITY,
+            "lp user {$nick} meta removeprefix ".self::PRIORITY,
+            "lp user {$nick} meta removesuffix ".self::PRIORITY,
         ];
     }
 

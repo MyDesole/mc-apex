@@ -1,4 +1,5 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
 import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref } from 'vue'
@@ -101,6 +102,7 @@ const tabs = computed(() => {
     { id: 'forum', label: 'Форум' },
     { id: 'resources', label: 'Ресурсы' },
     { id: 'members', label: 'Участники' },
+    { id: 'posts', label: 'Публикации' },
     { id: 'news', label: 'Новости' },
     { id: 'wars', label: 'Войны', highlight: (data.value?.stats?.wars_active || 0) > 0 },
     { id: 'treasury', label: 'Казна' },
@@ -641,10 +643,6 @@ onMounted(load)
             </h2>
           </div>
 
-          <div class="content-status">
-            <span class="content-status-dot"></span>
-            Онлайн
-          </div>
         </div>
 
         <div class="content-body">
@@ -665,6 +663,7 @@ onMounted(load)
 
             />
 
+            <FeedList v-else-if="tab === 'posts'" :clan-id="clan.id" heading="Публикации клана" />
             <ClanNewsTab
                 v-else-if="tab === 'news'"
                 :permissions="permissions"

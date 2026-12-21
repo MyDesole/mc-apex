@@ -97,7 +97,9 @@ case "${1:-}" in
   ls)
     P=$(resolve "${2:-}") || fail "bad-path"
     [ -d "$P" ] || fail "not-found"
-    find "$P" -mindepth 1 -maxdepth 1 -printf '%y\t%s\t%TY-%Tm-%Td %TH:%TM\t%f\n' 2>/dev/null | sort -t$'\t' -k1,1r -k4,4f | head -2000
+    # The SSH login directory may be inaccessible after switching users.
+    cd -- "$P" || fail "bad-path"
+    find . -mindepth 1 -maxdepth 1 -printf '%y\t%s\t%TY-%Tm-%Td %TH:%TM\t%f\n' 2>/dev/null | sort -t$'\t' -k1,1r -k4,4f | sed -n '1,2000p'
     ;;
   cat)
     P=$(resolve "${2:-}") || fail "bad-path"

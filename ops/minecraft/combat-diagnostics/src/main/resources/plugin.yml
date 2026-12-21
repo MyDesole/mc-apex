@@ -1,0 +1,13 @@
+name: ApexCombatDiagnostics
+version: 1.0.0
+main: ru.mcapex.diagnostics.CombatDiagnostics
+depend: [ProtocolLib]
+softdepend: [Alley, BedWars1058, ApexPvpAudit, spark]
+commands:
+  combatdiag:
+    description: Диагностика спорных ударов и зависаний
+    usage: /combatdiag status | last <ник> | mark <метка> | profile | pause | resume
+    permission: apex.diagnostics.admin
+permissions:
+  apex.diagnostics.admin:
+    default: op

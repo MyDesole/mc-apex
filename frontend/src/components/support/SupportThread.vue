@@ -12,7 +12,10 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['send', 'close'])
+const emit = defineEmits(['send', 'close', 'rate'])
+const ratings = ['Ужасно', 'Плохо', 'Удовлетворительно', 'Хорошо', 'Отлично']
+const rating = ref(null)
+watch(() => props.ticket.id, () => { rating.value = null })
 
 const draft = ref('')
 const list = ref(null)
@@ -51,9 +54,34 @@ watch(() => props.ticket?.messages?.length, async () => {
           <b>{{ m.is_staff ? (staff ? m.user?.username : 'Поддержка APEX') : m.user?.username }}</b>
           <small>{{ formatMessageTime(m.created_at) }}</small>
         </div>
-        <p class="thread__body">{{ m.body }}</p>
+        <p v-if="m.body" class="thread__body">{{ m.body }}</p>
+        <ul v-if="m.attachments?.length" class="thread__attachments">
+          <li v-for="attachment in m.attachments" :key="attachment.url">
+            <a :href="attachment.url">{{ attachment.name }}</a>
+          </li>
+        </ul>
       </div>
     </div>
+
+    <p v-if="ticket.rating != null" class="thread__rating">
+      Оценка поддержки: <strong>{{ ticket.rating }} из 5</strong>
+    </p>
+    <form
+        v-else-if="!staff && ticket.status === 'closed'"
+        class="thread__rating"
+        @submit.prevent="emit('rate', rating)"
+    >
+      <label class="thread__rating-label">
+        Оцените работу поддержки
+        <select v-model="rating" :disabled="busy" required>
+          <option :value="null" disabled>Выберите оценку</option>
+          <option v-for="(label, index) in ratings" :key="label" :value="index + 1">
+            {{ index + 1 }} — {{ label }}
+          </option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-secondary" :disabled="busy || rating === null">Оценить</button>
+    </form>
 
     <form class="thread__form" @submit.prevent="send">
       <textarea
@@ -124,6 +152,32 @@ watch(() => props.ticket?.messages?.length, async () => {
   margin: 4px 0 0;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.thread__attachments {
+  margin: 4px 0 0;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.thread__rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.thread__rating-label {
+  display: grid;
+  gap: 4px;
+}
+
+.thread__rating select {
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color-scheme: dark;
 }
 
 .thread__form {

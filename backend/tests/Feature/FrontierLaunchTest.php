@@ -19,7 +19,7 @@ class FrontierLaunchTest extends TestCase
 
     public function test_launch_impression_is_once_per_account_only_during_opening_day_in_moscow(): void
     {
-        config(['frontier.start_date' => '2026-12-07']);
+        config(['frontier.enabled' => true, 'frontier.start_date' => '2026-12-07']);
         $route = '/api/frontier/launch-impression';
         $first = User::factory()->create();
         $second = User::factory()->create();

@@ -4,8 +4,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.logging.Logger;
 
@@ -103,7 +101,6 @@ final class FbPerks {
         }
         data.set(root(u) + ".favorites", list);
         dirty = true;
-        flush(); // Acknowledged favorite must survive a restart before the next periodic flush.
         return true;
     }
 
@@ -137,6 +134,13 @@ final class FbPerks {
         return true;
     }
 
+    synchronized void forgetReplay(UUID owner, String id) {
+        List<String> favorites = favorites(owner);
+        if (favorites.remove(id)) data.set(root(owner) + ".favorites", favorites);
+        data.set("private-replays." + id, null);
+        dirty = true;
+    }
+
     synchronized void history(UUID u, int rank, Map<String, Object> entry) {
         List<Map<?, ?>> list = new ArrayList<Map<?, ?>>(data.getMapList(root(u) + ".history"));
         list.add(0, new LinkedHashMap<String, Object>(entry));
@@ -146,14 +150,21 @@ final class FbPerks {
     }
     synchronized List<Map<?, ?>> history(UUID u) { return new ArrayList<Map<?, ?>>(data.getMapList(root(u) + ".history")); }
 
-    synchronized void flush() {
-        if (!dirty) return;
-        try {
-            File temp = new File(file.getParentFile(), file.getName() + ".tmp");
-            data.save(temp);
-            try { Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-            catch (java.nio.file.AtomicMoveNotSupportedException e) { Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+    // Runtime saves are serialized by FastBridge's writer, including private replay metadata.
+    boolean flush() {
+        YamlConfiguration snapshot;
+        synchronized (this) {
+            if (!dirty) return true;
+            snapshot = FbYamlSave.snapshot(data);
             dirty = false;
-        } catch (IOException e) { log.warning("FastBridge: profiles not saved: " + e); }
+        }
+        try {
+            FbYamlSave.write(snapshot, file);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            synchronized (this) { dirty = true; }
+            log.warning("FastBridge: profiles not saved: " + e);
+            return false;
+        }
     }
 }

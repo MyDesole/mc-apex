@@ -136,7 +136,7 @@ final class Session {
         state = State.DONE;
         if (task != null) task.cancel();
         plugin.sessionDone(this);
-        both("&6Тир-тест " + how + ". Итог: &f" + subjectNick + " " + subjectWins + " : " + testerWins + " тестер&6, ничьих " + draws + ".");
+        both("&dТир-тест " + how + ". Итог: &f" + subjectNick + " " + subjectWins + " : " + testerWins + " тестер&d, ничьих " + draws + ".");
         final JsonObject body = new JsonObject();
         body.addProperty("tester", plugin.nameOf(tester));
         body.addProperty("subject_wins", subjectWins);

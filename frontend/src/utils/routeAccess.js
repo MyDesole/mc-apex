@@ -5,6 +5,7 @@ export function canAccessRoles(role, roles) {
 export function canAccessStaff(user, roles, panel = false, permissions = []) {
   const access = user?.staff_access
   if (!access) return canAccessRoles(user?.role, roles)
+  if (panel && ['helper', 'screensharer'].includes(user?.role)) return true
   if (panel) return access.owner || (access.panel ?? access.permissions.length > 0)
   if (permissions.length) return access.owner || permissions.some((permission) => access.permissions.includes(permission))
   return !roles || (access.owner && roles.includes('admin')) ||

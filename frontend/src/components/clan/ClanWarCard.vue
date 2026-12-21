@@ -24,7 +24,7 @@ const props = defineProps({
  * Действия, которые меняют список войн, выполняет родитель: карточка
  * только сообщает о намерении. Так у неё нет своей копии состояния.
  */
-const emit = defineEmits(['open-result', 'accept', 'decline', 'call'])
+const emit = defineEmits(['accept', 'decline', 'call'])
 
 // Шаблон отмечал «вы» среди участников через auth, но стор не был подключён
 const auth = useAuthStore()
@@ -49,10 +49,6 @@ const {
   joinWar,
   leaveWar,
 } = useClanWar(() => props.clan.id, () => props.onChanged())
-
-function openResult() {
-  emit('open-result', props.war)
-}
 
 function accept() {
   emit('accept', props.war)
@@ -389,7 +385,7 @@ function formatDate(value) {
                 :class="{ 'fighter--you': participant.user_id === auth.user?.id }"
             >
               <PlayerHead :user="participant.user || {}" :size="30" />
-              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}</span>
+              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}<small v-if="participant.is_guest"> · гость</small></span>
               <span v-if="participant.user_id === auth.user?.id" class="fighter__you">вы</span>
             </RouterLink>
 
@@ -415,7 +411,7 @@ function formatDate(value) {
                 class="fighter fighter--link"
             >
               <PlayerHead :user="participant.user || {}" :size="30" />
-              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}</span>
+              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}<small v-if="participant.is_guest"> · гость</small></span>
             </RouterLink>
 
             <div v-if="!enemyParticipants(war).length" class="fighter fighter--empty">
@@ -475,27 +471,6 @@ function formatDate(value) {
             {{ processing === `leave-${war.id}` ? 'Выходим…' : 'Отказаться от участия' }}
           </button>
 
-          <button
-              v-if="permissions.wars && war.status === 'accepted'"
-              class="roster-button roster-button--result"
-              @click="openResult"
-          >
-            <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-
-            Внести результат
-          </button>
         </div>
       </div>
 

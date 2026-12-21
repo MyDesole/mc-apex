@@ -32,7 +32,7 @@ api:
 
 auth:
   # Сколько секунд даётся на привязку или ввод пароля, потом кик
-  timeout-seconds: 120
+  timeout-seconds: 300
 
   # Прятать неавторизованных от остальных игроков
   hide-unauthenticated: true
@@ -49,7 +49,7 @@ auth:
   remind-seconds: 10
 
   # Сколько минут помнить удачный вход. 0 — спрашивать пароль всегда
-  session-minutes: 30
+  session-minutes: 7200
 
   # Пропускать без пароля только с того же IP: зашёл с другого — спросим снова
   session-bind-ip: true

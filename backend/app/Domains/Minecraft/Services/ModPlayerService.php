@@ -41,14 +41,12 @@ class ModPlayerService
         'block_placing' => 'Блоки', 'rotka' => 'Ротка', 'movement' => 'Движение', 'aim' => 'Аим', 'game_sense' => 'Чутьё',
     ];
 
-    public function __construct(private readonly BridgeService $bridge)
-    {
-    }
+    public function __construct(private readonly BridgeService $bridge) {}
 
     /** Полная карточка по нику из Minecraft или нику на сайте. */
     public function player(string $query): ?array
     {
-        $key = 'mod:player:' . mb_strtolower($query);
+        $key = 'mod:player:'.mb_strtolower($query);
 
         return Cache::remember($key, self::CACHE_TTL, function () use ($query) {
             $user = $this->find($query);
@@ -68,7 +66,7 @@ class ModPlayerService
         $missing = [];
 
         foreach ($nicks as $nick) {
-            $cached = Cache::get('mod:tier:' . mb_strtolower($nick));
+            $cached = Cache::get('mod:tier:'.mb_strtolower($nick));
             if ($cached === null) {
                 $missing[] = $nick;
             } elseif ($cached !== false) {
@@ -87,14 +85,14 @@ class ModPlayerService
             foreach ($users as $user) {
                 $short = $this->short($user);
                 $found[mb_strtolower((string) $user->minecraft_username)] = true;
-                Cache::put('mod:tier:' . mb_strtolower((string) $user->minecraft_username), $short, self::CACHE_TTL);
+                Cache::put('mod:tier:'.mb_strtolower((string) $user->minecraft_username), $short, self::CACHE_TTL);
                 $result[] = $short;
             }
 
             // Отрицательный ответ тоже кэшируем, чтобы не долбить базу никами без аккаунта
             foreach ($lower as $name) {
                 if (! isset($found[$name])) {
-                    Cache::put('mod:tier:' . $name, false, self::CACHE_TTL);
+                    Cache::put('mod:tier:'.$name, false, self::CACHE_TTL);
                 }
             }
         }
@@ -147,7 +145,7 @@ class ModPlayerService
         ];
     }
 
-    private function full(User $user): array
+    public function full(User $user): array
     {
         $data = [
             'username' => $user->username,
@@ -156,7 +154,7 @@ class ModPlayerService
             'tier_score' => (float) $user->tier_score,
             'tier_color' => $user->publicTier() ? (self::TIER_COLORS[$user->publicTier()] ?? self::DEFAULT_COLOR) : null,
             'badge' => $this->badge($user),
-            'profile_url' => rtrim((string) config('app.frontend_url'), '/') . '/players/' . $user->id,
+            'profile_url' => rtrim((string) config('app.frontend_url'), '/').'/players/'.$user->id,
             'visible' => ($user->profile_visibility ?? 'public') === 'public',
         ];
 

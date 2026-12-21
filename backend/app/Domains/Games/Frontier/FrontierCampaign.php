@@ -26,6 +26,10 @@ final class FrontierCampaign
 
     public function run(?User $viewer = null, ?array $action = null): array
     {
+        if (! config('frontier.enabled')) {
+            return [];
+        }
+
         $now = CarbonImmutable::now('Europe/Moscow');
         $start = CarbonImmutable::parse(config('frontier.start_date'), 'Europe/Moscow')->startOfDay();
         $days = max(0, (int) $start->diffInDays($now->startOfDay(), false));
@@ -35,7 +39,7 @@ final class FrontierCampaign
         return DB::transaction(function () use ($viewer, $action, $now, $start, $days, $elapsed, $upcoming) {
             $campaign = DB::table('frontier_campaigns')->where('id', 1)->lockForUpdate()->first();
             $previous = $campaign->state ? json_decode($campaign->state, true, flags: JSON_THROW_ON_ERROR) : null;
-            if (! $viewer && ($upcoming || ($previous && $previous['week'] * 7 + $previous['day'] + (int) $previous['finished'] >= $elapsed
+            if (! $viewer && ($upcoming || ($previous && $elapsed <= $previous['week'] * 7 + $previous['day'] + (int) $previous['finished']
                 && ($previous['week'] === 1 || $days < 7)))) {
                 return [];
             }

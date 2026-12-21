@@ -4,6 +4,7 @@ namespace App\Domains\Chat\Services;
 
 use App\Domains\Chat\Models\Message;
 use App\Domains\Clan\Models\Clan;
+use App\Domains\Feed\Models\FeedPost;
 use App\Domains\Players\Services\PetService;
 use App\Domains\Players\Support\PetTraits;
 use App\Domains\Shop\Models\ShopItem;
@@ -36,7 +37,7 @@ class ChatCardService
     public function attach(Collection $messages, ?User $viewer): void
     {
         $refsByMessage = [];
-        $wanted = ['player' => [], 'pet' => [], 'clan' => [], 'lot' => []];
+        $wanted = ['player' => [], 'pet' => [], 'clan' => [], 'lot' => [], 'post' => []];
 
         foreach ($messages as $message) {
             $refsByMessage[$message->id] = $message->kind === Message::KIND_TEXT ? $this->parse((string) $message->body) : [];
@@ -83,7 +84,7 @@ class ChatCardService
      */
     public function parse(string $body): array
     {
-        if ($body === '' || ! preg_match_all('~(?:https?://([a-z0-9.\-]+)(?::\d+)?)?(/(?:players|user|clans?|auction)[^\s<>"\']*)~iu', $body, $matches, PREG_SET_ORDER)) {
+        if ($body === '' || ! preg_match_all('~(?:https?://([a-z0-9.\-]+)(?::\d+)?)?(/(?:players|user|clans?|auction|feed)[^\s<>"\']*)~iu', $body, $matches, PREG_SET_ORDER)) {
             return [];
         }
 
@@ -100,7 +101,7 @@ class ChatCardService
             }
 
             // Путь без домена считаем ссылкой, только если он стоит отдельным словом
-            if ($host === '' && ! preg_match('~(?:^|\s)' . preg_quote($match[2], '~') . '~u', $body)) {
+            if ($host === '' && ! preg_match('~(?:^|\s)'.preg_quote($match[2], '~').'~u', $body)) {
                 continue;
             }
 
@@ -135,6 +136,9 @@ class ChatCardService
 
     private function refFromPath(string $path): ?array
     {
+        if (preg_match('~^/feed/posts/([1-9][0-9]*)/?$~', $path, $match)) {
+            return ['type' => 'post', 'id' => (int) $match[1]];
+        }
         $parts = parse_url($path);
         $route = rtrim($parts['path'] ?? '', '/');
         parse_str($parts['query'] ?? '', $query);
@@ -269,6 +273,7 @@ class ChatCardService
     private function pathOf(array $ref): string
     {
         return match ($ref['type']) {
+            'post' => "/feed/posts/{$ref['id']}",
             'player' => "/players/{$ref['id']}",
             'pet' => "/players/{$ref['owner_id']}?pet={$ref['id']}",
             'clan' => "/clans/{$ref['id']}",
@@ -294,8 +299,21 @@ class ChatCardService
      */
     private function resolve(array $ids, ?User $viewer): array
     {
-        $result = ['player' => [], 'pet' => [], 'clan' => [], 'lot' => []];
+        $result = ['player' => [], 'pet' => [], 'clan' => [], 'lot' => [], 'post' => []];
 
+        if (! empty($ids['post'])) {
+            FeedPost::visible()->whereIn('id', $ids['post'])
+                ->with(['author:id,username,avatar', 'clan:id,name,tag,avatar', 'original' => fn ($q) => $q->visible()])
+                ->get()->each(function ($post) use (&$result) {
+                    $source = $post->is_repost ? $post->original : $post;
+                    $result['post'][$post->id] = [
+                        'type' => 'post', 'id' => $post->id,
+                        'title' => $post->clan ? '['.$post->clan->tag.'] '.$post->clan->name : $post->author->username,
+                        'excerpt' => mb_substr($post->body ?: ($source?->body ?: ($source ? 'Публикация с вложением' : 'Оригинальная запись удалена')), 0, 180),
+                        'image_url' => $source && str_starts_with($source->attachment_mime ?? '', 'image/') ? '/api/feed/posts/'.$source->id.'/attachment' : null,
+                    ];
+                });
+        }
         if ($ids['player']) {
             User::whereIn('id', $ids['player'])
                 ->get(['id', 'username', 'avatar', 'tier', 'bridge_primary', 'bridge_rank_id', 'profile_mode', 'name_effect', 'profile_title', 'name_icon', 'is_verified'])

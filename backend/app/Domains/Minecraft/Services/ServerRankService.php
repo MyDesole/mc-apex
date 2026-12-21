@@ -5,6 +5,7 @@ namespace App\Domains\Minecraft\Services;
 use App\Domains\Minecraft\Models\MinecraftGrant;
 use App\Domains\Users\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -32,13 +33,18 @@ class ServerRankService
         'legend' => ['name' => 'LEGEND', 'kind' => 'donate', 'group' => 'legend', 'weight' => 50, 'prefix' => '&5&lʟᴇɢ&d&lᴇɴᴅ', 'compact' => '&5ʟᴇɢ&dᴇɴᴅ', 'about' => 'Редкий статус'],
 
         // Персонал: тестер, медиа, модератор и админ следуют за ролью на сайте
+        'builder' => ['name' => 'Builder', 'kind' => 'staff', 'group' => 'builder', 'weight' => 55, 'prefix' => '&b&lʙᴜɪʟᴅᴇʀ', 'compact' => '&bʙᴜɪʟᴅᴇʀ', 'about' => 'Билдер с правами Legend', 'parent' => 'legend', 'permission' => 'apex.lobby.fly'],
         'tester' => ['name' => 'Тестер', 'kind' => 'staff', 'group' => 'tester', 'weight' => 60, 'prefix' => '&e&lᴛᴇꜱᴛᴇʀ', 'compact' => '&eᴛᴇꜱᴛᴇʀ', 'about' => 'Выдаётся роли «Тестер»', 'role' => 'tester'],
         'media' => ['name' => 'Медиа', 'kind' => 'staff', 'group' => 'media', 'weight' => 65, 'prefix' => '&5&lᴍᴇᴅɪᴀ', 'compact' => '&5ᴍᴇᴅɪᴀ', 'about' => 'Выдаётся роли «Медийка»', 'role' => 'media'],
         'helper' => ['name' => 'Хелпер', 'kind' => 'staff', 'group' => 'helper', 'weight' => 70, 'prefix' => '&a&lʜᴇʟᴘᴇʀ', 'compact' => '&aʜᴇʟᴘᴇʀ', 'about' => 'Выдаётся роли «Хелпер»', 'role' => 'helper'],
         'moderator' => ['name' => 'Модератор', 'kind' => 'staff', 'group' => 'moderator', 'weight' => 80, 'prefix' => '&9&lᴍᴏᴅᴇʀ', 'compact' => '&9ᴍᴏᴅᴇʀ', 'about' => 'Выдаётся роли «Модератор»', 'role' => 'moderator'],
         'admin' => ['name' => 'Админ', 'kind' => 'staff', 'group' => 'admin', 'weight' => 100, 'prefix' => '&c&lᴀᴅᴍɪɴ', 'compact' => '&cᴀᴅᴍɪɴ', 'about' => 'Выдаётся роли «Администратор»', 'role' => 'admin'],
         'curator' => ['name' => 'Куратор', 'kind' => 'staff', 'group' => 'curator', 'weight' => 120, 'prefix' => '&4&lᴄᴜʀᴀᴛᴏʀ', 'compact' => '&4ᴄᴜʀᴀᴛᴏʀ', 'about' => 'Выдаётся роли «Куратор»', 'role' => 'curator'],
+        'bridge_curator' => ['name' => 'B.Curator', 'kind' => 'staff', 'group' => 'bridge_curator', 'weight' => 125, 'prefix' => '&3&lʙ.ᴄᴜʀᴀᴛᴏʀ', 'compact' => '&3ʙ.ᴄᴜʀᴀᴛᴏʀ', 'about' => 'Куратор бриджа с правами Legend', 'role' => 'bridge_curator', 'parent' => 'legend'],
+        'owner' => ['name' => 'OWNER', 'kind' => 'staff', 'group' => 'apex_owner_label', 'weight' => 130, 'prefix' => '&c&lᴏᴡɴᴇʀ', 'compact' => '&cᴏᴡɴᴇʀ', 'about' => 'Префикс владельца'],
     ];
+
+    private const VERIFIED_RANKS = ['builder', 'bridge_curator'];
 
     /** Срок по умолчанию в днях для быстрых кнопок админки. */
     public const DURATIONS = [7, 30, 90];
@@ -63,7 +69,7 @@ class ServerRankService
             ['source' => $source, 'expires_at' => $expires, 'granted_by' => $by?->id, 'updated_at' => now(), 'created_at' => now()],
         );
 
-        $this->queue($user, [$this->addCommand($def['group'], $days)]);
+        $this->queueRank($user, $rank, $this->addCommand($def['group'], $days));
 
         return $this->state($user);
     }
@@ -79,7 +85,7 @@ class ServerRankService
 
         DB::table('server_rank_grants')->where('user_id', $user->id)->where('rank', $rank)->delete();
 
-        $this->queue($user, ["lp user {player} parent remove {$def['group']}"]);
+        $this->queueRank($user, $rank, "lp user {player} parent remove {$def['group']}");
 
         return $this->state($user);
     }
@@ -130,14 +136,39 @@ class ServerRankService
 
         $commands = [];
 
-        foreach ($this->active($user) as $row) {
-            $days = $row->expires_at ? max(1, (int) ceil(now()->diffInHours($row->expires_at, false) / 24)) : null;
-            $commands[] = $this->addCommand(self::RANKS[$row->rank]['group'], $days);
+        foreach ($this->active($user)->whereNotIn('rank', self::VERIFIED_RANKS) as $row) {
+            $commands[] = $this->deliveryCommand($row);
         }
 
         if ($commands) {
             $this->queue($user, $commands);
         }
+    }
+
+    /** Переносит эти группы только между подтверждёнными игровыми UUID. */
+    public function refreshVerifiedRanks(User $user, bool $remove = false): void
+    {
+        $uuid = $this->verifiedUuid($user);
+        if (! $uuid) {
+            return;
+        }
+
+        $commands = [];
+        foreach ($this->active($user)->whereIn('rank', self::VERIFIED_RANKS) as $row) {
+            $group = self::RANKS[$row->rank]['group'];
+            $commands[] = $remove ? "lp user {player} parent remove {$group}" : $this->deliveryCommand($row);
+        }
+
+        if ($commands) {
+            $this->queue($user, $commands, $uuid);
+        }
+    }
+
+    private function deliveryCommand(object $row): string
+    {
+        $days = $row->expires_at ? max(1, (int) ceil(now()->diffInHours($row->expires_at, false) / 24)) : null;
+
+        return $this->addCommand(self::RANKS[$row->rank]['group'], $days);
     }
 
     /** Ранги игрока и каталог для админки. */
@@ -174,6 +205,13 @@ class ServerRankService
         foreach (self::RANKS as $def) {
             $commands[] = "lp creategroup {$def['group']}";
             $commands[] = "lp group {$def['group']} setweight {$def['weight']}";
+            if (isset($def['parent'])) {
+                $commands[] = "lp group {$def['group']} parent add {$def['parent']}";
+            }
+            if (isset($def['permission'])) {
+                $commands[] = "lp group {$def['group']} permission set {$def['permission']} true";
+            }
+
             $commands[] = "lp group {$def['group']} meta setprefix {$def['weight']} \"{$def['prefix']} &r\"";
         }
 
@@ -202,8 +240,28 @@ class ServerRankService
         return (bool) preg_match('/^[A-Za-z0-9_]{3,16}$/', (string) $user->minecraft_username);
     }
 
+    private function verifiedUuid(User $user): ?string
+    {
+        $uuid = (string) $user->minecraft_uuid;
+
+        return Str::isUuid($uuid) ? $uuid : null;
+    }
+
+    private function queueRank(User $user, string $rank, string $command): void
+    {
+        if (! in_array($rank, self::VERIFIED_RANKS, true)) {
+            $this->queue($user, [$command]);
+
+            return;
+        }
+
+        if ($uuid = $this->verifiedUuid($user)) {
+            $this->queue($user, [$command], $uuid);
+        }
+    }
+
     /** Положить команды в очередь выдачи; без привязанного ника ждём привязки. */
-    private function queue(User $user, array $commands): void
+    private function queue(User $user, array $commands, ?string $target = null): void
     {
         if (! $this->validNick($user)) {
             return;
@@ -215,7 +273,7 @@ class ServerRankService
             'user_id' => $user->id,
             'shop_item_id' => null,
             'minecraft_username' => $nick,
-            'commands' => array_map(fn (string $c) => str_replace('{player}', $nick, $c), $commands),
+            'commands' => array_map(fn (string $c) => str_replace('{player}', $target ?? $nick, $c), $commands),
             'status' => MinecraftGrant::PENDING,
         ]);
     }

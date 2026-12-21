@@ -18,6 +18,7 @@ def readvar(s):
   if not b[0]&128:return value
  raise ValueError('varint')
 camera_packets={}
+title_packets={}
 entity_ids={}
 def decode_var(data,at=0):
  value=0
@@ -47,6 +48,10 @@ def client(name):
    elif playing and data[0]==0:send(s,bytes(data))
    elif playing and data[0]==1:entity_ids[name]=struct.unpack(">i",data[1:5])[0]
    elif playing and data[0]==0x43:camera_packets.setdefault(name,[]).append(decode_var(data,1))
+   elif playing and data[0]==0x45 and data[1] in (0,1):
+    length=decode_var(data,2)
+    start=2+len(varint(length))
+    title_packets.setdefault(name,[]).append((data[1],data[start:start+length].decode('utf-8')))
  except (EOFError,OSError):pass
 log=(ROOT/'test-console.log').open('w')
 java=shutil.which('java')
@@ -66,6 +71,10 @@ try:
    own=entity_ids.get('FBTestOwner')
    assert own is not None and any(n!=own for n in packets),('missing attach camera packet',packets,own)
    assert packets[-1]==own,('camera not reset after cleanup',packets,own)
+   titles=title_packets.get('FBTestOwner',[])
+   assert any(action==0 and "ВЫ ПРОШЛИ" in component for action,component in titles),"missing finish title"
+   assert any(action==1 and " с" in component for action,component in titles),"missing finish time subtitle"
+   print('TITLE_WIRE_PASS finish title and time verified on protocol 47 socket')
    print('CAMERA_WIRE_PASS attach + reset verified on protocol 47 socket:',packets)
    print(next(line for line in text.splitlines() if 'FB_TEST_PASS' in line));break
   if p.poll() is not None:raise RuntimeError('Test server exited early')

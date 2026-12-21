@@ -2,20 +2,30 @@
 
 namespace App\Domains\Clan\Controllers\Api;
 
-use App\Http\Controllers\Controller;
+use App\Domains\Clan\Models\ClanWar;
+use App\Domains\Clan\Services\ClanBoostService;
+use App\Domains\Clan\Services\ClanCoutureService;
+use App\Domains\Clan\Services\ClanFreezeService;
 use App\Domains\Clan\Services\ClanOverviewService;
 use App\Domains\Clan\Services\ClanTreasuryService;
+use App\Domains\Clan\Support\ClanLevel;
+use App\Domains\Clan\Support\ClanStyle;
 use App\Domains\Shop\Services\ShopService;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class MyClanController extends Controller
 {
-    public function thaw(Request $request, \App\Domains\Clan\Services\ClanFreezeService $freeze): JsonResponse
+    public function thaw(Request $request, ClanFreezeService $freeze): JsonResponse
     {
-        $clan=$freeze->thaw($request->user(),$request->user()->clanMember->clan_id);
-        return response()->json(['clan'=>$clan,'message'=>'Клан разморожен. Отметьтесь в течение недели.']);
+        $clan = $freeze->thaw($request->user(), $request->user()->clanMember->clan_id);
+
+        return response()->json(['clan' => $clan, 'message' => 'Клан разморожен. Отметьтесь в течение недели.']);
     }
 
     /**
@@ -25,11 +35,11 @@ class MyClanController extends Controller
     {
         $membership = $request->user()->clanMember;
 
-        if (!$membership) {
+        if (! $membership) {
             return response()->json(['clan' => null]);
         }
 
-        app(\App\Domains\Clan\Services\ClanFreezeService::class)->freezeDue($membership->clan_id);
+        app(ClanFreezeService::class)->freezeDue($membership->clan_id);
         $clan = $membership->clan()->withCount('members')->first();
 
         return response()->json([
@@ -46,12 +56,15 @@ class MyClanController extends Controller
                 'edit_clan' => $membership->role === 'leader',
             ],
             'stats' => [
-                'members' => $clan->members()->count(),
+                'members' => $clan->members_count,
+                'power' => (int) $clan->power,
+                'wins' => (int) $clan->wins,
+                'losses' => (int) $clan->losses,
                 'applications' => $clan->applications()->count(),
                 // Группировка обязательна: без неё AND/OR давал
                 // «challenger = X OR (opponent = X AND status IN ...)»
                 // и активными считались все войны, где клан — challenger.
-                'wars_active' => \App\Domains\Clan\Models\ClanWar::whereIn('status', ['pending', 'accepted'])
+                'wars_active' => ClanWar::whereIn('status', ['pending', 'accepted'])
                     ->where(function ($q) use ($clan) {
                         $q->where('challenger_clan_id', $clan->id)
                             ->orWhere('opponent_clan_id', $clan->id);
@@ -99,7 +112,7 @@ class MyClanController extends Controller
     public function updateMotd(Request $request, ClanOverviewService $overview): JsonResponse
     {
         $data = $request->validate([
-            'text' => ['nullable', 'string', 'max:' . ClanOverviewService::MOTD_MAX],
+            'text' => ['nullable', 'string', 'max:'.ClanOverviewService::MOTD_MAX],
         ]);
 
         return response()->json([
@@ -125,13 +138,13 @@ class MyClanController extends Controller
     public function style(Request $request): JsonResponse
     {
         $clan = $request->user()->clanMember->clan;
-        $level = (int) (\App\Domains\Clan\Support\ClanLevel::sync($clan)->level ?: 1);
+        $level = (int) (ClanLevel::sync($clan)->level ?: 1);
 
         return response()->json([
             'level' => $level,
-            'current' => \App\Domains\Clan\Support\ClanStyle::payload($clan),
-            'catalog' => \App\Domains\Clan\Support\ClanStyle::catalog($level),
-            'premium' => \App\Domains\Clan\Services\ClanCoutureService::catalog($clan),
+            'current' => ClanStyle::payload($clan),
+            'catalog' => ClanStyle::catalog($level),
+            'premium' => ClanCoutureService::catalog($clan),
             'balance' => (int) $request->user()->apex_coins,
         ]);
     }
@@ -145,21 +158,21 @@ class MyClanController extends Controller
         $clan = $membership->clan;
 
         $data = $request->validate([
-            'motto' => ['nullable', 'string', 'max:' . \App\Domains\Clan\Support\ClanStyle::MOTTO_MAX],
-            'emblem' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Domains\Clan\Support\ClanStyle::EMBLEMS))],
-            'theme' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Domains\Clan\Support\ClanStyle::THEMES))],
+            'motto' => ['nullable', 'string', 'max:'.ClanStyle::MOTTO_MAX],
+            'emblem' => ['nullable', 'string', Rule::in(array_keys(ClanStyle::EMBLEMS))],
+            'theme' => ['nullable', 'string', Rule::in(array_keys(ClanStyle::THEMES))],
             'tag_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'recruit_text' => ['nullable', 'string', 'max:' . \App\Domains\Clan\Support\ClanStyle::RECRUIT_MAX],
+            'recruit_text' => ['nullable', 'string', 'max:'.ClanStyle::RECRUIT_MAX],
             'min_rating' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ], [
             'tag_color.regex' => 'Цвет тега — в формате #RRGGBB.',
         ]);
 
         $level = (int) ($clan->level ?: 1);
-        $locked = \App\Domains\Clan\Support\ClanStyle::locked($data, $level);
+        $locked = ClanStyle::locked($data, $level);
 
         if ($locked) {
-            throw \Illuminate\Validation\ValidationException::withMessages(array_map(fn ($m) => [$m], $locked));
+            throw ValidationException::withMessages(array_map(fn ($m) => [$m], $locked));
         }
 
         $clean = [];
@@ -177,27 +190,36 @@ class MyClanController extends Controller
         $clan->update($clean);
 
         return response()->json([
-            'current' => \App\Domains\Clan\Support\ClanStyle::payload($clan->fresh()),
+            'current' => ClanStyle::payload($clan->fresh()),
         ]);
     }
 
-    public function buyCosmetic(Request $request, \App\Domains\Clan\Services\ClanCoutureService $couture): JsonResponse
+    public function buyCosmetic(Request $request, ClanCoutureService $couture): JsonResponse
     {
-        $data=$request->validate(['item'=>['required','string','max:40']]);
-        try {$clan=$couture->buy($request->user()->clanMember->clan,$request->user(),$data['item']);}
-        catch(\RuntimeException $e){if($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface)throw $e;return response()->json(['message'=>$e->getMessage()],422);}
-        return response()->json(['premium'=>$couture::catalog($clan),'balance'=>(int)$request->user()->fresh()->apex_coins,'current'=>\App\Domains\Clan\Support\ClanStyle::payload($clan)]);
+        $data = $request->validate(['item' => ['required', 'string', 'max:40']]);
+        try {
+            $clan = $couture->buy($request->user()->clanMember->clan, $request->user(), $data['item']);
+        } catch (RuntimeException $e) {
+            if ($e instanceof HttpExceptionInterface) {
+                throw $e;
+            }
+
+return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['premium' => $couture::catalog($clan), 'balance' => (int) $request->user()->fresh()->apex_coins, 'current' => ClanStyle::payload($clan)]);
     }
 
-    public function equipCosmetics(Request $request, \App\Domains\Clan\Services\ClanCoutureService $couture): JsonResponse
+    public function equipCosmetics(Request $request, ClanCoutureService $couture): JsonResponse
     {
-        $data=$request->validate(['equipment'=>['required','array:banner,crest_effect,finish'],'equipment.banner'=>['nullable','string','max:40'],'equipment.crest_effect'=>['nullable','string','max:40'],'equipment.finish'=>['nullable','string','max:40']]);
-        $clan=$couture->equip($request->user()->clanMember->clan,$request->user(),$data['equipment']);
-        return response()->json(['current'=>\App\Domains\Clan\Support\ClanStyle::payload($clan),'premium'=>$couture::catalog($clan)]);
+        $data = $request->validate(['equipment' => ['required', 'array:banner,crest_effect,finish'], 'equipment.banner' => ['nullable', 'string', 'max:40'], 'equipment.crest_effect' => ['nullable', 'string', 'max:40'], 'equipment.finish' => ['nullable', 'string', 'max:40']]);
+        $clan = $couture->equip($request->user()->clanMember->clan, $request->user(), $data['equipment']);
+
+        return response()->json(['current' => ClanStyle::payload($clan), 'premium' => $couture::catalog($clan)]);
     }
 
     /** Бусты за казну: каталог и действующие. */
-    public function boosts(Request $request, \App\Domains\Clan\Services\ClanBoostService $boosts): JsonResponse
+    public function boosts(Request $request, ClanBoostService $boosts): JsonResponse
     {
         $clan = $request->user()->clanMember->clan;
 
@@ -205,7 +227,7 @@ class MyClanController extends Controller
     }
 
     /** Купить буст из казны: только лидер. */
-    public function buyBoost(Request $request, string $boost, \App\Domains\Clan\Services\ClanBoostService $boosts): JsonResponse
+    public function buyBoost(Request $request, string $boost, ClanBoostService $boosts): JsonResponse
     {
         $membership = $request->user()->clanMember;
         abort_unless($membership->role === 'leader', 403, 'Бусты покупает только лидер.');
@@ -245,7 +267,7 @@ class MyClanController extends Controller
     public function donate(Request $request, ClanTreasuryService $treasury): JsonResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'integer', 'min:1', 'max:' . ClanTreasuryService::MAX_DONATION],
+            'amount' => ['required', 'integer', 'min:1', 'max:'.ClanTreasuryService::MAX_DONATION],
         ]);
 
         $user = $request->user();

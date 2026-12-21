@@ -33,7 +33,7 @@ onBeforeUnmount(() => { version++ })
 </script>
 
 <template>
-  <section v-if="data?.visible || isMe" class="donor-showcase" :class="`donor-showcase--${data?.settings?.theme || 'classic'}`">
+  <section v-if="data?.visible || data?.placeholder || isMe" class="donor-showcase" :class="[`donor-showcase--${data?.settings?.theme || 'classic'}`, { 'donor-showcase--placeholder': data?.placeholder }]">
     <header><div><span class="donor-showcase__eyebrow">Личная витрина <b v-if="data?.rank">{{ data.rank }}</b></span><h3>{{ data?.settings?.title || 'Моя игра. Мои достижения.' }}</h3></div><button v-if="isMe && data?.eligible" type="button" @click="edit">Настроить</button></header>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="saved" role="status">Витрина сохранена.</p>
     <p v-if="isMe && data && !data.eligible">Оформление витрины доступно с VIP. Сохранённые настройки останутся у тебя после окончания ранга.</p>
@@ -43,6 +43,7 @@ onBeforeUnmount(() => { version++ })
       <div v-if="data.achievement"><small>Моё достижение</small><strong>{{ data.achievement.name }}</strong></div>
     </div>
     <p v-else-if="isMe && data?.eligible && !editing">Выбери любимый режим, оформление, свой матч и полученный трофей.</p>
+    <p v-else-if="data?.placeholder">Игрок ещё не оформил витрину.</p>
     <form v-if="editing" class="donor-showcase__form" @submit.prevent="save">
       <label>Заголовок<input v-model="draft.title" maxlength="48" placeholder="Моя игра. Мои достижения."></label>
       <label>Любимый режим<select v-model="draft.mode"><option v-for="(label,key) in modes" :key="key" :value="key">{{ label }}</option></select></label>

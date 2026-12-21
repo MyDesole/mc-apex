@@ -31,32 +31,52 @@ public final class ApexAttackReach {
         AxisAlignedBB compensated = compensatedBox(attacker, victim);
         boolean creativeBypass = WindSpigotConfig.creativeBypass
                 && attacker.playerInteractManager.getGameMode() == WorldSettings.EnumGamemode.CREATIVE;
-        boolean rayFound = false;
+
         int poses = current == compensated ? 1 : 2;
+        boolean lookChanged = attacker.lastYaw != attacker.yaw || attacker.lastPitch != attacker.pitch;
+        int lookSamples = lookChanged ? 2 : 1;
         for (int pose = 0; pose < poses; pose++) {
             AxisAlignedBB box = (pose == 0 ? compensated : current)
                     .grow(LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER, LEGACY_HITBOX_BORDER);
-            Vec3D hit = intersection(box, eye, attacker.yaw, attacker.pitch);
-            if (hit == null && (attacker.lastYaw != attacker.yaw || attacker.lastPitch != attacker.pitch)) {
-                hit = intersection(box, eye, attacker.lastYaw, attacker.lastPitch);
-            }
-            if (hit == null) {
-                continue;
-            }
+            boolean poseRayFound = false;
+            for (int look = 0; look < lookSamples; look++) {
+                float yaw = look == 0 ? attacker.yaw : attacker.lastYaw;
+                float pitch = look == 0 ? attacker.pitch : attacker.lastPitch;
+                Vec3D hit = intersection(box, eye, yaw, pitch);
+                if (hit == null) {
+                    continue;
+                }
 
-            rayFound = true;
-            double squared = eye.distanceSquared(hit);
-            if ((creativeBypass || squared <= WindSpigotConfig.maxReachSqrd)
-                    && attacker.world.rayTrace(eye, hit) == null) {
-                return squared;
+                poseRayFound = true;
+                double squared = eye.distanceSquared(hit);
+                if ((creativeBypass || squared <= WindSpigotConfig.maxReachSqrd)
+                        && attacker.world.rayTrace(eye, hit) == null) {
+                    return squared;
+                }
+            }
+            // ATTACK does not include the look used by the client. A ray that misses this
+            // pose must not inherit rejection from another pose with a different timestamp.
+            // Still require an in-range point and an unobstructed segment for this pose.
+            if (!poseRayFound) {
+                Vec3D nearest = new Vec3D(
+                        Math.max(box.a, Math.min(eye.a, box.d)),
+                        Math.max(box.b, Math.min(eye.b, box.e)),
+                        Math.max(box.c, Math.min(eye.c, box.f)));
+                double squared = eye.distanceSquared(nearest);
+                if ((creativeBypass || squared <= WindSpigotConfig.maxReachSqrd)
+                        && attacker.world.rayTrace(eye, nearest) == null) {
+                    return squared;
+                }
             }
         }
 
-        // A 1.8 attack packet may precede the matching look update.
-        // Keep the existing distance check when neither pose intersects a known look direction.
-        return !rayFound && attacker.hasLineOfSightAccurate(victim)
-                ? attacker.distanceSqrdAccurate(victim)
-                : Double.POSITIVE_INFINITY;
+        return Double.POSITIVE_INFINITY;
+    }
+
+    static void resetPositionHistory(EntityPlayer player) {
+        if (WindSpigotConfig.improvedHitDetection) {
+            WindSpigot.getInstance().getLagCompensator().clearCache(player.getBukkitEntity());
+        }
     }
 
     private static AxisAlignedBB compensatedBox(EntityPlayer attacker, EntityPlayer victim) {
@@ -67,7 +87,11 @@ public final class ApexAttackReach {
             return box;
         }
 
-        Location previous = WindSpigot.getInstance().getLagCompensator().getHistoryLocation(victim.getBukkitEntity(), attacker.ping);
+        // Minecraft 1.8 interpolates remote players over three 50 ms ticks.
+        // WindSpigot already adds 92 ms to the supplied round-trip latency.
+        int interpolationOffset = 3 * 50 - 92;
+        Location previous = WindSpigot.getInstance().getLagCompensator()
+                .getHistoryLocation(victim.getBukkitEntity(), attacker.ping + interpolationOffset);
         if (previous == null || previous.getWorld() != victim.getBukkitEntity().getWorld()) {
             return box;
         }

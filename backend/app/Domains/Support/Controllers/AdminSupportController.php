@@ -14,9 +14,7 @@ use Illuminate\Validation\Rule;
  */
 class AdminSupportController extends Controller
 {
-    public function __construct(private readonly SupportService $support)
-    {
-    }
+    public function __construct(private readonly SupportService $support) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -44,7 +42,7 @@ class AdminSupportController extends Controller
 
     public function show(SupportTicket $ticket): JsonResponse
     {
-        return response()->json(['ticket' => $this->support->present($ticket, true)]);
+        return response()->json(['ticket' => $this->presentTicket($ticket)]);
     }
 
     public function reply(Request $request, SupportTicket $ticket): JsonResponse
@@ -53,11 +51,28 @@ class AdminSupportController extends Controller
 
         $this->support->staffReply($ticket, $request->user(), $data['body']);
 
-        return response()->json(['ticket' => $this->support->present($ticket->fresh(), true)]);
+        return response()->json(['ticket' => $this->presentTicket($ticket->refresh())]);
     }
 
-    public function close(SupportTicket $ticket): JsonResponse
+    public function close(Request $request, SupportTicket $ticket): JsonResponse
     {
-        return response()->json(['ticket' => $this->support->present($this->support->close($ticket), true)]);
+        return response()->json(['ticket' => $this->presentTicket($this->support->close($ticket, $request->user(), true))]);
+    }
+
+    private function presentTicket(SupportTicket $ticket): array
+    {
+        $data = $this->support->present($ticket, true);
+        $data['assignee_rating'] = null;
+
+        if ($ticket->assigned_to !== null) {
+            $stats = SupportTicket::query()->where('assigned_to', $ticket->assigned_to)->whereNotNull('rating')
+                ->selectRaw('COUNT(*) AS rating_count, AVG(rating) AS average_rating')->first();
+
+            if ((int) $stats->rating_count > 0) {
+                $data['assignee_rating'] = ['count' => (int) $stats->rating_count, 'average' => round((float) $stats->average_rating, 2)];
+            }
+        }
+
+        return $data;
     }
 }

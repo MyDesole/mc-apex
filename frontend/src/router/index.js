@@ -1,3 +1,4 @@
+import { winterEnabled } from '@/game/winter/availability.js'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useTitleBlink } from '@/composables/core/useTitleBlink.js'
 import { applySeo } from '@/utils/seo.js'
@@ -47,8 +48,12 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
+    { path: '/guides/:topic?', name: 'guides', component: () => import('@/views/info/GuidesView.vue'), meta: { title: 'Гайды APEX' } },
+    { path: '/feed', name: 'feed', component: () => import('@/views/feed/FeedView.vue'), meta: { title: 'Лента игроков и кланов' } },
+    { path: '/feed/posts/:id', name: 'feed-post', component: () => import('@/views/feed/FeedPostView.vue'), meta: { title: 'Публикация' } },
     { path: '/dot-inbox', name: 'dot-inbox', component: () => import('@/views/DotInboxView.vue'), meta: { title: 'Связь с Оксаной' } },
     { path: '/', name: 'home', component: HomeView, meta: { title: 'Главная' } },
+    { path: '/minecraft-login', name: 'minecraft-login', component: () => import('@/views/auth/MinecraftLoginView.vue'), meta: { title: 'Вход на сервер' } },
     { path: '/login', name: 'login', component: LoginView, meta: { title: 'Вход', guest: true } },
     {
       path: '/messages/:id?',
@@ -58,6 +63,7 @@ const router = createRouter({
     },
     { path: '/register', name: 'register', component: RegisterView, meta: { title: 'Регистрация', guest: true } },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { title: 'Мой профиль', auth: true } },
+    { path: '/settings/discord', name: 'discord-settings', component: () => import('@/views/players/DiscordSettingsView.vue'), meta: { title: 'Привязка Discord', auth: true } },
     // Короткая ссылка для плагина на сервере: сразу окно привязки ника
     {
       path: '/link-minecraft',
@@ -81,6 +87,9 @@ const router = createRouter({
     { path: '/reset-password', name: 'reset-password', component: () => import('@/views/auth/ResetPasswordView.vue'), meta: { title: 'Сброс пароля' } },
     { path: '/verify-email', name: 'verify-email', component: () => import('@/views/auth/VerifyEmailView.vue'), meta: { title: 'Подтверждение почты', guest: true } },
     { path: '/news/:id', name: 'news-item', component: () => import('@/views/news/NewsItemView.vue'), meta: { title: 'Новость' } },
+    ...(import.meta.env.VITE_APEX_CLIENT_PUBLIC === 'true' ? [{ path: '/client', name: 'apex-client', component: () => import('@/views/client/ClientView.vue'), meta: { title: 'APEX Client' } }] : []),
+    { path: '/donate', name: 'donate', component: () => import('@/views/shop/DonateView.vue'), meta: { title: 'Поддержать APEX' } },
+    { path: '/donate/documents/:slug', name: 'donation-document', component: () => import('@/views/shop/DonationDocumentView.vue'), meta: { title: 'Условия покупки' } },
     { path: '/shop', name: 'shop', component: ShopView, meta: { title: 'Магазин' } },
     { path: '/inventory', name: 'inventory', component: InventoryView, meta: { title: 'Инвентарь', auth: true } },
     { path: '/cases', name: 'cases', component: CasesView, meta: { title: 'Кейсы' } },
@@ -88,7 +97,7 @@ const router = createRouter({
     { path: '/farm', name: 'farm', redirect: (to) => ({ name: 'world', query: { at: to.query.tab === 'personal' ? 'personal' : 'farm' } }) },
     { path: '/pets', name: 'pets', redirect: (to) => ({ name: 'world', query: { at: PET_TABS[to.query.tab] ?? 'pets' } }) },
     { path: '/pets/dungeon', name: 'dungeons', redirect: { name: 'world', query: { at: 'dungeon' } } },
-    { path: '/frontier', name: 'frontier', component: () => import('@/views/games/FrontierView.vue'), meta: { title: 'Война за хребет', auth: true } },
+    ...(winterEnabled ? [{ path: '/winter', name: 'winter', component: () => import('@/views/games/WinterClimbView.vue'), meta: { title: 'Новогоднее восхождение' } }] : []),
     { path: '/miner', name: 'miner', component: () => import('@/views/games/MinerView.vue'), meta: { title: 'Шахтёр', auth: true } },
     { path: '/auction', name: 'auction', component: () => import('@/views/shop/AuctionView.vue'), meta: { title: 'Аукцион питомцев' } },
     { path: '/wallet', name: 'wallet', component: () => import('@/views/shop/WalletView.vue'), meta: { title: 'Кошелёк', auth: true } },
@@ -101,7 +110,7 @@ const router = createRouter({
     // Регулярка в строке JS требует двойного экранирования (\\d), иначе это литерал «d».
     { path: '/forum/:id', name: 'forum-topic', component: () => import('@/views/forum/ForumTopicView.vue'), meta: { title: 'Тема форума' } },
     { path: '/clans/create', name: 'clan-create', component: ClanCreateView, meta: { title: 'Создать клан', auth: true } },
-    { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminView.vue'), meta: { title: 'Админ-панель', auth: true, role: ['moderator', 'admin', 'curator', 'server_admin'] } },
+    { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminView.vue'), meta: { title: 'Админ-панель', auth: true, role: ['moderator', 'admin', 'curator', 'server_admin', 'helper', 'screensharer'] } },
     { path: '/clans/:id', name: 'clan', component: ClanView, meta: { title: 'Клан' } },
     // Каноничная красивая ссылка на клан: /clan/Имя_клана (или /clan/7)
     { path: '/clan/:id', name: 'clan-slug', component: ClanView, meta: { title: 'Клан' } },
@@ -127,9 +136,8 @@ const { setBaseTitle } = useTitleBlink()
 router.afterEach((to) => {
   const title = to.meta?.title
   const full = title ? `${title} · ${APP_NAME}` : APP_NAME
-  setBaseTitle(full)
   // Описание, canonical и og-теги — для поисковиков и превью ссылок
-  applySeo(to, full)
+  setBaseTitle(applySeo(to, full))
 })
 
 export default router

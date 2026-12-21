@@ -204,6 +204,8 @@ class ClanWarService
 
             AchievementService::check($challenger->leader);
             AchievementService::check($opponent->leader);
+
+            app(ClanWarPlayerStats::class)->syncWar($war);
         });
 
         return $war->fresh(self::WAR_RELATIONS);

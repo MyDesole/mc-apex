@@ -2,6 +2,10 @@
 
 namespace App\Domains\Support\Services;
 
+use App\Domains\Discord\Services\DiscordEvents;
+use App\Domains\Discord\Services\DiscordTickets;
+use App\Domains\Moderation\Models\ModerationLog;
+use App\Domains\Moderation\Models\Punishment;
 use App\Domains\Support\Models\SupportMessage;
 use App\Domains\Support\Models\SupportTicket;
 use App\Domains\Support\Notifications\SupportNotification;
@@ -21,65 +25,207 @@ class SupportService
     /** Сколько открытых обращений может держать один игрок. */
     public const MAX_OPEN = 3;
 
-    public function open(User $user, string $subject, string $category, string $body): SupportTicket
+    public function __construct(
+        private readonly DiscordEvents $events,
+        private readonly DiscordTickets $discord,
+    ) {}
+
+    public function open(User $user, string $subject, string $category, string $body, string $source = 'site'): SupportTicket
     {
-        $active = SupportTicket::where('user_id', $user->id)
-            ->where('status', '!=', SupportTicket::STATUS_CLOSED)
-            ->count();
+        return DB::transaction(function () use ($user, $subject, $category, $body, $source): SupportTicket {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
-        abort_if($active >= self::MAX_OPEN, 422, 'У вас уже ' . self::MAX_OPEN . ' открытых обращения — дождитесь ответа или закройте решённые.');
+            if ($user->support_banned || Punishment::query()->active()
+                ->where('target_id', $user->id)->where('type', 'ticketban')->exists()) {
+                throw new SupportTicketException(403, 'ticket_banned', 'Вам запрещено создавать обращения.');
+            }
 
-        return DB::transaction(function () use ($user, $subject, $category, $body) {
+            $this->ensureOpenLimit($user->id, $source);
+            $recent = SupportTicket::where('user_id', $user->id)->where('created_at', '>=', now()->subMinutes(10))
+                ->lockForUpdate()->limit(5)->get(['id']);
+
+            if ($recent->count() >= 5) {
+                throw new SupportTicketException(429, 'rate_limited', 'За 10 минут можно создать до пяти обращений.');
+            }
+
             $ticket = SupportTicket::create([
                 'user_id' => $user->id,
                 'subject' => $subject,
                 'category' => array_key_exists($category, SupportTicket::CATEGORIES) ? $category : 'other',
                 'status' => SupportTicket::STATUS_OPEN,
                 'last_message_at' => now(),
+                'source' => $source,
             ]);
 
-            $ticket->messages()->create(['user_id' => $user->id, 'is_staff' => false, 'body' => $body]);
+            $message = $ticket->messages()->create([
+                'user_id' => $user->id,
+                'is_staff' => false,
+                'body' => $body,
+                'source' => $source,
+            ]);
+            $ticket->setRelation('messages', collect([$message]));
+            $this->events->record('ticket.created', ['ticket' => $this->discord->ticket($ticket), 'message' => $this->discord->message($message)]);
 
             return $ticket;
         });
     }
 
-    /** Сообщение игрока: тикет снова ждёт ответа персонала. */
     public function playerReply(SupportTicket $ticket, User $user, string $body): SupportMessage
     {
-        $message = $ticket->messages()->create(['user_id' => $user->id, 'is_staff' => false, 'body' => $body]);
-
-        $ticket->update(['status' => SupportTicket::STATUS_OPEN, 'last_message_at' => now()]);
-
-        // Персонал, который уже ведёт обращение, узнаёт об ответе игрока
-        if ($ticket->assignee && $ticket->assignee->id !== $user->id) {
-            $this->notifyOnce($ticket->assignee, 'support_player_reply', "{$user->username} ответил в обращении «" . Str::limit($ticket->subject, 50) . '»', $ticket);
-        }
-
-        return $message;
+        return $this->reply($ticket, $user, $body, false);
     }
 
-    /** Ответ персонала: тикет ждёт игрока, игроку — уведомление. */
     public function staffReply(SupportTicket $ticket, User $staff, string $body): SupportMessage
     {
-        $message = $ticket->messages()->create(['user_id' => $staff->id, 'is_staff' => true, 'body' => $body]);
-
-        $ticket->update([
-            'status' => SupportTicket::STATUS_ANSWERED,
-            'assigned_to' => $ticket->assigned_to ?? $staff->id,
-            'last_message_at' => now(),
-        ]);
-
-        $this->notifyOnce($ticket->user, 'support_reply', 'Поддержка ответила на обращение «' . Str::limit($ticket->subject, 50) . '»', $ticket);
-
-        return $message;
+        return $this->reply($ticket, $staff, $body, true);
     }
 
-    public function close(SupportTicket $ticket): SupportTicket
+    public function discordReply(SupportTicket $ticket, User $actor, string $body, bool $isStaff, ?string $messageId, array $attachments): SupportMessage
     {
-        $ticket->update(['status' => SupportTicket::STATUS_CLOSED]);
+        return $this->reply($ticket, $actor, $body, $isStaff, 'discord', $messageId, $attachments);
+    }
 
-        return $ticket;
+    private function reply(SupportTicket $ticket, User $actor, string $body, bool $isStaff, string $source = 'site', ?string $messageId = null, array $attachments = []): SupportMessage
+    {
+        return DB::transaction(function () use ($ticket, $actor, $body, $isStaff, $source, $messageId, $attachments): SupportMessage {
+            User::query()->lockForUpdate()->findOrFail($ticket->user_id);
+
+            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            $existing = $messageId === null ? null : $this->discordMessage($ticket, $actor, $messageId, lock: true);
+
+            if ($existing) {
+                return $existing;
+            }
+
+            $wasClosed = $ticket->status === SupportTicket::STATUS_CLOSED;
+            if ($wasClosed) {
+                $this->ensureOpenLimit($ticket->user_id, $source);
+            }
+            $assigned = $isStaff && $ticket->assigned_to === null;
+            $message = $ticket->messages()->create([
+                'user_id' => $actor->id,
+                'is_staff' => $isStaff,
+                'body' => $body,
+                'source' => $source,
+                'discord_message_id' => $messageId,
+                'attachments' => $attachments ?: null,
+            ]);
+
+            $ticket->update([
+                'status' => $isStaff ? SupportTicket::STATUS_ANSWERED : SupportTicket::STATUS_OPEN,
+                'assigned_to' => $assigned ? $actor->id : $ticket->assigned_to,
+                'last_message_at' => now(),
+            ]);
+
+            if ($isStaff) {
+                $this->logStaff($ticket, $actor, 'reply', $source);
+                $this->notifyOnce($ticket->user, 'support_reply', 'Поддержка ответила на обращение «'.Str::limit($ticket->subject, 50).'»', $ticket);
+            } elseif ($ticket->assignee && $ticket->assignee->id !== $actor->id) {
+                $this->notifyOnce($ticket->assignee, 'support_player_reply', "{$actor->username} ответил в обращении «".Str::limit($ticket->subject, 50).'»', $ticket);
+            }
+
+            if ($wasClosed) {
+                $this->events->record('ticket.reopened', ['ticket' => $this->discord->ticket($ticket)]);
+            }
+            if ($assigned) {
+                $this->events->record('ticket.claimed', ['ticket' => $this->discord->ticket($ticket)]);
+            }
+
+            $this->events->record('ticket.message', ['ticket_id' => $ticket->id, 'message' => $this->discord->message($message)]);
+
+            return $message;
+        });
+    }
+
+    public function discordMessage(SupportTicket $ticket, User $actor, string $messageId, bool $lock = false): ?SupportMessage
+    {
+        $existing = SupportMessage::where('discord_message_id', $messageId)->when($lock, fn ($query) => $query->lockForUpdate())->first();
+
+        if ($existing && ($existing->ticket_id !== $ticket->id || $existing->user_id !== $actor->id)) {
+            throw new SupportTicketException(409, 'conflict', 'Сообщение Discord уже привязано к другому обращению или автору.');
+        }
+
+        return $existing;
+    }
+
+    public function claim(SupportTicket $ticket, User $staff): SupportTicket
+    {
+        return DB::transaction(function () use ($ticket, $staff): SupportTicket {
+            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+
+            if ($ticket->status === SupportTicket::STATUS_CLOSED || ($ticket->assigned_to !== null && $ticket->assigned_to !== $staff->id)) {
+                throw new SupportTicketException(409, 'conflict', 'Обращение уже закрыто или принято другим сотрудником.');
+            }
+
+            if ($ticket->assigned_to === null) {
+                $ticket->update(['assigned_to' => $staff->id]);
+                $this->logStaff($ticket, $staff, 'claim', 'discord');
+                $this->events->record('ticket.claimed', ['ticket' => $this->discord->ticket($ticket)]);
+            }
+
+            return $ticket;
+        });
+    }
+
+    public function close(SupportTicket $ticket, User $actor, bool $isStaff = false, string $source = 'site', ?string $reason = null): SupportTicket
+    {
+        return DB::transaction(function () use ($ticket, $actor, $isStaff, $source, $reason): SupportTicket {
+            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+
+            if ($ticket->status === SupportTicket::STATUS_CLOSED) {
+                if ($source === 'discord') {
+                    throw new SupportTicketException(409, 'conflict', 'Обращение уже закрыто.');
+                }
+
+                return $ticket;
+            }
+
+            $ticket->update(['status' => SupportTicket::STATUS_CLOSED]);
+
+            if ($isStaff) {
+                $this->logStaff($ticket, $actor, 'close', $source, ['reason' => $reason]);
+            }
+
+            $this->events->record('ticket.closed', [
+                'ticket' => $this->discord->ticket($ticket),
+                'closed_by' => $this->discord->identity($actor),
+                'reason' => $reason,
+            ]);
+
+            return $ticket;
+        });
+    }
+
+    public function rate(SupportTicket $ticket, User $author, int $rating): SupportTicket
+    {
+        return DB::transaction(function () use ($ticket, $author, $rating): SupportTicket {
+            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless($ticket->user_id === $author->id, 403);
+
+            if ($ticket->status !== SupportTicket::STATUS_CLOSED || $ticket->rating !== null) {
+                throw new SupportTicketException(409, 'conflict', 'Оценку можно поставить один раз после закрытия обращения.');
+            }
+
+            $ticket->rating = $rating;
+            $ticket->save();
+
+            return $ticket;
+        });
+    }
+
+    private function ensureOpenLimit(int $userId, string $source): void
+    {
+        $active = SupportTicket::where('user_id', $userId)->where('status', '!=', SupportTicket::STATUS_CLOSED)
+            ->lockForUpdate()->limit(self::MAX_OPEN)->get(['id']);
+
+        if ($active->count() >= self::MAX_OPEN) {
+            throw new SupportTicketException($source === 'discord' ? 429 : 422, 'rate_limited', 'У вас уже три открытых обращения.');
+        }
+    }
+
+    private function logStaff(SupportTicket $ticket, User $actor, string $action, string $source, array $details = []): void
+    {
+        ModerationLog::record($actor, 'support.ticket_'.$action, $ticket->user_id, ['source' => $source] + $details, 'support_ticket', $ticket->id);
     }
 
     public function present(SupportTicket $ticket, bool $withMessages = false): array
@@ -92,6 +238,7 @@ class SupportService
             'category' => $ticket->category,
             'category_label' => SupportTicket::CATEGORIES[$ticket->category] ?? 'Другое',
             'status' => $ticket->status,
+            'rating' => $ticket->rating,
             'user' => $ticket->user ? ['id' => $ticket->user->id, 'username' => $ticket->user->username, 'avatar_url' => $ticket->user->avatar_url] : null,
             'assignee' => $ticket->assignee ? ['id' => $ticket->assignee->id, 'username' => $ticket->assignee->username] : null,
             'last_message_at' => $ticket->last_message_at?->toIso8601String(),
@@ -106,6 +253,7 @@ class SupportService
                 ->map(fn (SupportMessage $m) => [
                     'id' => $m->id,
                     'body' => $m->body,
+                    'attachments' => SupportAttachments::links($m),
                     'is_staff' => $m->is_staff,
                     'user' => $m->user ? ['id' => $m->user->id, 'username' => $m->user->username, 'avatar_url' => $m->user->avatar_url] : null,
                     'created_at' => $m->created_at?->toIso8601String(),

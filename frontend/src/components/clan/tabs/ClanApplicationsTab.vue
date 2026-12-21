@@ -50,12 +50,11 @@ onMounted(load)
   <div class="tab">
     <PageLoader v-if="loading" compact />
     <div v-else-if="!applications.length" class="empty">
-      <div class="empty__icon">📋</div>
       <div>Новых заявок нет</div>
     </div>
 
     <div v-else class="list">
-      <div v-for="app in applications" :key="app.id" class="app">
+      <div v-for="app in applications" :key="app.id" class="application-row">
         <RouterLink :to="userLink(app.user)" class="app__main">
           <div class="avatar">
             <img v-if="app.user.avatar_url" :src="app.user.avatar_url" />

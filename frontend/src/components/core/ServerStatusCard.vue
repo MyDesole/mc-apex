@@ -4,7 +4,7 @@
  * Обновляется сам раз в 30 секунд — столько же сервер держит кэш.
  */
 import { onMounted, onUnmounted, ref } from 'vue'
-import ServerAddress from '@/components/core/ServerAddress.vue'
+import ServerAddresses from '@/components/core/ServerAddresses.vue'
 import { siteApi } from '@/services/site/site.js'
 
 const status = ref(null)
@@ -54,7 +54,7 @@ onUnmounted(() => clearInterval(timer))
       <p v-if="status.motd" class="server-card__motd">{{ status.motd }}</p>
 
       <div class="server-card__meta">
-        <ServerAddress v-if="status.address" :address="status.address" />
+        <ServerAddresses v-if="status.address" :address="status.address" />
         <span v-if="status.version" class="server-card__version">Версия: {{ status.version }}</span>
       </div>
     </template>

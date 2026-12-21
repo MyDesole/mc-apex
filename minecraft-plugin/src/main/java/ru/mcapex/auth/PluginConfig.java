@@ -49,7 +49,7 @@ public final class PluginConfig {
         this.proxy = trim(config.getString("api.proxy", ""));
         this.failClosed = config.getBoolean("api.fail-closed", true);
 
-        this.authTimeoutSeconds = config.getInt("auth.timeout-seconds", 120);
+        this.authTimeoutSeconds = config.getInt("auth.timeout-seconds", 300);
         this.hideUnauthenticated = config.getBoolean("auth.hide-unauthenticated", true);
         this.kickOnTimeout = config.getBoolean("auth.kick-on-timeout", true);
 
@@ -61,16 +61,16 @@ public final class PluginConfig {
         this.remindSeconds = Math.max(3, config.getInt("auth.remind-seconds", 10));
 
         // Сколько помнить удачный вход. 0 — спрашивать пароль каждый раз
-        this.sessionMinutes = Math.max(0, config.getInt("auth.session-minutes", 30));
+        this.sessionMinutes = Math.max(0, config.getInt("auth.session-minutes", 7200));
         this.sessionBindIp = config.getBoolean("auth.session-bind-ip", true);
 
         // Операторы получают все права, включая apexauth.bypass, поэтому
         // по умолчанию проверку проходят наравне со всеми
         this.opBypass = config.getBoolean("auth.op-bypass", false);
 
-        this.prefix = color(config.getString("messages.prefix", "&8[&6Apex&8] &r"));
+        this.prefix = color(config.getString("messages.prefix", "&8[&dApex&8] &r"));
         this.claimPrompt = color(config.getString("messages.claim-prompt",
-                "&eНик &b%nickname%&e не заявлен на сайте.\n&eОткрой &bhttps://mc-apex.ru/link-minecraft?nick=%nickname%\n&eи нажми «Подтвердить»."));
+                "&fНик &b%nickname%&f не заявлен на сайте.\n&fОткрой &bhttps://mc-apex.ru/link-minecraft?nick=%nickname%\n&fи нажми «Подтвердить»."));
         this.nicknameClaimed = color(config.getString("messages.nickname-claimed",
                 "&7Ник заявлен аккаунтом &b%account%&7."));
         this.throttled = color(config.getString("messages.throttled",
@@ -78,11 +78,11 @@ public final class PluginConfig {
         this.attemptsUsedUp = color(config.getString("messages.attempts-used-up",
                 "&cПопытки исчерпаны. Зайди позже."));
         this.passwordPrompt = color(config.getString("messages.password-prompt",
-                "&eВведи пароль от сайта &7mc-apex.ru &eв чат"));
+                "&fЗапасной вход: &d/login <пароль сайта>"));
         this.welcome = color(config.getString("messages.welcome",
                 "&aВход выполнен. Добро пожаловать, &b%player%&a!"));
         this.wrongPassword = color(config.getString("messages.wrong-password",
-                "&cНеверный пароль. Осталось попыток: &e%attempts%"));
+                "&cНеверный пароль. Осталось попыток: &f%attempts%"));
         this.timeoutKick = color(config.getString("messages.timeout-kick",
                 "&cВремя на вход истекло. Зайди снова."));
         this.siteDownKick = color(config.getString("messages.site-down-kick",

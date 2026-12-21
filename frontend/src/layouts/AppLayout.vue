@@ -1,5 +1,8 @@
 <script setup>
+import LauncherDownload from '@/components/minecraft/LauncherDownload.vue'
+import { winterEnabled } from '@/game/winter/availability.js'
 import { liteMode } from '@/composables/core/useLiteMode.js'
+import { openQuickActionsSettings } from '@/composables/core/useQuickActionsPreferences.js'
 import LiteModeSwitch from '@/components/core/LiteModeSwitch.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
@@ -31,12 +34,15 @@ import { useRealtimeMessages } from '@/composables/chat/useRealtimeMessages.js'
 import { useTitleBlink } from '@/composables/core/useTitleBlink.js'
 import { useClanPulse, refreshClanPulse, clearClanPulse } from '@/composables/clan/useClanPulse.js'
 
+const clientPublic = import.meta.env.VITE_APEX_CLIENT_PUBLIC === 'true'
 const { startBlink, stopBlink } = useTitleBlink()
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
-const sectionBackdrop = computed(() => ({ '/duels': 'duels', '/tournaments': 'tournaments' })[route.path.replace(/\/$/, '')] ?? null)
+const desktopMessenger = /\bAPEXMessenger\/1\b/.test(navigator.userAgent)
+const embeddedChat = computed(() => desktopMessenger && route.name === 'messages')
+const sectionBackdrop = computed(() => route.path.replace(/\/$/, '') === '/duels' ? 'duels' : null)
 
 const summitFlight = ref(false)
 watch(liteMode, (enabled) => {
@@ -124,13 +130,14 @@ watch(mobileMenuOpen, (open) => open && loadCaseStatus())
 
 /** Мобильное меню: разделы сайта плитками. */
 const MOBILE_SECTIONS = [
+  { to: '/feed', label: 'Лента', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
+  ...(winterEnabled ? [{ to: '/winter', label: 'Новогоднее восхождение', icon: 'M3 20 9 8l4 7 3-10 5 15H3ZM16 5V2m0 0h5l-2 2h-3' }] : []),
   { to: '/duels', label: 'Режимы', icon: 'M4 4l16 16M20 4L4 20M3 16l5 5M16 3l5 5' },
   { to: '/', label: 'Главная', icon: 'M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5' },
   { to: '/players', label: 'Рейтинг', icon: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3a2 2 0 0 1 0 4h-3M7 5H4a2 2 0 0 0 0 4h3' },
   { to: '/clans', label: 'Кланы', icon: 'M12 2 3 6v6c0 5 3.8 9.3 9 10 5.2-.7 9-5 9-10V6l-9-4Z' },
   { to: '/forum', label: 'Форум', icon: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' },
   { to: '/tournaments', label: 'Турниры', icon: 'M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2' },
-  { to: '/frontier', label: 'Война за хребет', icon: 'M3 19 9 5l4 9 3-6 5 11H3Z' },
   { to: '/news', label: 'Новости', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
 ]
 
@@ -230,7 +237,7 @@ watch(() => route.path, (path, previous) => {
 })
 
 watch(() => auth.user?.id, (id) => {
-  if (id) { loadUnreadNotifications(); loadChatUnread() }
+  if (id && !desktopMessenger) { loadUnreadNotifications(); loadChatUnread() }
   else { unreadCount.value = 0; setChatUnread(0) }
 }, { immediate:true })
 
@@ -238,8 +245,10 @@ let notifInterval = null
 let chatInterval = null
 
 onMounted(() => {
-  notifInterval = setInterval(loadUnreadNotifications, 60000)
-  chatInterval = setInterval(loadChatUnread, 60000)
+  if (!desktopMessenger) {
+    notifInterval = setInterval(loadUnreadNotifications, 60000)
+    chatInterval = setInterval(loadChatUnread, 60000)
+  }
 
   window.addEventListener('resize', onResize)
   document.addEventListener('pointerdown', onClickOutside, true)
@@ -282,7 +291,10 @@ watch(mobileMenuOpen, (open) => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--home': route.name === 'home', 'app--section-art': !liteMode && Boolean(sectionBackdrop), 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
+  <main v-if="embeddedChat" class="client-messenger">
+    <RouterView />
+  </main>
+  <div v-else class="app" :class="{ 'app--home': route.name === 'home', 'app--section-art': !liteMode && Boolean(sectionBackdrop), 'app--ranking': route.name === 'players', 'app--clans': route.name === 'clans', 'app--summit-flight': summitFlight }">
 
     <MountainBackdrop v-if="!liteMode" @flight="summitFlight = $event" />
     <SectionBackdrop v-if="!liteMode && sectionBackdrop" :scene="sectionBackdrop" />
@@ -324,6 +336,7 @@ watch(mobileMenuOpen, (open) => {
             <span>Главная</span>
           </RouterLink>
 
+          <RouterLink to="/feed" class="nav-link"><span>Лента</span></RouterLink>
           <RouterLink to="/players" class="nav-link">
             <span>Рейтинг</span>
           </RouterLink>
@@ -337,6 +350,7 @@ watch(mobileMenuOpen, (open) => {
           </RouterLink>
 
           <RouterLink to="/duels" class="nav-link"><span>Режимы</span></RouterLink>
+          <RouterLink v-if="winterEnabled" to="/winter" class="nav-link"><span>Восхождение</span></RouterLink>
 
           <RouterLink to="/tournaments" class="nav-link">
             <span>Турниры</span>
@@ -351,6 +365,7 @@ watch(mobileMenuOpen, (open) => {
 
         <!-- ДЕЙСТВИЯ СПРАВА -->
         <div class="header-actions">
+          <LauncherDownload v-if="clientPublic" compact />
 
           <!-- ПОИСК (Ctrl+K) -->
           <button
@@ -648,6 +663,7 @@ watch(mobileMenuOpen, (open) => {
                   
 
                   <LiteModeSwitch />
+                  <button type="button" class="dropdown-item" @click="menuOpen = false; openQuickActionsSettings()"><svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Быстрые действия</span></button>
 
                   <button type="button" class="dropdown-item" @click="openGuide">
                     <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -743,6 +759,7 @@ watch(mobileMenuOpen, (open) => {
         </button>
         <!-- Разделы сайта плитками -->
         <div class="mobile-label">Разделы</div>
+        <LauncherDownload v-if="clientPublic" @click="mobileMenuOpen = false" />
         <nav class="mobile-tiles">
           <RouterLink v-for="link in MOBILE_SECTIONS" :key="link.to" :to="link.to" class="dropdown-tile mobile-tile">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -797,6 +814,7 @@ watch(mobileMenuOpen, (open) => {
         <template v-if="auth.isAuthenticated">
           <div class="mobile-label">Аккаунт</div>
 
+          <button type="button" class="dropdown-item" @click="mobileMenuOpen = false; openQuickActionsSettings()"><svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Быстрые действия</span></button>
           <nav class="mobile-list">
             <RouterLink v-for="link in MOBILE_ACCOUNT" :key="link.to" :to="link.to" class="dropdown-item">
               <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -867,15 +885,16 @@ watch(mobileMenuOpen, (open) => {
 
   </div>
 
-  <TierTestBanner v-if="!['forum-topic','forum-new'].includes(route.name)" />
+  <TierTestBanner v-if="!embeddedChat && !['forum-topic','forum-new'].includes(route.name)" />
   <!-- Путеводитель для новичков: гид-питомец, первые шаги и подсветка -->
-  <GuideCoach v-if="!['forum-topic','forum-new'].includes(route.name)||route.query.guide==='1'" />
+  <GuideCoach v-if="!embeddedChat && (!['forum-topic','forum-new'].includes(route.name) || route.query.guide==='1')" />
 
-  <CommandPalette />
+  <CommandPalette v-if="!embeddedChat" />
   <!-- Окно жалобы: открывается из профиля, чата и форума через openReport() -->
   <ReportDialog v-if="auth.isAuthenticated" />
 
   <NotificationToast
+      v-if="!embeddedChat"
       :notification="latestNotification"
       :trigger="newNotificationArrived"
   />
@@ -884,4 +903,12 @@ watch(mobileMenuOpen, (open) => {
 <style scoped>
 @import "@/layouts/AppLayout.css";
 @import "@/layouts/HeaderPolish.css";
+
+.client-messenger {
+  height: 100dvh;
+  overflow: hidden;
+  color-scheme: dark;
+  background: #100f16;
+}
+
 </style>

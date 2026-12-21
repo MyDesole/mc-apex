@@ -175,7 +175,7 @@
 .note {
   padding: 10px 14px;
   background: rgba(124, 58, 237, 0.05);
-  border-left: 3px solid var(--accent);
+
   border-radius: 6px;
   font-size: 13px;
 }

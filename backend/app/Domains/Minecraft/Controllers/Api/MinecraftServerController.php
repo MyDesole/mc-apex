@@ -3,10 +3,15 @@
 namespace App\Domains\Minecraft\Controllers\Api;
 
 use App\Domains\Minecraft\Services\MinecraftLinkService;
+use App\Domains\Minecraft\Services\MinecraftSkinService;
+use App\Domains\Minecraft\Services\ServerPrefixService;
+use App\Domains\Minecraft\Services\ServerRankService;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Tiers\Services\TierTestService;
 use App\Domains\Users\Models\User;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,9 +23,7 @@ use Illuminate\Http\Request;
  */
 class MinecraftServerController extends Controller
 {
-    public function __construct(private readonly MinecraftLinkService $links)
-    {
-    }
+    public function __construct(private readonly MinecraftLinkService $links) {}
 
     /**
      * Заявлен ли ник и на какой аккаунт.
@@ -163,7 +166,7 @@ class MinecraftServerController extends Controller
         }
 
         $test->update([
-            'notes' => trim(($test->notes ? $test->notes . "\n\n" : '') . implode("\n", $lines)),
+            'notes' => trim(($test->notes ? $test->notes."\n\n" : '').implode("\n", $lines)),
         ]);
 
         return response()->json([
@@ -171,14 +174,36 @@ class MinecraftServerController extends Controller
             'test' => ['id' => $test->id, 'status' => $test->status],
         ]);
     }
+
     /** Скин игрока для сервера: ссылка на PNG и модель рук. */
-    public function skin(Request $request): JsonResponse
+    public function skin(Request $request, MinecraftSkinService $skins): JsonResponse
     {
         $data = $request->validate([
             'nick' => ['required', 'string', 'max:32'],
         ]);
 
         $user = User::query()->where('minecraft_username', $data['nick'])->first();
+
+        if ($request->boolean('profile')) {
+            $custom = $user ? $skins->customFor($user) : null;
+            try {
+                $profile = $skins->signedProfile($data['nick']);
+            } catch (ConnectionException|RequestException) {
+                abort_unless($custom, 503, 'Профили Minecraft временно недоступны.');
+                $profile = null;
+            }
+
+            if (! $custom) {
+                return response()->json($profile ?? ['url' => null, 'model' => null]);
+            }
+
+            return response()->json([
+                'url' => url('/api/players/'.rawurlencode((string) $user->username).'/skin'),
+                'model' => $custom['model'],
+                'cape_url' => $profile['cape_url'] ?? null,
+                'fallback' => $profile,
+            ]);
+        }
 
         if (! $user) {
             return response()->json(['url' => null, 'model' => null]);
@@ -187,7 +212,7 @@ class MinecraftServerController extends Controller
         // Без query-параметров: клиент 1.8 качает текстуру по адресу как есть,
         // а ссылку с ?v= он может не принять.
         return response()->json([
-            'url' => url('/api/players/' . rawurlencode((string) $user->username) . '/skin'),
+            'url' => url('/api/players/'.rawurlencode((string) $user->username).'/skin'),
             'model' => $user->custom_skin_model ?: 'classic',
         ]);
     }
@@ -208,11 +233,22 @@ class MinecraftServerController extends Controller
 
         $rows = User::query()
             ->whereIn('minecraft_username', $nicks)
-            ->with('clanMember.clan:id,name,tag,frozen_at')
+            ->with('clanMember.clan:id,name,tag,frozen_at,banner_color')
             ->get(['id', 'minecraft_username', 'tier', 'apex_coins']);
 
         // Готовый префикс (донат + тир): плагин ставит его в чат
         $prefixes = \DB::table('server_prefix_state')->whereIn('user_id', $rows->pluck('id'))->pluck('prefix', 'user_id');
+
+        // A single query for the whole online batch; TAB does not split a combined chat prefix.
+        $tabRanks = [];
+        $grants = \DB::table('server_rank_grants')->whereIn('user_id', $rows->pluck('id'))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->get(['user_id', 'rank']);
+        foreach ($grants as $grant) {
+            $rank = ServerRankService::RANKS[$grant->rank] ?? null;
+            if ($rank && $rank['weight'] > ($tabRanks[$grant->user_id]['weight'] ?? -1)) {
+                $tabRanks[$grant->user_id] = $rank;
+            }
+        }
 
         return response()->json([
             'tiers' => $rows->map(fn (User $user) => [
@@ -223,6 +259,10 @@ class MinecraftServerController extends Controller
                 'clan' => $user->clanMember?->clan?->name,
                 'clan_tag' => $user->clan_tag,
                 'clan_role' => $user->clanMember?->role,
+                'clan_color' => $user->clan_color,
+                'tab_prefix' => isset($tabRanks[$user->id]) ? $tabRanks[$user->id]['prefix'].' &r' : '',
+                'tab_tier' => isset(ServerPrefixService::TIER_LEGACY[$user->tier ?? ''])
+                    ? '&'.ServerPrefixService::TIER_LEGACY[$user->tier].'&l'.$user->tier.'&r' : '',
                 'coins' => (int) $user->apex_coins,
             ])->all(),
         ]);

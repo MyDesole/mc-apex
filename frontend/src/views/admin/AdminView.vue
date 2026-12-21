@@ -14,6 +14,7 @@ import { adminApi } from '@/services/core/admin.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import TabTransition from '@/components/core/TabTransition.vue'
 import AdminDashboard from '@/components/admin/AdminDashboard.vue'
+import AdminPunishments from '@/components/admin/AdminPunishments.vue'
 import AdminReports from '@/components/admin/AdminReports.vue'
 import AdminModerationLog from '@/components/admin/AdminModerationLog.vue'
 import AdminDossier from '@/components/admin/AdminDossier.vue'
@@ -26,6 +27,7 @@ import AdminTournaments from '@/components/admin/AdminTournaments.vue'
 import AdminAchievements from '@/components/admin/AdminAchievements.vue'
 import AdminHome from '@/components/admin/AdminHome.vue'
 import AdminNews from '@/components/admin/AdminNews.vue'
+import AdminDonations from '@/components/admin/AdminDonations.vue'
 import AdminShop from '@/components/admin/AdminShop.vue'
 import AdminForum from '@/components/admin/AdminForum.vue'
 import AdminVerification from '@/components/admin/AdminVerification.vue'
@@ -33,13 +35,14 @@ import AdminAppeals from '@/components/admin/AdminAppeals.vue'
 import AdminReferrals from '@/components/admin/AdminReferrals.vue'
 import AdminControl from '@/components/admin/AdminControl.vue'
 import AdminSupport from '@/components/admin/AdminSupport.vue'
+import AdminScreenshares from '@/components/admin/AdminScreenshares.vue'
 import AdminProject from '@/components/admin/AdminProject.vue'
 import AdminServer from '@/components/admin/AdminServer.vue'
 import AdminServerFiles from '@/components/admin/AdminServerFiles.vue'
 import AdminTesters from '@/components/admin/AdminTesters.vue'
 import AdminProjectAnalytics from '@/components/admin/AdminProjectAnalytics.vue'
 import AdminStaffPermissions from '@/components/admin/AdminStaffPermissions.vue'
-import { canAccessStaff } from '@/utils/routeAccess.js'
+import { hasStaffPermission, canAccessStaff } from '@/utils/routeAccess.js'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -47,10 +50,13 @@ const router = useRouter()
 
 const role = computed(() => auth.user?.role)
 const access = computed(() => auth.user?.staff_access)
+const can = (permission) => hasStaffPermission(auth.user, permission)
 const isAdmin = computed(() => ['admin', 'curator'].includes(role.value))
 
 const ROLE_LABELS = {
   moderator: 'Модератор',
+  helper: 'Хелпер',
+  screensharer: 'Проверяющий',
   admin: 'Администратор',
   curator: 'Куратор',
 }
@@ -92,6 +98,8 @@ const SECTIONS = [
     title: 'Модерация',
     items: [
       { key: 'support', label: 'Поддержка', icon: 'send', component: AdminSupport, badge: 'support' },
+      { key: 'punishments', label: 'Наказания', icon: 'shield', component: AdminPunishments, roles: ['admin', 'moderator', 'helper'] },
+      { key: 'screenshares', label: 'Проверки на читы', icon: 'shield', component: AdminScreenshares, roles: ['admin', 'screensharer'] },
       { key: 'reports', label: 'Жалобы', icon: 'alert', component: AdminReports, badge: 'reports' },
       { key: 'appeals', label: 'Апелляции', icon: 'shield', component: AdminAppeals, badge: 'appeals' },
       { key: 'log', label: 'Журнал действий', icon: 'doc', component: AdminModerationLog },
@@ -100,6 +108,7 @@ const SECTIONS = [
   {
     title: 'Игроки',
     items: [
+      { key: 'dossier', label: 'Досье игрока', icon: 'doc', component: AdminPlayerSearch, adminOnly: true },
       { key: 'users', label: 'Пользователи', icon: 'handshake', component: AdminUsers, adminOnly: true },
       { key: 'verification', label: 'Верификация', icon: 'check', component: AdminVerification, adminOnly: true },
       { key: 'referrals', label: 'Рефералы', icon: 'gift', component: AdminReferrals, adminOnly: true },
@@ -125,6 +134,7 @@ const SECTIONS = [
   {
     title: 'Экономика',
     items: [
+      { key: 'donate', label: 'Продажа статусов', icon: 'coin', component: AdminDonations, adminOnly: true },
       { key: 'shop', label: 'Магазин', icon: 'coin', component: AdminShop },
       { key: 'achievements', label: 'Ачивки', icon: 'medal', component: AdminAchievements, adminOnly: true },
     ],
@@ -139,6 +149,9 @@ const SECTIONS = [
 ]
 
 const canSee = (item) => {
+  if (role.value === 'helper') return ['support', 'punishments'].includes(item.key)
+  if (item.key === 'screenshares') return item.roles.includes(role.value)
+  if (item.key === 'punishments') return item.roles.includes(role.value)
   if (access.value) {
     if (access.value.owner) return true
     if (item.key === 'testers') {
@@ -192,6 +205,7 @@ async function loadCounters() {
 const dossierId = ref(null)
 
 function openDossier(userId) {
+  if (!can('dossier')) return
   dossierId.value = userId
 }
 
@@ -263,11 +277,11 @@ onUnmounted(() => clearInterval(countersTimer))
 
         <h1>{{ current?.label }}</h1>
 
-        <AdminPlayerSearch v-if="!access || access.owner" class="admin-main__search" @select="openDossier" />
+        <AdminPlayerSearch v-if="can('dossier')" class="admin-main__search" @select="openDossier" />
       </header>
 
       <TabTransition :active="tab">
-        <component :is="current.component" v-if="current" :key="tab" />
+        <component :is="current.component" v-if="current" :key="tab" @select="openDossier" />
       </TabTransition>
     </main>
 

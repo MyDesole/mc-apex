@@ -11,6 +11,11 @@ export const SUPPORT_CATEGORIES = {
     tier_test: 'Тир-тесты',
     shop: 'Магазин и ApexCoin',
     clan: 'Кланы',
+    report: 'Жалоба на игрока',
+    appeal: 'Апелляция',
+    ss_appeal: 'Апелляция проверки',
+    staff_apply: 'Заявка в персонал',
+    media_apply: 'Заявка на медиа',
     bug: 'Ошибка на сайте',
     other: 'Другое',
 }

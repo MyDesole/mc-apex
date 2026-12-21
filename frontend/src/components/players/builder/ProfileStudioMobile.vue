@@ -225,7 +225,7 @@ function resetTheme() {
   color: #ece9f5;
   background: #0c0b12;
 
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-body, system-ui, sans-serif);
 }
 
 .ms button { font-family: inherit; }
@@ -265,8 +265,11 @@ function resetTheme() {
 
 .ms-top__btn--primary {
   color: #fff;
-  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  background: #7c3aed;
   border-color: transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  box-shadow: none;
 }
 
 .ms-top__btn:disabled { opacity: 0.6; }

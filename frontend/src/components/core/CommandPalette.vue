@@ -1,4 +1,5 @@
 <script setup>
+import { winterEnabled } from '@/game/winter/availability.js'
 /**
  * Командная палитра: поиск по всему сайту и быстрые переходы.
  *
@@ -36,12 +37,12 @@ const recent = ref(loadRecent())
 /* ------------------------------ Разделы сайта ------------------------------ */
 
 const PAGES = [
+  ...(winterEnabled ? [{ label: 'Новогоднее восхождение', to: '/winter', hint: 'Бесконечная гора и подарки Санты' }] : []),
   { label: 'Главная', to: '/', hint: 'Обзор, новости и топы' },
   { label: 'Рейтинг игроков', to: '/players', hint: 'Все игроки по тирам', auth: true },
   { label: 'Сравнить игроков', to: '/compare', hint: 'Двое игроков бок о бок', auth: true },
   { label: 'Кланы', to: '/clans', hint: 'Рейтинг и набор' },
   { label: 'Форум', to: '/forum', hint: 'Обсуждения сообщества' },
-  { label: 'Война за хребет', to: '/frontier', hint: 'Кампания и призы' },
   { label: 'Турниры', to: '/tournaments', hint: 'Расписание и сетки' },
   { label: 'Новости', to: '/news', hint: 'Обновления проекта' },
   { label: 'Магазин', to: '/shop', hint: 'Рамки, эффекты, приоритет' },

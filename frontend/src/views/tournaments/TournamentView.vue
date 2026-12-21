@@ -1,9 +1,4 @@
 <script setup>
-/**
- * Страница турнира: большой баннер с призом и кнопкой участия,
- * обратный отсчёт до конца регистрации или старта, цифры турнира,
- * участники с аватарками, чемпион и сетка.
- */
 import PageLoader from '@/components/core/PageLoader.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -14,7 +9,7 @@ import AdminTournamentBracket from '@/components/admin/AdminTournamentBracket.vu
 import PageState from '@/components/core/PageState.vue'
 import UserName from '@/components/players/UserName.vue'
 import { clanLink, userLink } from '@/utils/links.js'
-import { rankColor, rankLabel } from '@/utils/playerStyling.js'
+import { avatarLetter, rankColor, rankLabel } from '@/utils/playerStyling.js'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -47,11 +42,6 @@ const status = computed(() => STATUS[tournament.value?.status] ?? STATUS.draft)
 
 const approved = computed(() => (tournament.value?.participants ?? []).filter((p) => p.status === 'approved'))
 const pending = computed(() => (tournament.value?.participants ?? []).filter((p) => p.status === 'pending'))
-
-const fill = computed(() => {
-  const max = tournament.value?.max_participants || 0
-  return max ? Math.min(100, Math.round((approved.value.length / max) * 100)) : 0
-})
 
 const prize = computed(() => {
   const amount = Number(tournament.value?.prize_pool || 0)
@@ -153,33 +143,27 @@ onUnmounted(() => clearInterval(clock))
   <PageLoader v-if="loading" />
 
   <div v-else-if="tournament" class="tp" :class="`tp--${status.tone}`">
-    <!-- ===================== ГЕРОЙ ===================== -->
     <header class="tp-hero">
-      <div
-          class="tp-hero__bg"
-          :style="tournament.banner_url ? { backgroundImage: `url(${tournament.banner_url})` } : null"
-      ></div>
-      <div class="tp-hero__shade"></div>
-      <div class="tp-hero__grid" aria-hidden="true"></div>
+      <img v-if="tournament.banner_url" class="tp-hero__banner" :src="tournament.banner_url" alt="" />
 
       <div class="tp-hero__inner">
         <div class="tp-hero__main">
+          <h1 class="tp-title">{{ tournament.name }}</h1>
+
           <div class="tp-chips">
-            <span class="tp-chip tp-chip--status"><i></i>{{ status.label }}</span>
-            <span class="tp-chip">{{ tournament.type === 'solo' ? '⚔ 1 на 1' : '⛨ Клан на клан' }}</span>
+            <span class="tp-chip tp-chip--status">{{ status.label }}</span>
+            <span class="tp-chip">{{ tournament.type === 'solo' ? '1 на 1' : 'Клан на клан' }}</span>
             <span v-if="tournament.min_tier || tournament.max_tier" class="tp-chip">
               Тиры {{ tournament.min_tier || 'E' }}–{{ tournament.max_tier || 'S' }}
             </span>
           </div>
-
-          <h1 class="tp-title">{{ tournament.name }}</h1>
 
           <!-- Отсчёт -->
           <div v-if="countdown" class="tp-count">
             <span class="tp-count__label">{{ countdown.label }}</span>
             <div class="tp-count__digits">
               <span v-for="[value, unit] in countdown.parts" :key="unit">
-                <b>{{ String(value).padStart(2, '0') }}</b>{{ unit }}
+                <b>{{ value }}</b> {{ unit }}
               </span>
             </div>
           </div>
@@ -196,7 +180,7 @@ onUnmounted(() => clearInterval(clock))
                   @click="register"
               >{{ registering ? 'Отправляем…' : 'Участвовать' }}</button>
               <RouterLink v-else-if="registrationOpen" to="/login" class="tp-btn tp-btn--primary">Войти и участвовать</RouterLink>
-              <span v-else class="tp-cta__note">Регистрация закрыта</span>
+              <span v-else-if="tournament.status === 'registration'" class="tp-empty">Регистрация закрыта</span>
             </template>
 
             <template v-else>
@@ -209,10 +193,9 @@ onUnmounted(() => clearInterval(clock))
         </div>
 
         <!-- Приз -->
-        <aside class="tp-prize">
-          <span class="tp-prize__cup" aria-hidden="true">🏆</span>
+        <aside v-if="prize || tournament.prize_description" class="tp-prize">
           <span class="tp-prize__label">Призовой фонд</span>
-          <strong class="tp-prize__value">{{ prize || 'Слава и титул' }}</strong>
+          <strong v-if="prize" class="tp-prize__value">{{ prize }}</strong>
           <p v-if="tournament.prize_description" class="tp-prize__desc">{{ tournament.prize_description }}</p>
         </aside>
       </div>
@@ -223,7 +206,6 @@ onUnmounted(() => clearInterval(clock))
       <div class="tp-stat">
         <span class="tp-stat__label">Участники</span>
         <strong>{{ approved.length }} <small>/ {{ tournament.max_participants }}</small></strong>
-        <div class="tp-stat__bar"><i :style="{ width: `${fill}%` }"></i></div>
       </div>
       <div class="tp-stat">
         <span class="tp-stat__label">Старт</span>
@@ -241,10 +223,9 @@ onUnmounted(() => clearInterval(clock))
 
     <!-- ===================== ЧЕМПИОН ===================== -->
     <section v-if="tournament.champion" class="tp-champion">
-      <div class="tp-champion__rays" aria-hidden="true"></div>
       <span class="tp-champion__avatar">
-        <img v-if="tournament.champion.avatar_url" :src="tournament.champion.avatar_url" :alt="tournament.champion.username" />
-        <template v-else>🏆</template>
+        <img v-if="tournament.champion.avatar_url" :src="tournament.champion.avatar_url" alt="" />
+        <template v-else>{{ avatarLetter(tournament.champion.username || tournament.champion.tag) }}</template>
       </span>
       <div>
         <span class="tp-champion__label">Чемпион турнира</span>
@@ -262,17 +243,14 @@ onUnmounted(() => clearInterval(clock))
     <div class="tp-layout">
       <div class="tp-col">
         <!-- Описание -->
-        <section class="tp-card">
+        <section v-if="tournament.description" class="tp-card">
           <h2 class="tp-card__title">О турнире</h2>
-          <p class="tp-desc">{{ tournament.description || 'Описание пока не добавили.' }}</p>
+          <p class="tp-desc">{{ tournament.description }}</p>
         </section>
 
         <!-- Сетка -->
         <section class="tp-card">
-          <header class="tp-card__head">
-            <h2 class="tp-card__title">Турнирная сетка</h2>
-            <span v-if="tournament.matches?.length" class="tp-card__count">{{ tournament.matches.length }} матчей</span>
-          </header>
+          <h2 class="tp-card__title">Турнирная сетка</h2>
           <AdminTournamentBracket
               v-if="tournament.matches?.length"
               :matches="tournament.matches"
@@ -289,26 +267,24 @@ onUnmounted(() => clearInterval(clock))
           <span class="tp-card__count">{{ approved.length }}</span>
         </header>
 
-        <p v-if="!approved.length && !pending.length" class="tp-empty">Пока никто не записался — будь первым!</p>
+        <p v-if="!approved.length && !pending.length" class="tp-empty">Заявок пока нет.</p>
 
         <RouterLink
-            v-for="(p, i) in [...approved, ...pending]"
+            v-for="p in [...approved, ...pending]"
             :key="p.id"
             :to="participantLink(p)"
             class="tp-person"
-            :class="{ 'tp-person--pending': p.status !== 'approved' }"
-            :style="{ '--i': i }"
         >
           <span class="tp-person__avatar" :style="p.clan ? { background: p.clan.banner_color } : null">
             <img v-if="p.user?.avatar_url || p.clan?.avatar_url" :src="p.user?.avatar_url || p.clan?.avatar_url" alt="" loading="lazy" />
-            <template v-else>{{ (p.user?.username || p.clan?.tag || '?').charAt(0).toUpperCase() }}</template>
+            <template v-else>{{ avatarLetter(p.user?.username || p.clan?.tag) }}</template>
           </span>
           <span class="tp-person__info">
             <span class="tp-person__name">
               <UserName v-if="p.user" :user="p.user" />
               <template v-else>[{{ p.clan?.tag }}] {{ p.clan?.name }}</template>
             </span>
-            <small>{{ p.status === 'approved' ? 'Участник' : 'На рассмотрении' }}</small>
+            <small v-if="p.status === 'pending'">На рассмотрении</small>
           </span>
           <span
               v-if="p.user?.tier"

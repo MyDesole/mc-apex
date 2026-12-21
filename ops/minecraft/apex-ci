@@ -40,7 +40,7 @@ def main():
         return
     if args == ['deps']:
         with tarfile.open(fileobj=sys.stdout.buffer, mode='w|') as archive:
-            for path, name in [(SERVER/'WindSpigot-2.1.4.jar', 'Spigot.jar'), (SERVER/'plugins/Alley-2.2.15-BedFightFix-v3.jar', 'Alley.jar'), (SERVER/'plugins/BedWars1058.jar', 'bw.jar'), (SERVER/'plugins/ProtocolLib.jar', 'ProtocolLib.jar'), (SERVER/'plugins/ApexTierTests-Tactics.jar', 'ApexTierTests-base.jar')]:
+            for path, name in [(SERVER/'WindSpigot-2.1.4.jar', 'Spigot.jar'), (SERVER/'plugins/Alley-2.2.15-BedFightFix-v3.jar', 'Alley.jar'), (SERVER/'plugins/BedWars1058.jar', 'bw.jar'), (SERVER/'plugins/ProtocolLib.jar', 'ProtocolLib.jar'), (SERVER/'plugins/LuckPerms.jar', 'LuckPerms.jar'), (SERVER/'plugins/ApexTierTests-Tactics.jar', 'ApexTierTests-base.jar')]:
                 archive.add(path, arcname=name, recursive=False)
         return
     if len(args) != 2 or args[0] not in ('stage', 'deploy', 'rollback') or not re.fullmatch(r'[a-f0-9]{40}', args[1]):

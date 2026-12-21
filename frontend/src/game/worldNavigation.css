@@ -1,0 +1,12 @@
+/* Shared by both world editions, after all room skins in specificity. */
+.world-access > .world .room{top:var(--header-height,64px)}
+.world-access > .world .room > header.room__top{flex:0 0 auto;min-height:56px;height:auto;isolation:isolate}
+.world-access > .world .room > header.room__top .room__exit{flex-shrink:0;min-height:40px;white-space:nowrap}
+@media(max-width:760px){
+ .world-access > .world .room > header.room__top{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 12px;gap:6px 10px}
+ .world-access > .world .room > header.room__top .room__exit{grid-column:1;grid-row:1;justify-self:start}
+ .world-access > .world .room > header.room__top .room__sign{grid-column:1/-1;grid-row:2;min-width:0;text-align:center;font-size:14px;overflow-wrap:anywhere;padding:2px 6px}
+ .world-access > .world .room > header.room__top>:not(.room__exit):not(.room__sign):not(.room__wallet){grid-column:2;grid-row:1}
+ .world-access > .world .room > header.room__top .room__wallet{display:none}
+ .world .room > .room__body{padding-bottom:env(safe-area-inset-bottom,0px)}
+}

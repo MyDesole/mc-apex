@@ -43,6 +43,7 @@ class PlayerProfileResource extends JsonResource
              * сверять роль со списком. Персонал не участвует в рейтинге.
              */
             'is_staff' => $user->isStaff(),
+            'staff' => $user->isStaffMember(),
             // Вне рейтинга: профиль прячет место и разбор очков
             'is_unranked' => $user->isUnranked(),
 

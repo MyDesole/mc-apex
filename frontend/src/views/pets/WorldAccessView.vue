@@ -1,4 +1,5 @@
 <script setup>
+import '@/game/worldNavigation.css'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {useAuthStore} from '@/stores/core/auth.js'

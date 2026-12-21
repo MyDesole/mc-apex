@@ -21,6 +21,10 @@ export const supportApi = {
     close(id) {
         return api.post(`/support/tickets/${id}/close`)
     },
+
+    rate(id, rating) {
+        return api.post(`/support/tickets/${id}/rating`, { rating })
+    },
 }
 
 /** Очередь поддержки для модератора и админа. */

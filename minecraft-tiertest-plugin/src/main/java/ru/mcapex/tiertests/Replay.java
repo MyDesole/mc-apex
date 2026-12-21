@@ -48,8 +48,21 @@ final class Replay {
     /** Кликов указанного типа за секунду, заканчивающуюся в момент t. */
     int cps(double t, int type) {
         int n = 0;
-        for (int[] c : clicks) if (c[1] == type && c[0] <= t && c[0] > t - 1000) n++;
+        for (int i = firstClickAfter(t - 1000); i < clicks.length && clicks[i][0] <= t; i++) {
+            if (clicks[i][1] == type) n++;
+        }
         return n;
+    }
+
+    private int firstClickAfter(double t) {
+        int left = 0;
+        int right = clicks.length;
+        while (left < right) {
+            int middle = (left + right) >>> 1;
+            if (clicks[middle][0] <= t) left = middle + 1;
+            else right = middle;
+        }
+        return left;
     }
 
     int total(int type) {
@@ -222,7 +235,26 @@ final class Replay {
     static String[] parseName(String fileName) {
         Matcher m = FILE.matcher(fileName);
         // записи первой версии шли без карты - это были 32 блока
-        return m.matches() ? new String[]{m.group(1), m.group(2), m.group(3) == null ? "32" : m.group(3), m.group(4)} : null;
+        if (!m.matches()) return null;
+        String nick = m.group(2);
+        String map = m.group(3);
+        if (map == null && m.group(1).length() > 15) {
+            int split = nick.lastIndexOf('_');
+            if (split > 0) {
+                String candidate = nick.substring(split + 1);
+                FbMap known = FbMap.of(candidate);
+                if (known != null && known.id.equals(candidate)) {
+                    map = candidate;
+                    nick = nick.substring(0, split);
+                }
+            }
+        }
+        try {
+            Long.parseLong(m.group(4));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        return new String[]{m.group(1), nick, map == null ? "32" : map, m.group(4)};
     }
 
     static String fileName(String stamp, String nick, String map, long value) {

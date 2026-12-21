@@ -374,3 +374,17 @@
     justify-content: center;
   }
 }
+
+.cw-form__notice {
+  padding: .8rem 1rem;
+  border-radius: .65rem;
+  background: #292035;
+  color: #e0d2f3;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.cw-form__notice a {
+  color: #d8b8ff;
+  text-decoration: underline;
+}

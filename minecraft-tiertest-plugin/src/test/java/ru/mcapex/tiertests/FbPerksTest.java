@@ -35,6 +35,7 @@ public final class FbPerksTest {
         check(p.preset(u, "one", 1).get("map").equals("24"), "preset persists restart");
         for (int i=0;i<5;i++) check(p.toggleFavorite(u, "favorite" + i, 1), "favorite slot " + i);
         check(!p.toggleFavorite(u, "over-limit", 1), "favorite limit");
+        check(p.flush(), "favorite change saved before acknowledgement");
         p = new FbPerks(directory, log);
         check(p.favorite(u, "favorite0"), "favorite acknowledgement is durable");
         check(p.toggleFavorite(u, "favorite0", 0), "downgraded user can remove existing favorite");

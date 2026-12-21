@@ -2,10 +2,11 @@
 
 namespace App\Domains\Core\Controllers\Api\Admin;
 
-use App\Http\Controllers\Controller;
-use App\Domains\Core\Requests\Admin\UpdateSiteSettingsRequest;
 use App\Domains\Core\Models\SiteSetting;
+use App\Domains\Core\Requests\Admin\UpdateSiteSettingsRequest;
+use App\Domains\Core\Services\QuickActionsSettings;
 use App\Domains\Players\Services\RatingService;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 
 class SiteSettingsController extends Controller
@@ -17,6 +18,7 @@ class SiteSettingsController extends Controller
             'socials' => SiteSetting::group('socials'),
             'footer' => SiteSetting::group('footer'),
             'stats' => SiteSetting::group('stats'),
+            'quick_actions' => QuickActionsSettings::settings(),
             // Очки рейтинга: значения по умолчанию, пока админ их не менял
             'rating' => array_merge(RatingService::DEFAULTS, SiteSetting::group('rating')),
         ]);

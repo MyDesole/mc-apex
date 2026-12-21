@@ -62,7 +62,7 @@ public final class AuthListeners implements Listener {
         }
         try {
             if (!manager.canAdmit(event.getName())) event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    "§eСначала зарегистрируйся на mc-apex.ru и привяжи этот Minecraft-ник в профиле.");
+                    "§fСначала зарегистрируйся на mc-apex.ru и привяжи этот Minecraft-ник в профиле.");
             else admitted.put(event.getUniqueId(), System.currentTimeMillis());
         } catch (Exception ex) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, "§cПроверка аккаунта временно недоступна. Попробуй позже.");
@@ -110,11 +110,12 @@ public final class AuthListeners implements Listener {
         event.setCancelled(true);
         event.getRecipients().clear();
 
-        String message = event.getMessage();
         event.setMessage("");
-
-        // Проверка пароля уходит в сеть, поэтому её делает менеджер асинхронно
-        plugin.getServer().getScheduler().runTask(plugin, () -> manager.handleChat(player, message));
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && isPending(player)) {
+                player.sendMessage(manager.config().prefix() + "§fДля входа введи /login <пароль> или /l <пароль>.");
+            }
+        });
     }
 
     /* ----------------------------- Заморозка ----------------------------- */
@@ -148,26 +149,12 @@ public final class AuthListeners implements Listener {
             return;
         }
 
+        Location target = (session != null && session.frozenAt() != null ? session.frozenAt() : from);
+        // WindSpigot sends the original 'from' Location when cancelling a move. Mutate
+        // that object (not setFrom), preserving this packet's new view direction.
+        from.setX(target.getX()); from.setY(target.getY()); from.setZ(target.getZ());
+        from.setYaw(to.getYaw()); from.setPitch(to.getPitch());
         event.setCancelled(true);
-
-        Location target = (session != null && session.frozenAt() != null ? session.frozenAt() : from).clone();
-
-        // Угол камеры оставляем как у игрока: иначе телепорт разворачивает
-        // обзор на угол спавна и играть неудобно
-        target.setYaw(player.getLocation().getYaw());
-        target.setPitch(player.getLocation().getPitch());
-
-        // Телепорт в следующем тике: иначе рекурсия и «резинка»
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline() && !manager.isAuthenticated(player)) {
-                Location now = player.getLocation();
-
-                target.setYaw(now.getYaw());
-                target.setPitch(now.getPitch());
-
-                manager.teleportFrozen(player, target);
-            }
-        });
     }
 
     /** Прыжок с места: движение по Y тоже ловим отдельным событием. */
@@ -178,19 +165,28 @@ public final class AuthListeners implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        if (!isPending(event.getPlayer())) {
-            return;
-        }
-
-        /*
-         * Отменяем до разбора команды: иначе пароль, случайно набранный
-         * со слэшем, попал бы в лог сервера.
-         */
+        Player player = event.getPlayer();
+        String raw = event.getMessage();
+        int separator = raw.indexOf(' ');
+        String label = (separator < 0 ? raw : raw.substring(0, separator)).toLowerCase(java.util.Locale.ROOT);
+        boolean login = label.equals("/login") || label.equals("/apexauth:login");
+        boolean shortLogin = label.equals("/l");
+        String password = separator < 0 ? "" : raw.substring(separator + 1).stripLeading();
+        boolean pending = isPending(player);
+        // An authenticated bare /l stays owned by /leave. Never register it globally.
+        if (!pending && !login && !(shortLogin && !password.isEmpty())) return;
         event.setCancelled(true);
         event.setMessage("/__apex_auth_pending__");
-        event.getPlayer().sendMessage(manager.config().prefix() + "§7Сначала войди.");
+        if (!pending) {
+            player.sendMessage("§7Ты уже вошёл. Для выхода из режима: /leave или /l.");
+        } else if (login || shortLogin) {
+            if (password.isEmpty()) player.sendMessage("§fИспользование: /login <пароль> или /l <пароль>");
+            else manager.handleChat(player, password);
+        } else {
+            player.sendMessage(manager.config().prefix() + "§7Сначала войди.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

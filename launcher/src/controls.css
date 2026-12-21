@@ -1,0 +1,18 @@
+/* Action controls share a compact rhythm; navigation, cards and media keep their layouts. */
+.launcher :is(.settings-page,.client-tools,.account-preview-details,.nickname-form,.device-login,.error-banner,.update-notice,.empty-state,.friends-page) button:where(:not(.text-button,.icon-button,.image-open,.account-site,.account-actions button,.tools-tabs button)){min-height:34px;font-size:12px;font-weight:500;line-height:18px;gap:7px;border-radius:6px;box-shadow:none}
+.launcher :is(.settings-page,.client-tools,.nickname-form,.device-login) button:where(:not(.tools-tabs button,.image-open)){padding:7px 12px;background:var(--control-bg);border-color:var(--control-border);color:var(--control-fg)}
+.launcher :is(.settings-page,.client-tools,.nickname-form,.device-login) button:where(:not(.tools-tabs button,.image-open)):hover{background:var(--control-hover);border-color:var(--control-border-hover);color:#e8dcef}
+.launcher :is(.settings-page,.client-tools,.nickname-form,.device-login) button:where(:not(.tools-tabs button,.image-open)):disabled{background:#1b1721;border-color:#ffffff0b;color:#776b83;opacity:.5;cursor:default}
+.launcher .account-select{font-weight:500;background:#765496;border-color:#ab87cb55;color:#f1e7fc;min-height:34px;padding:7px 12px}
+.launcher .account-select:hover:enabled{background:#8661a8;border-color:#b99bd475}
+.launcher .account-select:disabled{background:#211b29;border-color:#ffffff12;color:#8f809d;opacity:.65}
+.launcher .accounts-add .add-account-button{background:#e4d9ee;border-color:#e4d9ee;color:#2b2034;font-weight:500}
+.launcher .accounts-add .add-account-button:hover{background:#f0e7f7;border-color:#f0e7f7}
+.launcher .mod-filters button,.launcher .tools-tabs button{font-weight:500}
+.launcher button:active:enabled{filter:brightness(.94)}
+.launcher button:disabled:hover{cursor:default}
+@media(prefers-reduced-motion:reduce){.launcher button{transition:none}}
+
+.launcher button:focus-visible{outline:2px solid #b99ad6;outline-offset:3px}
+
+.launcher .error .diagnostic-error-button{width:auto;min-width:170px;padding:7px 10px;white-space:nowrap;min-height:32px;font-size:11px;background:#ffffff08;border:1px solid #ffffff16;border-radius:5px;color:#dac4e6}.diagnostic-notice{margin:0 0 12px;color:#c6a9dc;font-size:12px}

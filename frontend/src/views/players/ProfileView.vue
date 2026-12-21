@@ -1,4 +1,5 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
 import { notifyError } from '@/utils/toast.js'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -104,6 +105,11 @@ async function loadRecommendations() {
     const data = await api.get(
         `/players/${auth.user.id}`,
     )
+
+    // Own and public pages use the same freshly loaded presentation data.
+    if (data.user?.id === auth.user?.id) auth.user = { ...auth.user, ...data.user }
+    if (data.rank) auth.rank = data.rank
+    if ('rating' in data) auth.rating = data.rating
 
     recommendations.value =
         data.recommendations ?? []
@@ -292,9 +298,12 @@ onMounted(async () => {
             <p>Тир, аспекты, ачивки и настройка оформления</p>
           </div>
 
-          <RouterLink :to="{ name: 'user', params: { id: user.username }, query: { preview: '1' } }" class="btn btn-secondary">
-            Как видят другие
-          </RouterLink>
+          <div class="profile-header__actions">
+            <RouterLink :to="{ name: 'discord-settings' }" class="btn btn-secondary">Discord</RouterLink>
+            <RouterLink :to="{ name: 'user', params: { id: user.username }, query: { preview: '1' } }" class="btn btn-secondary">
+              Как видят другие
+            </RouterLink>
+          </div>
         </div>
       </header>
 
@@ -513,6 +522,7 @@ onMounted(async () => {
           v-model="showTierTestForm"
           :active-test="activeTest"
           @created="onTierTestCreated"
+          @bridge-created="onBridgeCreated"
       />
 
       <BridgeTechniqueForm
@@ -633,6 +643,7 @@ onMounted(async () => {
       </small>
     </div>
 
+    <FeedList v-if="user" :user-id="user.id" heading="Мои публикации" />
     <MinecraftLinkModal
         v-if="linkNick"
         :nick="linkNick"

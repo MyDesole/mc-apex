@@ -53,10 +53,11 @@ class MinecraftModesService
             $table = $filters['table'] ?? 'current';
             $map = $filters['distance'] ?? '32';
             $all = collect($data['tables'][$table] ?? [])->where('map', $map)->values();
-            $records = $all->filter(fn ($p) => $p['best'] >= 0);
+            $isRanked = fn ($player) => $player['best'] >= 0 && strcasecmp($player['name'], 'KingDewier') !== 0;
+            $records = $all->filter($isRanked);
             $out['summary'] = ['players' => $all->count(), 'records' => $records->count(), 'attempts24' => $all->sum('attempts24'), 'finishes24' => $all->sum('finishes24'), 'online' => $data['online'] ?? 0];
             $players = $records->sort(fn ($a, $b) => ($map === 'inf' ? ($b['best'] <=> $a['best']) : ($a['best'] <=> $b['best'])) ?: strcasecmp($a['name'], $b['name']))->values();
-            $out['tables'] = collect(['current' => 'Новая карта · золотые плиты', 'islands' => 'Архив · Akina до плит', 'classic' => 'Архив · старые платформы'])->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'records' => collect($data['tables'][$key] ?? [])->filter(fn ($p) => $p['best'] >= 0)->count()])->values()->all();
+            $out['tables'] = collect(['current' => 'Новая карта · золотые плиты', 'islands' => 'Архив · Akina до плит', 'classic' => 'Архив · старые платформы'])->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'records' => collect($data['tables'][$key] ?? [])->filter($isRanked)->count()])->values()->all();
             $personal = $target ? $all->first(fn ($p) => $this->belongs($p, $target)) : null;
             if ($own) {
                 $uuids = collect($data['tables'] ?? [])->flatten(1)->filter(fn ($p) => is_array($p) && $this->belongs($p, $target))->pluck('uuid')->unique()->all();

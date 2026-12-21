@@ -2,13 +2,15 @@
 
 namespace App\Domains\Users\Controllers\Api\Admin;
 
-use App\Http\Controllers\Controller;
+use App\Domains\Moderation\Models\ModerationLog;
+use App\Domains\Moderation\Services\PunishmentService;
+use App\Domains\Users\Models\User;
 use App\Domains\Users\Requests\Admin\BanUserRequest;
 use App\Domains\Users\Requests\Admin\VerifyUserRequest;
-use App\Domains\Users\Models\User;
-use App\Domains\Moderation\Models\ModerationLog;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class UserController extends Controller
 {
@@ -80,13 +82,12 @@ class UserController extends Controller
      * Выдать верификацию.
      */
 
-
     /**
      * Снять верификацию.
      */
     public function unverify(Request $request, User $user): JsonResponse
     {
-        if (!$user->is_verified) {
+        if (! $user->is_verified) {
             return response()->json(['message' => 'Уже не верифицирован.'], 422);
         }
 
@@ -100,8 +101,6 @@ class UserController extends Controller
         return response()->json(['user' => $user->fresh()]);
     }
 
-
-
     public function show(Request $request, User $user): JsonResponse
     {
         $user->load([
@@ -111,6 +110,7 @@ class UserController extends Controller
             'clanMember.clan',
             'tierTests' => fn ($q) => $q->latest()->limit(20),
         ]);
+
         return response()->json([
             'user' => array_merge($user->toArray(), [
                 'aspects' => [
@@ -122,36 +122,23 @@ class UserController extends Controller
         ]);
     }
 
-    public function ban(BanUserRequest $request, User $user): JsonResponse
+    public function ban(BanUserRequest $request, User $user, PunishmentService $punishments): JsonResponse
     {
         abort_if($user->id === $request->user()->id, 422, 'Нельзя забанить себя.');
         abort_if($user->isAdmin(), 422, 'Нельзя забанить администратора.');
 
-        $user->update([
-            'is_banned' => true,
-            'ban_reason' => $request->string('reason')->toString(),
-            'banned_until' => $request->input('until'),
-            'banned_by' => $request->user()->id,
-        ]);
-
-        ModerationLog::record($request->user(), 'user.ban', $user->id, [
-            'reason' => $user->ban_reason,
-            'until' => $request->input('until'),
+        $until = $request->input('until');
+        $punishments->issue($request->user(), $user, 'site', [
+            'type' => 'ban', 'reason' => $request->string('reason')->toString(),
+            'duration_seconds' => $until ? max(1, (int) now()->diffInSeconds(Carbon::parse($until))) : null,
         ]);
 
         return response()->json(['user' => $user->fresh()]);
     }
 
-    public function unban(Request $request, User $user): JsonResponse
+    public function unban(Request $request, User $user, PunishmentService $punishments): JsonResponse
     {
-        $user->update([
-            'is_banned' => false,
-            'ban_reason' => null,
-            'banned_until' => null,
-            'banned_by' => null,
-        ]);
-
-        ModerationLog::record($request->user(), 'user.unban', $user->id);
+        $punishments->liftSiteBan($request->user(), $user);
 
         return response()->json(['user' => $user->fresh()]);
     }

@@ -60,7 +60,7 @@ final class ProjectReportController
 
     private function period(Request $request): string
     {
-        abort_unless(StaffAccess::owner($request->user()), 403);
+        abort_unless(StaffAccess::allows($request->user(), 'project-analytics'), 403);
 
         return $request->validate([
             'period' => ['sometimes', 'required', Rule::in(array_keys(ProjectReportService::PERIODS))],

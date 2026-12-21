@@ -131,7 +131,7 @@ final class BwTeamSelect implements Listener {
             boolean selected = t.getName().equals(mine);
             List<String> lore = new ArrayList<String>();
             lore.add("§7Мест выбрано: §f" + chosen + "§7/§f" + a.getMaxInTeam());
-            lore.add(selected ? "§aТы выбрал эту команду" : full ? "§cМеста закончились" : "§eНажми, чтобы выбрать");
+            lore.add(selected ? "§aТы выбрал эту команду" : full ? "§cМеста закончились" : "§fНажми, чтобы выбрать");
             ItemStack wool = new ItemStack(Material.WOOL, 1, (short) t.getColor().itemByte());
             ItemMeta im = wool.getItemMeta();
             im.setDisplayName(t.getColor().chat() + "§l" + t.getName() + (selected ? " §a✔" : ""));
@@ -141,7 +141,7 @@ final class BwTeamSelect implements Listener {
             map.put(slot, t.getName());
             slot++;
         }
-        inv.setItem(rows * 9 - 1, named(Material.BARRIER, 0, "§7Случайная команда", mine == null ? "§aСейчас так" : "§eНажми, чтобы сбросить выбор"));
+        inv.setItem(rows * 9 - 1, named(Material.BARRIER, 0, "§7Случайная команда", mine == null ? "§aСейчас так" : "§fНажми, чтобы сбросить выбор"));
         map.put(rows * 9 - 1, "");
         slots.put(p.getUniqueId(), map);
         p.openInventory(inv);
@@ -162,7 +162,7 @@ final class BwTeamSelect implements Listener {
         String team = map.get(e.getRawSlot());
         if (team.isEmpty()) {
             choice.remove(p.getUniqueId());
-            p.sendMessage("§6Команда: §7выбор сброшен, будешь в случайной.");
+            p.sendMessage("§dКоманда: §7выбор сброшен, будешь в случайной.");
             open(p, a);
             return;
         }
@@ -171,7 +171,7 @@ final class BwTeamSelect implements Listener {
             return;
         }
         choice.put(p.getUniqueId(), team);
-        p.sendMessage("§6Команда: §7ты выбрал §f" + team + "§7. Тебя посадят туда на старте.");
+        p.sendMessage("§dКоманда: §7ты выбрал §f" + team + "§7. Тебя посадят туда на старте.");
         open(p, a);
     }
 

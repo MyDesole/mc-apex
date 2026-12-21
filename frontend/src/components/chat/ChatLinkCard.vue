@@ -17,7 +17,7 @@ const props = defineProps({
   card: { type: Object, required: true },
 })
 
-const LABELS = { player: 'Игрок', pet: 'Питомец', clan: 'Клан', lot: 'Лот аукциона' }
+const LABELS = { post: 'Пост из ленты', player: 'Игрок', pet: 'Питомец', clan: 'Клан', lot: 'Лот аукциона' }
 
 const label = computed(() => LABELS[props.card.type] ?? 'Ссылка')
 
@@ -62,8 +62,12 @@ const lotState = computed(() => {
 
 <template>
   <RouterLink :to="card.url" class="link-card" :class="`link-card--${card.type}`">
+    <template v-if="card.type === 'post'">
+      <span class="link-card__avatar"><img v-if="card.image_url" :src="card.image_url" alt="Вложение к посту" loading="lazy"><AppIcon v-else icon="chat" :size="24" /></span>
+      <span class="link-card__body"><span class="link-card__label">Пост из ленты</span><span class="link-card__title">{{ card.title }}</span><span class="link-card__sub">{{ card.excerpt }}</span></span>
+    </template>
     <!-- Игрок -->
-    <template v-if="card.type === 'player'">
+    <template v-else-if="card.type === 'player'">
       <span class="link-card__avatar">
         <img v-if="card.avatar_url" :src="card.avatar_url" :alt="card.username">
         <template v-else>{{ (card.username || '?').charAt(0).toUpperCase() }}</template>
@@ -140,7 +144,7 @@ const lotState = computed(() => {
 
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--card-accent, #a78bfa);
+
   border-radius: 8px;
 
   transition: background 0.15s ease, border-color 0.15s ease;

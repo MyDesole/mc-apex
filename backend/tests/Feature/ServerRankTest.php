@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Domains\Minecraft\Models\MinecraftGrant;
+use App\Domains\Minecraft\Services\MinecraftLinkService;
+use App\Domains\Minecraft\Services\ServerPrefixService;
+use App\Domains\Minecraft\Services\ServerRankService;
 use App\Domains\Users\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -103,6 +106,54 @@ class ServerRankTest extends TestCase
         $grant = MinecraftGrant::first();
         $this->assertNotNull($grant);
         $this->assertSame(['lp user Alex_77 parent add mvp'], $grant->commands);
+    }
+
+    public function test_bridge_curator_follows_authenticated_uuid_after_nickname_change(): void
+    {
+        $oldUuid = '7a10de76-8d3a-33d8-af47-b867c2a50fa5';
+        $newUuid = '069a79f4-44e9-4726-a5be-fca90e38aaf5';
+        $player = $this->linked(['role' => 'bridge_curator', 'password' => 'site-password']);
+        $ranks = app(ServerRankService::class);
+        $ranks->syncRole($player);
+        $this->assertDatabaseCount('minecraft_grants', 0);
+        $this->assertDatabaseHas('server_rank_grants', ['user_id' => $player->id, 'rank' => 'bridge_curator', 'source' => 'role']);
+
+        $links = app(MinecraftLinkService::class);
+        $this->assertTrue($links->login('Steve_1', 'site-password', $oldUuid)['ok']);
+        $this->assertSame(["lp user {$oldUuid} parent add bridge_curator"], MinecraftGrant::latest('id')->firstOrFail()->commands);
+
+        $links->claimNickname($player, 'Bridge_New');
+        $this->assertSame(["lp user {$oldUuid} parent remove bridge_curator"], MinecraftGrant::latest('id')->firstOrFail()->commands);
+        $this->assertDatabaseCount('minecraft_grants', 2);
+        $this->assertFalse($links->login('Bridge_New', 'bad-password', $newUuid)['ok']);
+        $this->assertDatabaseCount('minecraft_grants', 2);
+
+        $this->assertTrue($links->login('Bridge_New', 'site-password', $newUuid)['ok']);
+        $this->assertSame(["lp user {$newUuid} parent add bridge_curator"], MinecraftGrant::latest('id')->firstOrFail()->commands);
+        $this->assertSame('Bridge_New', MinecraftGrant::latest('id')->firstOrFail()->minecraft_username);
+    }
+
+    public function test_builder_and_bridge_curator_appear_in_standard_chat_and_tab_payload(): void
+    {
+        $builder = $this->linked();
+        $curator = $this->linked(['role' => 'bridge_curator', 'minecraft_username' => 'Bridge_Player']);
+        $ranks = app(ServerRankService::class);
+        $ranks->grant($builder, 'builder', null);
+        $ranks->syncRole($curator);
+        $prefixes = app(ServerPrefixService::class);
+        $prefixes->syncOne($builder);
+        $prefixes->syncOne($curator);
+
+        config(['services.minecraft.server_key' => 'rank-test-key']);
+        $headers = ['X-Minecraft-Server-Key' => 'rank-test-key'];
+        $this->getJson('/api/minecraft/tiers?nicks=Steve_1', $headers)
+            ->assertOk()
+            ->assertJsonPath('tiers.0.tab_prefix', '&b&lʙᴜɪʟᴅᴇʀ &r')
+            ->assertJsonPath('tiers.0.prefix', '&b&lʙᴜɪʟᴅᴇʀ &r');
+        $this->getJson('/api/minecraft/tiers?nicks=Bridge_Player', $headers)
+            ->assertOk()
+            ->assertJsonPath('tiers.0.tab_prefix', '&3&lʙ.ᴄᴜʀᴀᴛᴏʀ &r')
+            ->assertJsonPath('tiers.0.prefix', '&3&lʙ.ᴄᴜʀᴀᴛᴏʀ &r');
     }
 
     public function test_setup_commands_cover_every_group(): void

@@ -772,26 +772,6 @@
   letter-spacing: -0.025em;
 }
 
-.content-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  color: var(--text-muted-local);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.content-status-dot {
-  width: 6px;
-  height: 6px;
-
-  border-radius: 50%;
-
-  background: #34d399;
-  box-shadow: none;
-}
-
 .content-body {
   min-width: 0;
   padding: 20px;

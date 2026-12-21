@@ -1,0 +1,2 @@
+import java.nio.file.*;import javax.imageio.ImageIO;import ru.mcapex.mod.core.VectorBrand;
+public class MakeApexBrand {public static void main(String[] args)throws Exception{VectorBrand brand=new VectorBrand(new String(Files.readAllBytes(Paths.get("launcher/src/assets/logo.svg")),"UTF-8"));ImageIO.write(brand.render(256,false),"png",Paths.get("minecraft-mod/forge-1.8.9/src/main/resources/assets/apex/textures/gui/logo.png").toFile());ImageIO.write(brand.render(256,false),"png",Paths.get("launcher/resources/brand-256.png").toFile());}}

@@ -73,7 +73,8 @@ public final class ApiClient {
 
         return new ResolveResult(
                 json.has("claimed") && json.get("claimed").getAsBoolean(),
-                optString(json, "account_username")
+                optString(json, "account_username"),
+                optString(json, "auth_revision")
         );
     }
 
@@ -100,6 +101,7 @@ public final class ApiClient {
 
         if (result.ok() && json.has("player") && json.get("player").isJsonObject()) {
             JsonObject player = json.getAsJsonObject("player");
+            result.authRevision = optString(player, "auth_revision");
 
             result.setProfile(
                     optString(player, "username"),
@@ -112,6 +114,35 @@ public final class ApiClient {
         }
 
         return result;
+    }
+
+    public record BrowserChallenge(String url,String pollToken,String code) {}
+    public record BrowserPoll(String status,LoginResult login) {}
+
+    public BrowserChallenge browserStart(String nickname,String uuid,String ip) throws ApiException {
+        JsonObject body=new JsonObject();body.addProperty("nickname",nickname);body.addProperty("uuid",uuid);body.addProperty("ip",ip);
+        JsonObject json=post("/api/minecraft/auth/browser/start",body);
+        String url=optString(json,"url"),poll=optString(json,"poll_token"),code=optString(json,"code");
+        if(url==null||!url.startsWith("https://")||poll==null||!poll.matches("[a-f0-9]{64}")||code==null||!code.matches("[0-9]{6}"))throw new ApiException("Неверный ответ подтверждения входа");
+        return new BrowserChallenge(url,poll,code);
+    }
+
+    public BrowserPoll browserPoll(String token) throws ApiException {
+        JsonObject body=new JsonObject();body.addProperty("poll_token",token);
+        JsonObject json=post("/api/minecraft/auth/browser/poll",body);String status=optString(json,"status");
+        LoginResult result=null;
+        if("approved".equals(status)&&json.has("player")){
+            JsonObject player=json.getAsJsonObject("player");result=new LoginResult(true,null,5,0);
+            result.authRevision=optString(player,"auth_revision");
+            result.setProfile(optString(player,"username"),optString(player,"tier"),optString(player,"clan_tag"),
+                player.has("bridge_rank")&&player.get("bridge_rank").isJsonObject()?optString(player.getAsJsonObject("bridge_rank"),"label"):null);
+            if(result.authRevision==null||result.siteUsername()==null)throw new ApiException("Неполный ответ подтверждения входа");
+        }
+        return new BrowserPoll(status,result);
+    }
+
+    public void browserCancel(String token) throws ApiException {
+        JsonObject body=new JsonObject();body.addProperty("poll_token",token);post("/api/minecraft/auth/browser/cancel",body);
     }
 
     /** На какой аккаунт заявлен ник. */
@@ -321,7 +352,8 @@ public final class ApiClient {
 
     /* ----------------------------- Результаты ----------------------------- */
 
-    public record ResolveResult(boolean claimed, String accountUsername) {
+    public record ResolveResult(boolean claimed, String accountUsername, String authRevision) {
+        public ResolveResult(boolean claimed, String accountUsername) { this(claimed,accountUsername,null); }
     }
 
     public record LookupResult(boolean claimed, String nickname,
@@ -334,6 +366,8 @@ public final class ApiClient {
         private final int attemptsLeft;
         private final int retryAfter;
 
+        private String authRevision;
+        public String authRevision() { return authRevision; }
         private String siteUsername;
         private String tier;
         private String clanTag;

@@ -55,6 +55,7 @@ class DonorShowcaseService
             ? $user->achievements()->where('achievements.id', $settings['achievement_id'])->first() : null;
 
         return [
+            'placeholder' => $rank !== null && $settings === null,
             'eligible' => $rank !== null,
             'rank' => $rank ? ServerRankService::RANKS[$rank]['name'] : null,
             'visible' => $visible,

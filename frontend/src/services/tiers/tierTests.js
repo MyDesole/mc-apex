@@ -1,6 +1,15 @@
 import { api } from '@/services/core/api.js'
 
 export const tierTestsApi = {
+    pendingFeedback() {
+        return api.get('/tier-tests/feedback/pending')
+    },
+    feedback(id, payload) {
+        return api.post(`/tier-tests/${id}/feedback`, payload)
+    },
+    dismissFeedback(id) {
+        return api.post(`/tier-tests/${id}/feedback/dismiss`)
+    },
     list() {
         return api.get('/tier-tests')
     },

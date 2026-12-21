@@ -3,12 +3,12 @@
  * Войны на публичной странице клана: сводка, вызов, активные вызовы
  * карточками «клан против клана» и история последних войн.
  */
-import { prompt as promptDialog } from '@/utils/dialog.js'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { clansApi } from '@/services/clan/clans.js'
 import { playSound } from '@/utils/sound.js'
 import { useAuthStore } from '@/stores/core/auth.js'
+import ClanWarGuide from '@/components/clan/ClanWarGuide.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 
 const props = defineProps({
@@ -83,18 +83,6 @@ async function decline(war) {
   emit('refresh')
 }
 
-async function complete(war) {
-  const c = await promptDialog('Счёт нашего клана?')
-  const o = await promptDialog('Счёт противника?')
-  if (!c || !o) return
-
-  await clansApi.completeWar(war.id, {
-    challenger_score: Number(c),
-    opponent_score: Number(o),
-  })
-  emit('refresh')
-}
-
 function when(iso) {
   return iso
     ? new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -126,6 +114,8 @@ function shortDate(iso) {
         <i :style="{ width: `${winrate}%` }" />
       </div>
 
+      <ClanWarGuide />
+
       <button v-if="canChallenge" type="button" class="cw-btn cw-btn--main" @click="challenging = !challenging">
         <AppIcon icon="sword" :size="14" />
         Вызвать на войну
@@ -135,6 +125,10 @@ function shortDate(iso) {
     <!-- Форма вызова -->
     <section v-if="challenging" class="cw-form">
       <h4>Вызов клану [{{ clan.tag }}]</h4>
+      <p class="cw-form__notice">
+        Для участия в КВ необходимы тир-тест и 7 полных дней в клане.
+        Если нужно исключение, <RouterLink to="/support">обратись в поддержку</RouterLink>.
+      </p>
       <div class="cw-form__row">
         <label>
           <span>Когда</span>
@@ -190,14 +184,6 @@ function shortDate(iso) {
             <button type="button" class="cw-btn cw-btn--main" @click="accept(item.war)">Принять</button>
             <button type="button" class="cw-btn" @click="decline(item.war)">Отклонить</button>
           </template>
-          <button
-              v-else-if="item.war.status === 'accepted'"
-              type="button"
-              class="cw-btn cw-btn--main"
-              @click="complete(item.war)"
-          >
-            Внести результат
-          </button>
         </div>
       </article>
 

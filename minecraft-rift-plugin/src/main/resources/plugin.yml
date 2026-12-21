@@ -1,0 +1,11 @@
+name: ApexRift
+version: 0.8.1
+main: ru.mcapex.rift.ApexRift
+softdepend: [ApexTierTests, ApexAuth, Alley, TAB, Citizens]
+commands:
+  rift:
+    aliases: [gemrush, gr, razlom, crystals]
+    description: GemRush — командная битва за кристаллы
+permissions:
+  apexrift.admin:
+    default: op

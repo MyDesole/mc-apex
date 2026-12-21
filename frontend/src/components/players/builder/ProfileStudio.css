@@ -467,7 +467,7 @@ body.pb-studio--phone .profile-stats {
   z-index: 1000;
 
   color: #ece9f5;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-body, system-ui, sans-serif);
 }
 
 .studio button {
@@ -484,7 +484,7 @@ body.pb-studio--phone .profile-stats {
   height: var(--studio-top);
 
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
 
@@ -530,15 +530,20 @@ body.pb-studio--phone .profile-stats {
   color: var(--studio-dim);
   font-size: 11px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-top__center {
   display: flex;
   justify-content: center;
   gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .studio-top__group {
+  flex-shrink: 0;
   display: flex;
   gap: 2px;
 
@@ -599,10 +604,11 @@ body.pb-studio--phone .profile-stats {
   border-radius: 10px;
 
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
+  white-space: nowrap;
 
   cursor: pointer;
-  transition: filter 0.15s ease, background 0.15s ease;
+  transition: background 0.15s ease;
 }
 
 .studio-btn--ghost {
@@ -614,11 +620,12 @@ body.pb-studio--phone .profile-stats {
 .studio-btn--ghost:hover { background: rgba(255, 255, 255, 0.06); }
 
 .studio-btn--primary {
-  background: linear-gradient(135deg, #a78bfa, #7c3aed);
-  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: #7c3aed;
+  border-radius: 6px;
+  box-shadow: none;
 }
 
-.studio-btn--primary:hover { filter: brightness(1.1); }
+.studio-btn--primary:hover:not(:disabled) { background: #6d28d9; }
 .studio-btn--primary:disabled { opacity: 0.6; cursor: default; }
 
 /* Рейка разделов */
@@ -813,6 +820,8 @@ body.pb-studio--phone .profile-stats {
 /* ---------- Содержимое панелей ---------- */
 
 .studio-panel {
+  min-width: 0;
+  min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -832,6 +841,8 @@ body.pb-studio--phone .profile-stats {
 .studio-panel__head small { color: var(--studio-dim); font-size: 11.5px; line-height: 1.4; }
 
 .studio-panel__body {
+  min-width: 0;
+  min-height: 0;
   flex: 1;
   overflow-y: auto;
 
@@ -854,6 +865,8 @@ body.pb-studio--phone .profile-stats {
 .studio-right .pb-settings { gap: 22px; padding: 16px 16px 28px; }
 
 .studio-group {
+  min-width: 0;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1136,7 +1149,7 @@ body.pb-studio--phone .profile-stats {
 /* Палитры */
 .studio-themes {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1202,8 +1215,8 @@ body.pb-studio--phone .profile-stats {
   gap: 6px;
 }
 
-.studio-tiles--2 { grid-template-columns: repeat(2, 1fr); }
-.studio-tiles--4 { grid-template-columns: repeat(4, 1fr); }
+.studio-tiles--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.studio-tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .studio-tile {
   min-width: 0;
@@ -1239,19 +1252,21 @@ body.pb-studio--phone .profile-stats {
   font-size: 10.5px;
   font-weight: 700;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* Цвета */
 .studio-colors {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .studio-color {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
 
   display: flex;
@@ -1268,6 +1283,8 @@ body.pb-studio--phone .profile-stats {
 }
 
 .studio-color span {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
 
@@ -1396,7 +1413,9 @@ body.pb-studio--phone .profile-stats {
 /* Сегменты */
 .studio-seg {
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 4px;
 
   padding: 3px;
 
@@ -1407,11 +1426,21 @@ body.pb-studio--phone .profile-stats {
 
 .studio-seg--wrap { flex-wrap: wrap; }
 
-.studio-seg button {
-  flex: 1 0 auto;
-  min-height: 30px;
+.studio-seg:has(> button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
-  padding: 0 8px;
+.studio-seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+
+  padding: 6px 8px;
 
   color: #a8a3b8;
   background: none;
@@ -1527,7 +1556,7 @@ body.pb-studio--phone .profile-stats {
 /* Заголовки */
 .studio-titles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -1652,7 +1681,8 @@ body.pb-studio--phone .profile-stats {
   cursor: pointer;
 }
 
-.studio-switch input { display: none; }
+.studio-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.studio-switch input:focus-visible + span { outline: 2px solid var(--studio-accent); outline-offset: 3px; }
 
 .studio-switch span {
   position: relative;
@@ -2021,7 +2051,7 @@ body.pb-studio--guest :is(.studio-top, .studio-rail, .studio-left, .studio-right
 
 /* ---------- Плитки шапки, ника, аватара и эффектов ---------- */
 
-.studio-tiles--3 { grid-template-columns: repeat(3, 1fr); }
+.studio-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .studio-hdr {
   position: relative;

@@ -1,4 +1,5 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
 import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import ClanCrest from '@/components/clan/ClanCrest.vue'
 /**
@@ -119,6 +120,7 @@ const tabs = computed(() => {
     { id: 'overview', label: 'Обзор' },
     { id: 'members', label: 'Участники', count: data.value?.members_count },
     { id: 'wars', label: 'Войны', count: (data.value?.incoming_wars?.length || 0) + (data.value?.outgoing_wars?.length || 0) || null },
+    { id: 'posts', label: 'Публикации' },
     { id: 'events', label: 'Мероприятия', count: clan.value?.events?.length || null },
   ]
 
@@ -356,6 +358,7 @@ onMounted(load)
               @refresh="load"
           />
 
+          <FeedList v-else-if="tab === 'posts'" :clan-id="clan.id" heading="Публикации клана" />
           <ClanEvents
               v-else-if="tab === 'events'"
               :clan="clan"

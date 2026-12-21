@@ -4,6 +4,8 @@ namespace App\Domains\Minecraft\Services;
 
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\AbortsWithMessage;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -88,30 +90,38 @@ class MinecraftLinkService
             $this->abortUnprocessable('Этот ник уже заявлен другим аккаунтом.');
         }
 
-        $user->forceFill([
-            'minecraft_username' => $nickname,
-            'minecraft_linked_at' => now(),
-            // UUID узнаем только при первом входе: в offline-режиме его считает сервер
-            'minecraft_uuid' => null,
-        ])->save();
+        return DB::transaction(function () use ($user, $nickname): User {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $ranks = app(ServerRankService::class);
+            $ranks->refreshVerifiedRanks($user, remove: true);
+            $this->invalidateSessions($user);
+            $user->forceFill([
+                'minecraft_username' => $nickname,
+                'minecraft_linked_at' => now(),
+                'minecraft_uuid' => null,
+            ])->save();
 
-        // Ранги, выданные до привязки ника, уходят на сервер сейчас
-        $fresh = $user->fresh();
-        app(ServerRankService::class)->deliver($fresh);
+            $ranks->deliver($user);
 
-        return $fresh;
+            return $user->fresh();
+        });
     }
 
     /** Снять заявку ника. */
     public function releaseNickname(User $user): User
     {
-        $user->forceFill([
-            'minecraft_uuid' => null,
-            'minecraft_username' => null,
-            'minecraft_linked_at' => null,
-        ])->save();
+        return DB::transaction(function () use ($user): User {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            app(ServerRankService::class)->refreshVerifiedRanks($user, remove: true);
+            $this->invalidateSessions($user);
+            $user->forceFill([
+                'minecraft_uuid' => null,
+                'minecraft_username' => null,
+                'minecraft_linked_at' => null,
+            ])->save();
 
-        return $user->fresh();
+            return $user->fresh();
+        });
     }
 
     /* ----------------------------- Запросы плагина ----------------------------- */
@@ -135,7 +145,8 @@ class MinecraftLinkService
         }
 
         return [
-            'claimed' => true,
+            'claimed' => ! $user->isBanned(),
+            'auth_revision' => $this->authRevision($user),
             'nickname' => $user->minecraft_username,
             'account_username' => $user->username,
         ];
@@ -149,7 +160,7 @@ class MinecraftLinkService
     public function login(string $nickname, string $password, ?string $uuid = null): array
     {
         $nickname = $this->normalizeNickname($nickname);
-        $key = 'minecraft-auth:' . mb_strtolower($nickname);
+        $key = 'minecraft-auth:'.mb_strtolower($nickname);
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             return [
@@ -169,7 +180,7 @@ class MinecraftLinkService
          */
         $hash = $user?->password ?? $this->dummyHash();
 
-        if (! Hash::check($password, $hash) || ! $user) {
+        if (! Hash::check($password, $hash) || ! $user || $user->isBanned()) {
             RateLimiter::hit($key, self::DECAY_SECONDS);
 
             return [
@@ -183,9 +194,11 @@ class MinecraftLinkService
 
         RateLimiter::clear($key);
 
-        // Запоминаем UUID: в online-режиме он подтверждён сервером
-        if ($uuid && $user->minecraft_uuid !== $uuid) {
-            $user->forceFill(['minecraft_uuid' => $uuid])->save();
+        if ($uuid) {
+            $user = $this->rememberAuthenticatedUuid($user, $uuid);
+            if (! $user) {
+                return ['ok' => false, 'reason' => 'invalid', 'attempts_left' => self::MAX_ATTEMPTS, 'retry_after' => 0, 'user' => null];
+            }
         }
 
         return [
@@ -195,6 +208,28 @@ class MinecraftLinkService
             'retry_after' => 0,
             'user' => $user,
         ];
+    }
+
+    public function rememberAuthenticatedUuid(User $user, string $uuid): ?User
+    {
+        $revision = $this->authRevision($user);
+
+        return DB::transaction(function () use ($user, $uuid, $revision): ?User {
+            $current = User::query()->lockForUpdate()->find($user->id);
+
+            if (! $current || $current->isBanned() || ! hash_equals($revision, $this->authRevision($current))) {
+                return null;
+            }
+
+            if ($current->minecraft_uuid !== $uuid) {
+                $ranks = app(ServerRankService::class);
+                $ranks->refreshVerifiedRanks($current, remove: true);
+                $current->forceFill(['minecraft_uuid' => $uuid])->save();
+                $ranks->refreshVerifiedRanks($current);
+            }
+
+            return $current;
+        });
     }
 
     /* ----------------------------- Инструменты админа ----------------------------- */
@@ -237,6 +272,21 @@ class MinecraftLinkService
         return true;
     }
 
+    public function invalidateSessions(User $user): void
+    {
+        Cache::forever('mc:auth-revision:'.$user->id, bin2hex(random_bytes(16)));
+    }
+
+    public function authRevision(User $user): string
+    {
+        return hash_hmac('sha256', implode('|', [
+            $user->id, $user->password, $user->minecraft_username,
+            $user->minecraft_linked_at?->format('Y-m-d H:i:s.u'),
+            (string) $user->is_banned, (string) $user->banned_until,
+            Cache::get('mc:auth-revision:'.$user->id, ''),
+        ]), (string) config('app.key'));
+    }
+
     /* ----------------------------- Данные для игры ----------------------------- */
 
     /** Что показать игроку при входе: тир, звание бриджера, клан. */
@@ -246,6 +296,7 @@ class MinecraftLinkService
 
         return [
             'username' => $user->username,
+            'auth_revision' => $this->authRevision($user),
             'nickname' => $user->minecraft_username,
             'tier' => $user->tier,
             'tier_score' => (int) $user->tier_score,

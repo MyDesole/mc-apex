@@ -36,7 +36,7 @@ const nickname = computed(() => props.user?.minecraft_username || null)
 
 /** Сравнение: чужой профиль — я против него, свой — выбрать соперника. */
 const compareLink = computed(() => {
-  if (props.isMe || !auth.user) {
+  if (props.isMe || !auth.user || auth.user.id === props.user.id) {
     return { path: '/compare', query: { a: props.user.username } }
   }
 
@@ -232,6 +232,8 @@ async function copyNickname() {
         Привязать ник
       </button>
 
+      <span v-if="!nickname && !isMe" class="btn btn-secondary showcase__link">Ник не привязан</span>
+
       <div v-if="isMe" class="showcase__skin">
         <input ref="fileInput" type="file" accept="image/png" hidden @change="pickFile" />
 
@@ -266,6 +268,11 @@ async function copyNickname() {
 
         <p v-if="skinError" class="showcase__error">{{ skinError }}</p>
         <p v-else class="showcase__hint">PNG 64×64, как для Minecraft. Свой скин виден в профиле, на карточке и в сравнении.</p>
+      </div>
+
+      <div v-if="!isMe" class="showcase__skin showcase__skin--public" aria-label="Скин игрока">
+        <div class="showcase__skin-actions"><button type="button" class="btn btn-secondary" disabled>{{ version ? 'Свой скин игрока' : 'Скин Minecraft' }}</button></div>
+        <p class="showcase__hint">Скин виден в профиле, на карточке игрока и в сравнении.</p>
       </div>
 
       <p class="showcase__text">
@@ -432,6 +439,7 @@ async function copyNickname() {
 }
 
 .showcase__link {
+  min-height: 40px;
   align-self: flex-start;
 }
 
@@ -473,6 +481,7 @@ async function copyNickname() {
 }
 
 .showcase__skin {
+  min-height: 144px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -484,7 +493,10 @@ async function copyNickname() {
   border-radius: var(--radius);
 }
 
+.showcase__skin--public .btn { cursor: default; opacity: 1; }
+
 .showcase__skin-actions {
+  min-height: 44px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -550,6 +562,7 @@ async function copyNickname() {
 }
 
 .showcase__hint {
+  min-height: 4.5em;
   color: var(--text-muted);
 }
 

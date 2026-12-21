@@ -10,10 +10,11 @@ use App\Domains\Testers\Services\TesterScheduleService;
 use App\Domains\Testers\Support\TesterRates;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Tiers\Models\TierTestEvent;
+use App\Domains\Tiers\Models\TierTestFeedback;
 use App\Domains\Tiers\Models\TierTestMessage;
 use App\Domains\Tiers\Services\TierTestService;
-use App\Domains\Users\Support\StaffAccess;
 use App\Domains\Users\Models\User;
+use App\Domains\Users\Support\StaffAccess;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,8 +29,7 @@ class TesterController extends Controller
     public function __construct(
         private readonly TesterScheduleService $schedule,
         private readonly TesterEarningsService $earnings,
-    ) {
-    }
+    ) {}
 
     /** Тестеры со сводкой: тесты, средний балл, заработок, блокировка. */
     public function index(Request $request): JsonResponse
@@ -60,9 +60,11 @@ class TesterController extends Controller
             ->groupBy('user_id')->get()->keyBy('user_id');
 
         $profiles = TesterProfile::all()->keyBy('user_id');
+        $feedback = TierTestFeedback::selectRaw('tester_id, COUNT(*) as total, AVG(rating) as avg_rating')
+            ->groupBy('tester_id')->get()->keyBy('tester_id');
 
         return response()->json([
-            'testers' => $testers->map(function (User $tester) use ($completed, $cancelled, $earned, $paid, $pending, $profiles, $showMoney) {
+            'testers' => $testers->map(function (User $tester) use ($completed, $cancelled, $earned, $paid, $pending, $profiles, $showMoney, $feedback) {
                 $profile = $profiles[$tester->id] ?? null;
                 $blocked = $profile?->blocked_until?->isFuture();
 
@@ -70,6 +72,8 @@ class TesterController extends Controller
                     'id' => $tester->id,
                     'username' => $tester->username,
                     'role' => $tester->role,
+                    'feedback_count' => (int) ($feedback[$tester->id]->total ?? 0),
+                    'feedback_rating' => isset($feedback[$tester->id]) ? round((float) $feedback[$tester->id]->avg_rating, 2) : null,
                     'completed' => (int) ($completed[$tester->id]->total ?? 0),
                     'avg_score' => round((float) ($completed[$tester->id]->avg_score ?? 0), 1),
                     'cancelled' => (int) ($cancelled[$tester->id]->total ?? 0),
@@ -82,6 +86,29 @@ class TesterController extends Controller
                 ];
             })->values(),
         ]);
+    }
+
+    public function feedback(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'search' => ['nullable', 'string', 'max:60'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
+        ]);
+        $query = TierTestFeedback::query()
+            ->with(['user:id,username', 'tester:id,username', 'tierTest:id,mode,completed_at'])
+            ->latest('id');
+
+        if (! empty($data['search'])) {
+            $search = '%'.$data['search'].'%';
+            $query->where(fn ($query) => $query
+                ->whereHas('user', fn ($user) => $user->where('username', 'like', $search))
+                ->orWhereHas('tester', fn ($user) => $user->where('username', 'like', $search)));
+        }
+        if (! empty($data['rating'])) {
+            $query->where('rating', $data['rating']);
+        }
+
+        return response()->json($query->paginate(20));
     }
 
     /** Глобальный календарь: кто, кого и когда тестирует. */
@@ -115,7 +142,7 @@ class TesterController extends Controller
         }
 
         if (! empty($data['search'])) {
-            $search = '%' . $data['search'] . '%';
+            $search = '%'.$data['search'].'%';
 
             $query->where(fn ($q) => $q
                 ->whereHas('user', fn ($user) => $user->where('username', 'like', $search))

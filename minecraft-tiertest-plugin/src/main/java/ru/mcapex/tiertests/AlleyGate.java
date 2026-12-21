@@ -92,6 +92,13 @@ final class AlleyGate {
         return this;
     }
 
+    private Predicate<Player> noShow;
+
+    AlleyGate hideEveryoneFrom(Predicate<Player> noShow) {
+        this.noShow = noShow;
+        return this;
+    }
+
     AlleyGate onlyListeners(Predicate<Object> filter) {
         this.listenerFilter = filter;
         return this;
@@ -248,7 +255,9 @@ final class AlleyGate {
     private void syncVisibility() {
         List<Player> players = new ArrayList<Player>(Bukkit.getOnlinePlayers());
         for (Player viewer : players) {
-            if (inZone.test(viewer)) continue;
+            // Rift owns per-viewer bush concealment; never undo its visibility decisions.
+            if (inZone.test(viewer) || "apex_rift".equals(viewer.getWorld().getName())) continue;
+            if (noShow != null && noShow.test(viewer)) continue;
             for (Player target : players) {
                 if (target == viewer || viewer.canSee(target)) continue;
                 if (showable.test(target)) viewer.showPlayer(target);

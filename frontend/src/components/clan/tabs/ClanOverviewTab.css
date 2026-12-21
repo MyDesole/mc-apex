@@ -391,9 +391,6 @@
 
 /* Объявление */
 
-.motd {
-  border-left: 3px solid #8b5cf6;
-}
 
 .motd__text {
   margin: 0;

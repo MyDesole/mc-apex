@@ -30,3 +30,20 @@ describe('личная витрина', () => {
     expect(api.delete).toHaveBeenCalledWith('/players/me/showcase'); expect(w.text()).not.toContain('Удалить сохранённую'); w.unmount()
   })
 })
+
+it('public placeholder matches the owner card without offering edit controls', async () => {
+  api.get.mockResolvedValue({ ...own(), rank: 'LEGEND', placeholder: true })
+  const w = mount(DonorShowcase, { props: { userId: 4, isMe: false } }); await flushPromises()
+  expect(w.get('.donor-showcase').classes()).toContain('donor-showcase--placeholder')
+  expect(w.text()).toContain('Моя игра. Мои достижения.')
+  expect(w.text()).toContain('LEGEND')
+  expect(w.find('button').exists()).toBe(false)
+  expect(w.find('form').exists()).toBe(false)
+  w.unmount()
+})
+it('an explicitly hidden showcase stays hidden for visitors', async () => {
+  api.get.mockResolvedValue({ ...own(), placeholder: false, settings: null })
+  const w = mount(DonorShowcase, { props: { userId: 4, isMe: false } }); await flushPromises()
+  expect(w.find('.donor-showcase').exists()).toBe(false)
+  w.unmount()
+})

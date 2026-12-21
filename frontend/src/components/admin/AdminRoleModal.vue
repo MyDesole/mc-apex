@@ -19,6 +19,7 @@ const roles = [
   { value: 'helper', label: 'Хелпер', desc: 'Помощник персонала: значок и префикс на сервере' },
   { value: 'bridge_tester', label: 'Бридж-тестер', desc: 'Проверяет виды бриджа' },
   { value: 'bridge_curator', label: 'Куратор бридж-теста', desc: 'Ведёт виды и подвиды бриджа' },
+  { value: 'screensharer', label: 'ScreenSharer', desc: 'Роль для синхронизации с Discord' },
   { value: 'server_admin', label: 'Администратор сервера', desc: 'Доступ только к панели игрового сервера' },
   { value: 'moderator', label: 'Модератор', desc: 'Следит за контентом' },
   { value: 'admin', label: 'Администратор', desc: 'Полный доступ' },

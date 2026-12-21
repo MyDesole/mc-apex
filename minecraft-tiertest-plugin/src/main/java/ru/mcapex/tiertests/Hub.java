@@ -1,5 +1,6 @@
 package ru.mcapex.tiertests;
 
+import com.andrei1058.bedwars.api.BedWars;
 import dev.revere.alley.AlleyPlugin;
 import dev.revere.alley.feature.hotbar.HotbarService;
 import dev.revere.alley.feature.spawn.SpawnService;
@@ -17,9 +18,11 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -35,8 +38,8 @@ import java.util.Arrays;
  * Точки в config.yml: hub.hub / hub.duels / hub.bedwars ("мир:x:y:z:yaw:pitch"), hub.radius.
  */
 final class Hub implements Listener, CommandExecutor {
-    private static final String MENU = "§8Выбор лобби";
-    private static final String COMPASS = "§aВыбор лобби §7(ПКМ)";
+    private static final String COMPASS = "§d§lВыбор лобби";
+    private static final String OLD_COMPASS = "§aВыбор лобби §7(ПКМ)";
 
     private final ApexTierTests plugin;
     private Location hub, duels, bedwars;
@@ -63,12 +66,12 @@ final class Hub implements Listener, CommandExecutor {
 
     /** Скорборд основного лобби: один на всех режимах, без мерцания (Alley и BedWars тут свои доски не рисуют). */
     private FbHud board;
-    private static final String SEP = "§8§m                      ";
+    private static final String SEP = UiStyle.RULE;
 
     private void startBoard() {
         board = new FbHud(plugin.getLogger(), new FbHud.Source() {
             public String title(Player p) {
-                return inBedwarsLobby(p) ? "§6§lBEDWARS" : "§6§lAPEX";
+                return UiStyle.title(inBedwarsLobby(p) ? "BEDWARS" : "ЛОББИ");
             }
 
             public java.util.List<String> lines(Player p) {
@@ -77,14 +80,16 @@ final class Hub implements Listener, CommandExecutor {
                 String tier = plugin.tierOf(p.getName());
                 java.util.List<String> l = new java.util.ArrayList<String>();
                 l.add(SEP);
-                l.add("§fИгрок: §e" + p.getName());
-                l.add("§fТир: " + (tier.isEmpty() ? "§7без тира" : "§6" + tier));
+                l.add("§d§lПРОФИЛЬ");
+                l.add("§7Ник: §f" + p.getName());
+                l.add("§7Тир: " + (tier.isEmpty() ? "§fбез тира" : "§d§l" + UiStyle.value(tier, 6)));
                 String[] site = plugin.siteOf(p.getName());
-                String clan = site[0].isEmpty() ? "§7нет клана" : (site[1].isEmpty() ? "§b" : "§b[" + site[1] + "] ") + trimName(site[0], site[1]);
-                l.add("§fКлан: " + clan);
-                if (!site[2].isEmpty()) l.add("§fМонеты: §6" + site[2]);
-                l.add("§a ");
-                l.add("§fОнлайн: §a" + Bukkit.getOnlinePlayers().size());
+                String clan = site[0].isEmpty() ? "нет клана" : site[1].isEmpty() ? site[0] : "[" + site[1] + "] " + site[0];
+                l.add("§7Клан: §f" + UiStyle.value(clan, 18));
+                if (!site[2].isEmpty()) l.add("§7Монеты: §f" + site[2]);
+                l.add("");
+                l.add("§d§lСЕРВЕР");
+                l.add("§7Онлайн: §f" + Bukkit.getOnlinePlayers().size());
                 if (bwLobby) {
                     // BedWars в режиме SHARED панель в лобби не выдаёт, только внутри арены
                     int playing = 0;
@@ -92,10 +97,10 @@ final class Hub implements Listener, CommandExecutor {
                         String w = q.getWorld().getName();
                         if (w.startsWith("bw_") && !w.equals(bedwars.getWorld().getName())) playing++;
                     }
-                    l.add("§fВ играх: §e" + playing);
+                    l.add("§7В боях: §f" + playing);
                 }
-                l.add("§7§m                      ");
-                l.add("§emc-apex.ru");
+                l.add("");
+                l.add(UiStyle.FOOTER);
                 return l;
             }
 
@@ -159,11 +164,11 @@ final class Hub implements Listener, CommandExecutor {
     void toHub(Player p) {
         reset(p);
         p.teleport(hub);
-        p.getInventory().setItem(4, item(Material.COMPASS, COMPASS, "§7Дуэли или BedWars"));
+        p.getInventory().setItem(4, item(Material.COMPASS, COMPASS, "§7ПКМ · открыть меню"));
         p.getInventory().setHeldItemSlot(4);
     }
 
-    private void toDuels(Player p) {
+    void toDuels(Player p) {
         reset(p);
         AlleyPlugin ap = AlleyPlugin.getInstance();
         if (duels != null) ap.getService(SpawnService.class).updateSpawnLocation(duels);
@@ -174,27 +179,41 @@ final class Hub implements Listener, CommandExecutor {
     private void toBedwars(Player p) {
         reset(p);
         p.teleport(bedwars != null ? bedwars : hub);
-        p.getInventory().setItem(2, item(Material.IRON_SWORD, "§e2 команды", "§7ПКМ - арены на 2 команды"));
-        p.getInventory().setItem(3, item(Material.GOLD_SWORD, "§e4 команды", "§7ПКМ - арены на 4 команды"));
-        p.getInventory().setItem(4, item(Material.CHEST, "§eВсе арены", "§7ПКМ - список всех арен"));
-        p.getInventory().setItem(5, item(Material.DIAMOND_SWORD, "§e8 команд", "§7ПКМ - арены на 8 команд"));
-        p.getInventory().setItem(8, item(Material.COMPASS, COMPASS, "§7Вернуться в хаб"));
+        BedWars bw = Bukkit.getServicesManager().load(BedWars.class);
+        if (bw != null && bedwars != null && p.getWorld().equals(bedwars.getWorld())) {
+            bw.getArenaUtil().sendLobbyCommandItems(p);
+        } else {
+            p.getInventory().setItem(4, item(Material.COMPASS, COMPASS, "§7ПКМ · открыть меню"));
+        }
         p.getInventory().setHeldItemSlot(4);
     }
 
-    private void openMenu(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 27, MENU);
-        inv.setItem(11, item(Material.IRON_SWORD, "§6Лобби дуэлей", "§7Дуэли, рейтинг, киты"));
-        inv.setItem(15, item(Material.BED, "§6Лобби BedWars", "§7Арены на 2, 4 и 8 команд"));
-        if (plugin.fastBridge().enabled()) {
-            inv.setItem(13, item(Material.SANDSTONE, "§6Fastbridge", "§7Тренировка быстрого моста", "§7с записью каждой попытки"));
-        }
-        p.openInventory(inv);
+    private LobbyMenu.Destination currentLobby(Player player) {
+        Location at = player.getLocation();
+        if (near(at, hub)) return LobbyMenu.Destination.HUB;
+        if (near(at, duels)) return LobbyMenu.Destination.DUELS;
+        if (near(at, bedwars)) return LobbyMenu.Destination.BEDWARS;
+        return null;
+    }
+
+    private void openMenu(Player player) {
+        LobbyMenu.Destination current = currentLobby(player);
+        if (current == null) return;
+        FastBridge bridge = plugin.fastBridge();
+        LobbyMenu menu = new LobbyMenu(current, duels != null, bedwars != null,
+                bridge != null && bridge.enabled(), Bukkit.getPluginManager().isPluginEnabled("ApexRift"));
+        player.openInventory(menu.getInventory());
     }
 
     @Override
-    public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
-        if (s instanceof Player) toHub((Player) s);
+    public boolean onCommand(CommandSender sender, Command command, String alias, String[] args) {
+        if (!(sender instanceof Player)) return true;
+        Player player = (Player) sender;
+        if (args.length == 1 && args[0].equalsIgnoreCase("menu")) {
+            openMenu(player);
+        } else {
+            toHub(player);
+        }
         return true;
     }
 
@@ -227,7 +246,7 @@ final class Hub implements Listener, CommandExecutor {
         for (long delay : new long[]{12L, 25L}) {
             Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
                 public void run() {
-                    if (p.isOnline() && inZone(p.getLocation())) toHub(p);
+                    if (p.isOnline() && near(p.getLocation(), hub)) toHub(p);
                 }
             }, delay);
         }
@@ -242,36 +261,49 @@ final class Hub implements Listener, CommandExecutor {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
-        ItemStack it = e.getItem();
-        if (it == null || !it.hasItemMeta() || !it.getItemMeta().hasDisplayName()) return;
-        Player p = e.getPlayer();
-        if (!inZone(p.getLocation())) return;
-        String n = it.getItemMeta().getDisplayName();
-        if (n.equals(COMPASS)) {
-            e.setCancelled(true);
-            if (near(p.getLocation(), bedwars)) toHub(p); else openMenu(p);
-        } else if (near(p.getLocation(), bedwars)) {
-            String cmd = n.equals("§e2 команды") ? "bw gui T2" : n.equals("§e4 команды") ? "bw gui T4"
-                    : n.equals("§e8 команд") ? "bw gui T8" : n.equals("§eВсе арены") ? "bw gui" : null;
-            if (cmd != null) {
-                e.setCancelled(true);
-                p.performCommand(cmd);
-            }
-        }
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack item = e.getItem();
+        if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) return;
+        Player player = e.getPlayer();
+        Location at = player.getLocation();
+        if (!near(at, hub) && (!near(at, bedwars) || Bukkit.getServicesManager().load(BedWars.class) != null)) return;
+        String name = item.getItemMeta().getDisplayName();
+        if (!COMPASS.equals(name) && !OLD_COMPASS.equals(name)) return;
+        e.setCancelled(true);
+        openMenu(player);
     }
 
     @EventHandler
-    public void onClick(InventoryClickEvent e) {
-        if (!(e.getWhoClicked() instanceof Player)) return;
-        Player p = (Player) e.getWhoClicked();
-        if (e.getInventory() != null && MENU.equals(e.getInventory().getTitle())) {
-            e.setCancelled(true);
-            if (e.getRawSlot() == 11) { p.closeInventory(); toDuels(p); }
-            else if (e.getRawSlot() == 15) { p.closeInventory(); toBedwars(p); }
-            else if (e.getRawSlot() == 13 && plugin.fastBridge().enabled()) { p.closeInventory(); plugin.fastBridge().join(p); }
-        } else if (inZone(p.getLocation()) && p.getGameMode() != GameMode.CREATIVE) {
-            e.setCancelled(true);
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        Player player = (Player) event.getWhoClicked();
+        if (!(event.getView().getTopInventory().getHolder() instanceof LobbyMenu)) {
+            if (inZone(player.getLocation()) && player.getGameMode() != GameMode.CREATIVE) event.setCancelled(true);
+            return;
         }
+        LobbyMenu menu = (LobbyMenu) event.getView().getTopInventory().getHolder();
+        event.setCancelled(true);
+        int slot = event.getRawSlot();
+        LobbyMenu.Destination selected = menu.getDestination(slot);
+        if (selected == null && slot != LobbyMenu.CLOSE) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder() != menu
+                    || currentLobby(player) != menu.current) return;
+            player.closeInventory();
+            if (selected == null || selected == menu.current) return;
+            switch (selected) {
+                case HUB: toHub(player); break;
+                case DUELS: toDuels(player); break;
+                case BEDWARS: toBedwars(player); break;
+                case FASTBRIDGE: plugin.fastBridge().join(player); break;
+                case GEMRUSH: player.performCommand("gemrush"); break;
+            }
+        });
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof LobbyMenu) event.setCancelled(true);
     }
 
     @EventHandler

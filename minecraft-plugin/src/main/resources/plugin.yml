@@ -1,5 +1,5 @@
 name: ApexAuth
-version: 1.0.0
+version: 1.0.2
 main: ru.mcapex.auth.ApexAuthPlugin
 author: Apex
 description: Привязка игроков к сайту mc-apex.ru и вход по паролю сайта
@@ -7,6 +7,9 @@ website: https://mc-apex.ru
 load: STARTUP
 
 commands:
+  login:
+    description: Войти по паролю сайта
+    usage: /login <пароль>
   apexauth:
     description: Управление привязкой к сайту
     usage: /apexauth reload|test|whois|unlink

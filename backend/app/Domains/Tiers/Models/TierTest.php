@@ -2,9 +2,10 @@
 
 namespace App\Domains\Tiers\Models;
 
+use App\Domains\Users\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Domains\Users\Models\User;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TierTest extends Model
 {
@@ -18,6 +19,8 @@ class TierTest extends Model
     ];
 
     protected $casts = [
+        'feedback_available_at' => 'datetime',
+        'feedback_dismissed_at' => 'datetime',
         'scheduled_at' => 'datetime',
         'completed_at' => 'datetime',
         'claimed_at' => 'datetime',
@@ -29,6 +32,22 @@ class TierTest extends Model
         'priority_weight' => 'integer',
         'result_score' => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (TierTest $test) {
+            if ($test->isDirty('status') && $test->status === 'completed'
+                && ! $test->feedback_available_at && $test->tester_id
+                && (int) $test->tester_id !== (int) $test->user_id) {
+                $test->feedback_available_at = now();
+            }
+        });
+    }
+
+    public function feedback(): HasOne
+    {
+        return $this->hasOne(TierTestFeedback::class);
+    }
 
     public function claimer(): BelongsTo
     {

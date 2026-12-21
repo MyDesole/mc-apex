@@ -2,9 +2,9 @@
 
 namespace App\Domains\Tournaments\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Domains\Tournaments\Models\Tournament;
 use App\Domains\Tournaments\Models\TournamentParticipant;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,9 +53,9 @@ class TournamentController extends Controller
             'participants.user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon',
             'participants.clan:id,name,tag,banner_color,avatar',
             'matches.participant1.user:id,username,avatar',
-            'matches.participant1.clan:id,name,tag',
+            'matches.participant1.clan:id,name,tag,banner_color,avatar',
             'matches.participant2.user:id,username,avatar',
-            'matches.participant2.clan:id,name,tag',
+            'matches.participant2.clan:id,name,tag,banner_color,avatar',
         ]);
 
         $me = $request->user();
@@ -78,7 +78,7 @@ class TournamentController extends Controller
 
         $tournament->setAttribute('champion', $champion?->user
             ? ['id' => $champion->user->id, 'username' => $champion->user->username, 'avatar_url' => $champion->user->avatar_url]
-            : ($champion?->clan ? ['clan_id' => $champion->clan->id, 'name' => $champion->clan->name, 'tag' => $champion->clan->tag] : null));
+            : ($champion?->clan ? ['clan_id' => $champion->clan->id, 'name' => $champion->clan->name, 'tag' => $champion->clan->tag, 'avatar_url' => $champion->clan->avatar_url] : null));
 
         return response()->json([
             'tournament' => $tournament,
@@ -89,7 +89,7 @@ class TournamentController extends Controller
 
     public function register(Request $request, Tournament $tournament): JsonResponse
     {
-        abort_if(!$tournament->isRegistrationOpen(), 422, 'Регистрация закрыта.');
+        abort_if(! $tournament->isRegistrationOpen(), 422, 'Регистрация закрыта.');
 
         $user = $request->user();
 

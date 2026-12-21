@@ -248,7 +248,7 @@
 
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--side, var(--border-hover));
+
   border-radius: var(--radius);
 }
 

@@ -63,7 +63,7 @@ class MinecraftSkinService
             return null;
         }
 
-        $path = self::DIR . "/{$uuid}.png";
+        $path = self::DIR."/{$uuid}.png";
         $metaKey = "minecraft:skin:{$uuid}";
 
         $meta = Cache::get($metaKey);
@@ -117,7 +117,7 @@ class MinecraftSkinService
     /**
      * @return array{path: string, model: string}|null
      */
-    private function customFor(User $user): ?array
+    public function customFor(User $user): ?array
     {
         $path = $this->customPath($user);
 
@@ -130,7 +130,7 @@ class MinecraftSkinService
 
     private function customPath(User $user): string
     {
-        return self::CUSTOM_DIR . "/{$user->id}.png";
+        return self::CUSTOM_DIR."/{$user->id}.png";
     }
 
     /**
@@ -140,16 +140,79 @@ class MinecraftSkinService
     {
         $nickname = $user->minecraft_username;
 
-        // Ник важнее сохранённого UUID: в minecraft_uuid может лежать
-        // offline-UUID сервера (версия 3), по которому Mojang профиль не
-        // знает — тогда скин лицензионного аккаунта не находился.
-        if (! $nickname || ! preg_match('/^[A-Za-z0-9_]{3,16}$/', $nickname)) {
-            return $user->minecraft_uuid
-                ? str_replace('-', '', $user->minecraft_uuid)
-                : null;
+        // UUID версии 3 сервер присваивает входам без авторизации Mojang.
+        $stored = str_replace('-', '', (string) $user->minecraft_uuid);
+        $licensed = preg_match('/^[0-9a-f]{12}4[0-9a-f]{19}$/Di', $stored) ? strtolower($stored) : null;
+
+        if (! $nickname || ! preg_match('/^[A-Za-z0-9_]{3,16}$/D', $nickname)) {
+            return $licensed;
         }
 
-        $key = 'minecraft:uuid:' . mb_strtolower($nickname);
+        return $this->uuidForNickname($nickname) ?? $licensed;
+    }
+
+    /**
+     * The untouched Mojang property carries both textures and the original signature.
+     *
+     * @return array{url: ?string, model: string, value: string, signature: string, cape_url: ?string}|null
+     */
+    public function signedProfile(string $nickname): ?array
+    {
+        if (! preg_match('/^[A-Za-z0-9_]{3,16}$/D', $nickname)) {
+            return null;
+        }
+
+        $uuid = $this->uuidForNickname($nickname, true);
+        if (! $uuid) {
+            return null;
+        }
+
+        return Cache::remember("minecraft:signed-profile:{$uuid}", 1800, function () use ($uuid): ?array {
+            $response = Http::timeout(self::TIMEOUT)->get(self::SESSION_URL.$uuid, ['unsigned' => 'false']);
+            if (in_array($response->status(), [204, 404], true)) {
+                return null;
+            }
+
+            $response->throw();
+            $property = collect($response->json('properties', []))->firstWhere('name', 'textures');
+            $value = $property['value'] ?? null;
+            $signature = $property['signature'] ?? null;
+            if (! is_string($value) || ! is_string($signature) || $value === '' || $signature === '') {
+                return null;
+            }
+
+            $profile = json_decode(base64_decode($value, true) ?: '', true);
+            if (($profile['profileId'] ?? null) !== $uuid) {
+                return null;
+            }
+
+            $textures = $profile['textures'] ?? [];
+            $skin = $this->officialTextureUrl($textures['SKIN']['url'] ?? null);
+            $cape = $this->officialTextureUrl($textures['CAPE']['url'] ?? null);
+            if (! $skin && ! $cape) {
+                return null;
+            }
+
+            return [
+                'url' => $skin,
+                'model' => ($textures['SKIN']['metadata']['model'] ?? null) === 'slim' ? 'slim' : 'classic',
+                'value' => $value,
+                'signature' => $signature,
+                'cape_url' => $cape,
+            ];
+        });
+    }
+
+    private function officialTextureUrl(mixed $url): ?string
+    {
+        return is_string($url) && preg_match('~^https?://textures\.minecraft\.net/texture/[a-f0-9]{1,64}$~D', $url)
+            ? preg_replace('~^http:~', 'https:', $url)
+            : null;
+    }
+
+    private function uuidForNickname(string $nickname, bool $strict = false): ?string
+    {
+        $key = 'minecraft:uuid:'.mb_strtolower($nickname);
 
         $cached = Cache::get($key);
 
@@ -158,11 +221,19 @@ class MinecraftSkinService
         }
 
         try {
-            $response = Http::timeout(self::TIMEOUT)->get(self::PROFILE_URL . $nickname);
+            $response = Http::timeout(self::TIMEOUT)->get(self::PROFILE_URL.$nickname);
         } catch (Throwable $e) {
+            if ($strict) {
+                throw $e;
+            }
+
             Log::info('Скины: Mojang недоступен', ['nickname' => $nickname, 'error' => $e->getMessage()]);
 
             return null;
+        }
+
+        if ($strict && ! in_array($response->status(), [204, 404], true)) {
+            $response->throw();
         }
 
         $uuid = $response->successful() ? $response->json('id') : null;
@@ -189,7 +260,7 @@ class MinecraftSkinService
     private function download(string $uuid, string $path): ?array
     {
         try {
-            $profile = Http::timeout(self::TIMEOUT)->get(self::SESSION_URL . $uuid);
+            $profile = Http::timeout(self::TIMEOUT)->get(self::SESSION_URL.$uuid);
 
             if (! $profile->successful()) {
                 return null;

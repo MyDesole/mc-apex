@@ -1,0 +1,5 @@
+lobby-world: bw_lobby
+boost-slot: 7
+shortened-countdown: 5
+format-npcs: true
+npcs: {}

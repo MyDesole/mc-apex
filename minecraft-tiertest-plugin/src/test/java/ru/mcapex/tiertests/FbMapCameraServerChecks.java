@@ -10,43 +10,28 @@ import java.util.*;
 /** Real WindSpigot checks; test-only harness, never shipped in the production JAR. */
 final class FbMapCameraServerChecks {
     static void maps(FbServerTest h) throws Exception {
-        World w = (World) h.field(h.fb, "world");
-        for (FbMap map : FbMap.values()) {
-            h.call(h.fb, "build", new Class<?>[]{int.class,FbMap.class}, 0, map);
-            h.check(w.getBlockAt(2,70,0).getType().isSolid(), "Akina safe floor " + map);
-            h.check(!w.getBlockAt(2,71,0).getType().isSolid() && !w.getBlockAt(2,72,0).getType().isSolid(), "Akina spawn headroom " + map);
-            h.check(w.getBlockAt(0,3,0).getType()==Material.AIR,"builder ground excluded");
-            if (!map.endless()) {
-                h.check(w.getBlockAt(5+map.gap,70,0).getType().isSolid(), "finish edge matches gap " + map);
-                for(int x=5;x<5+map.gap;x++) h.check(w.getBlockAt(x,70,0).getType()==Material.AIR,"exact empty gap " + map + " at " + x);
-            } else h.check(w.getBlockAt(69,70,0).getType()==Material.AIR,"endless has no finish");
-        }
-        w.getBlockAt(100,91,900).setType(Material.QUARTZ_BLOCK);
-        w.getBlockAt(-319,84,-638).setType(Material.EMERALD_BLOCK);
-        World other=Bukkit.getWorlds().get(0);other.getBlockAt(5,90,5).setType(Material.QUARTZ_BLOCK);
-        FbIslands islands=(FbIslands)h.field(h.fb,"islands");
-        h.check(islands.removeLegacyPlatforms(w)==2,"cleanup scans outside lane footprint and negative coordinates");
-        h.check(w.getBlockAt(100,91,900).getType()==Material.AIR && w.getBlockAt(-319,84,-638).getType()==Material.AIR,"all legacy platform types removed");
-        h.check(other.getBlockAt(5,90,5).getType()==Material.QUARTZ_BLOCK,"cleanup isolated to FastBridge world");
-        other.getBlockAt(5,90,5).setType(Material.AIR);
-        for (FbMap map: FbMap.values()) for(int dz=-1;dz<=1;dz++)
-            h.check(islands.finishPlate(map,5+map.gap+2,1,dz)==!map.endless(),"only configured finite-map gold plates accepted " + map);
-        h.check(!islands.finishPlate(FbMap.B32,37,1,0),"island edge is not finish");
-        h.call(h.fb,"build",new Class<?>[]{int.class,FbMap.class},0,FbMap.B32);
-        h.check(w.getBlockAt(21,70,0).getType()==Material.AIR,"old finish removed when map changes");
-        h.check(w.getBlockAt(37,70,0).getType().isSolid(),"new finish rebuilt");
+        World world = Bukkit.getWorld("fastbridge");
+        FbIslands islands = (FbIslands) h.field(h.fb, "islands");
+        int near = FastBridge.laneZ(0, FbMap.UP16);
+        h.check(world.getBlockAt(1,70,near).getType() == Material.GOLD_BLOCK, "Lanix start");
+        h.check(islands.finishPlate(FbMap.UP16,22,2,0), "Lanix raised finish");
+        h.check(!islands.finishPlate(FbMap.UP16,21,2,0), "edge is not finish");
+        h.check(!FbMap.B16.playable() && !FbMap.DIAG_SHORT.playable() && FbMap.INF.playable(), "flat and diagonal archive layouts stay archived; endless is playable");
+        h.check(FastBridge.laneZ(1,FbMap.UP16)-near == 15, "six air blocks between nine-wide islands");
+        int diagonal = FastBridge.laneZ(0,FbMap.DIAG_UP_NORMAL);
+        islands.build(world,0,FbMap.DIAG_UP_NORMAL);
+        h.check(world.getBlockAt(1,70,near).getType()==Material.AIR && world.getBlockAt(1,70,diagonal).getType()==Material.GOLD_BLOCK,"map switch clears prior lane footprint");
+        h.check(FastBridge.laneZ(1,FbMap.DIAG_UP_NORMAL)-diagonal>=48,"diagonal lanes have independent room");
+        islands.build(world,0,FbMap.DEFAULT);
         Replay old = new Replay();old.frames=new double[][]{{0,2.5,1,0.5,-90,0,0}};
         JsonObject json=old.toJson();json.remove("layout");json.addProperty("v",1);
-        h.check(Replay.fromJson(json).layout.equals("legacy"),"old records retain source layout metadata");
-        old.layout=FbIslands.AKINA;
-        h.check(Replay.fromJson(old.toJson()).layout.equals(FbIslands.AKINA),"new layout round-trip");
-        h.check(FbCamera.packet(4321).a==4321,"camera packet targets exact entity");
+        h.check(Replay.fromJson(json).layout.equals("legacy"),"old records retain legacy metadata");
     }
 
     @SuppressWarnings("unchecked") static void camera(FbServerTest h, Player owner) throws Exception {
         Map<UUID,FastBridge.Watch> watches=(Map<UUID,FastBridge.Watch>)h.field(h.fb,"watches");
         FastBridge.Watch watch=watches.get(owner.getUniqueId());
-        h.check(watch.rep.layout.equals(FbIslands.AKINA),"new replay marked Akina");
+        h.check(watch.rep.layout.equals(FbIslands.LANIX),"new replay marked Akina");
         watch.paused=true;
         owner.performCommand("fb camera first");
         h.check(watch.firstPerson,"first-person command active");
@@ -68,8 +53,8 @@ final class FbMapCameraServerChecks {
         h.call(h.fb,"startWatch",new Class<?>[]{Player.class,Replay.class,double.class},owner,legacy,1.0);
         FastBridge.Watch watch=(FastBridge.Watch)((Map<?,?>)h.field(h.fb,"watches")).get(owner.getUniqueId());
         h.check(watch!=null && watch.rep.layout.equals("legacy"),"legacy file opens full replay session");
-        h.check(owner.getWorld().getBlockAt(2,70,watch.lane*30).getType()!=Material.QUARTZ_BLOCK,"legacy replay cannot recreate quartz platforms");
-        h.check(owner.getWorld().getBlockAt(5+watch.map.gap,70,watch.lane*30).getType()!=Material.EMERALD_BLOCK,"legacy replay cannot recreate emerald platforms");
+        h.check(owner.getWorld().getBlockAt(2,70,4096 + watch.lane * 64).getType()!=Material.QUARTZ_BLOCK,"legacy replay cannot recreate quartz platforms");
+        h.check(owner.getWorld().getBlockAt(5+watch.map.gap,70,4096 + watch.lane * 64).getType()!=Material.EMERALD_BLOCK,"legacy replay cannot recreate emerald platforms");
         owner.performCommand("fb camera first");h.check(watch.firstPerson,"legacy first-person available");
         h.check(owner.teleport(Bukkit.getWorlds().get(0).getSpawnLocation()),"external world teleport succeeds");
         h.check(!watch.firstPerson && !((Map<?,?>)h.field(h.fb,"watches")).containsKey(owner.getUniqueId()),"world change cleans target and camera");

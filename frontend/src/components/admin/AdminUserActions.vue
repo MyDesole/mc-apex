@@ -1,6 +1,7 @@
 <script setup>
 import { confirm as confirmDialog } from '@/utils/dialog.js'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { notifyError, toast } from '@/utils/toast.js'
 import { adminApi } from '@/services/core/admin.js'
 import AdminBanModal from '@/components/admin/AdminBanModal.vue'
 import AdminRoleModal from '@/components/admin/AdminRoleModal.vue'
@@ -14,6 +15,12 @@ const props = defineProps({
 
 const emit = defineEmits(['updated'])
 
+import { useAuthStore } from '@/stores/core/auth.js'
+import { hasStaffPermission } from '@/utils/routeAccess.js'
+const auth = useAuthStore()
+const can = (permission) => hasStaffPermission(auth.user, permission)
+const canResetDiscord = computed(() => auth.user?.staff_access?.owner || ['admin', 'curator'].includes(auth.user?.role))
+const hasActions = computed(() => canResetDiscord.value || ['user-moderation', 'user-roles', 'user-achievements', 'user-rating'].some(can))
 const openMenu = ref(false)
 
 const modals = ref({
@@ -28,6 +35,17 @@ async function unban() {
   if (!await confirmDialog(`Разбанить ${props.user.username}?`)) return
   await adminApi.unban(props.user.id)
   emit('updated')
+}
+
+async function resetDiscordCooldown() {
+  if (!await confirmDialog('Разрешить ' + props.user.username + ' привязать другой Discord до окончания срока?')) return
+  closeAll()
+  try {
+    await adminApi.resetDiscordCooldown(props.user.id)
+    toast('Срок перепривязки Discord сброшен.')
+  } catch (error) {
+    notifyError(error, 'Не удалось сбросить срок перепривязки Discord.')
+  }
 }
 
 function closeAll() {
@@ -47,7 +65,7 @@ function onUpdated() {
 </script>
 
 <template>
-  <div class="actions">
+  <div v-if="hasActions" class="actions">
     <button class="btn-menu" @click="openMenu = !openMenu">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <circle cx="12" cy="5" r="1" />
@@ -58,7 +76,7 @@ function onUpdated() {
 
     <div v-if="openMenu" class="menu">
       <button
-          v-if="!user.is_banned"
+          v-if="can('user-moderation') && !user.is_banned"
           class="menu-item danger"
           @click="open('ban')"
       >
@@ -66,26 +84,30 @@ function onUpdated() {
       </button>
 
       <button
-          v-else
+          v-if="can('user-moderation') && user.is_banned"
           class="menu-item success"
           @click="unban"
       >
         ✅ Разбанить
       </button>
 
-      <button class="menu-item" @click="open('role')">
+      <button v-if="can('user-roles')" class="menu-item" @click="open('role')">
         👑 Изменить роль
       </button>
 
-      <button class="menu-item" @click="open('achievements')">
+      <button v-if="canResetDiscord" class="menu-item" @click="resetDiscordCooldown">
+        Сбросить срок перепривязки Discord
+      </button>
+
+      <button v-if="can('user-achievements')" class="menu-item" @click="open('achievements')">
         🏆 Ачивки
       </button>
 
-      <button class="menu-item" @click="open('aspects')">
+      <button v-if="can('user-rating')" class="menu-item" @click="open('aspects')">
         ⚙️ Аспекты
       </button>
 
-      <button class="menu-item" @click="open('tierTest')">
+      <button v-if="can('user-rating')" class="menu-item" @click="open('tierTest')">
         🎯 Провести тир-тест
       </button>
     </div>

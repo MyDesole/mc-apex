@@ -33,7 +33,7 @@ public final class SessionStore {
      * Аккаунт обязателен: ник на сайте можно открепить или отдать другому,
      * и локальная память не должна пускать в обход этого.
      */
-    public boolean valid(Player player, String account) {
+    public synchronized boolean valid(Player player, String account, String revision) {
         if (account == null || account.isEmpty()) {
             return false;
         }
@@ -41,7 +41,7 @@ public final class SessionStore {
         String uuid = player.getUniqueId().toString();
         Entry entry = entries.get(uuid);
 
-        if (entry == null || !account.equals(entry.account)) {
+        if (entry == null || !account.equals(entry.account) || revision == null || !revision.equals(entry.revision)) {
             return false;
         }
 
@@ -52,7 +52,7 @@ public final class SessionStore {
             return false;
         }
 
-        if (entry.boundIp != null && !entry.boundIp.equals(address(player))) {
+        if (entry.boundIp == null || !entry.boundIp.equals(address(player))) {
             return false;
         }
 
@@ -60,23 +60,25 @@ public final class SessionStore {
     }
 
     /** Запомнить вход после успешного пароля. */
-    public void remember(Player player, int minutes, boolean bindIp, String account) {
-        if (minutes <= 0 || account == null || account.isEmpty()) {
+    public synchronized void remember(Player player, int minutes, boolean bindIp, String account, String revision) {
+        if (minutes <= 0 || account == null || account.isEmpty() || revision == null || revision.isEmpty()) {
             return;
         }
 
         Entry entry = new Entry();
         entry.name = player.getName();
         entry.account = account;
+        entry.revision = revision;
         entry.expires = System.currentTimeMillis() + minutes * 60_000L;
-        entry.boundIp = bindIp ? address(player) : null;
+        entry.boundIp = address(player);
+        if (entry.boundIp == null) return;
 
         entries.put(player.getUniqueId().toString(), entry);
         save();
     }
 
     /** Забыть вход (например, после снятия привязки на сайте). */
-    public void forget(Player player) {
+    public synchronized void forget(Player player) {
         if (entries.remove(player.getUniqueId().toString()) != null) {
             save();
         }
@@ -99,6 +101,7 @@ public final class SessionStore {
             Entry entry = new Entry();
             entry.name = yaml.getString(uuid + ".name", "");
             entry.account = yaml.getString(uuid + ".account", null);
+            entry.revision = yaml.getString(uuid + ".revision", null);
             entry.expires = yaml.getLong(uuid + ".expires", 0L);
             entry.boundIp = yaml.getString(uuid + ".ip", null);
 
@@ -114,6 +117,7 @@ public final class SessionStore {
         for (Map.Entry<String, Entry> item : entries.entrySet()) {
             yaml.set(item.getKey() + ".name", item.getValue().name);
             yaml.set(item.getKey() + ".account", item.getValue().account);
+            yaml.set(item.getKey() + ".revision", item.getValue().revision);
             yaml.set(item.getKey() + ".expires", item.getValue().expires);
             yaml.set(item.getKey() + ".ip", item.getValue().boundIp);
         }
@@ -135,6 +139,7 @@ public final class SessionStore {
         String name;
         /** Аккаунт сайта, который подтвердил вход. */
         String account;
+        String revision;
         long expires;
         String boundIp;
     }

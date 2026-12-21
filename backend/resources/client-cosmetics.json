@@ -1,0 +1,122 @@
+[
+  {
+    "slug": "void_wings",
+    "title": "Крылья Бездны",
+    "category": "wings",
+    "price": 400000,
+    "color": "#a78bfa",
+    "style": "void"
+  },
+  {
+    "slug": "crimson_wings",
+    "title": "Драконьи крылья",
+    "category": "wings",
+    "price": 550000,
+    "color": "#e95878",
+    "style": "dragon"
+  },
+  {
+    "slug": "frost_wings",
+    "title": "Ледяные крылья",
+    "category": "wings",
+    "price": 450000,
+    "color": "#9bdded",
+    "style": "ice"
+  },
+  {
+    "slug": "astral_wings",
+    "title": "Звёздные крылья",
+    "category": "wings",
+    "price": 650000,
+    "color": "#d7baff",
+    "style": "astral"
+  },
+  {
+    "slug": "royal_crown",
+    "title": "Корона",
+    "category": "hat",
+    "price": 180000,
+    "color": "#e9c779",
+    "style": "crown"
+  },
+  {
+    "slug": "witch_hat",
+    "title": "Шляпа чародея",
+    "category": "hat",
+    "price": 220000,
+    "color": "#a78bfa",
+    "style": "witch"
+  },
+  {
+    "slug": "halo",
+    "title": "Нимб",
+    "category": "hat",
+    "price": 200000,
+    "color": "#f1dea5",
+    "style": "halo"
+  },
+  {
+    "slug": "headphones",
+    "title": "Наушники",
+    "category": "hat",
+    "price": 150000,
+    "color": "#c7a2ef",
+    "style": "headphones"
+  },
+  {
+    "slug": "orbit_aura",
+    "title": "Орбита",
+    "category": "aura",
+    "price": 300000,
+    "color": "#b49af4",
+    "style": "orbit"
+  },
+  {
+    "slug": "frost_aura",
+    "title": "Снежное сияние",
+    "category": "aura",
+    "price": 350000,
+    "color": "#a8e3f0",
+    "style": "snow"
+  },
+  {
+    "slug": "ember_aura",
+    "title": "Тлеющие искры",
+    "category": "aura",
+    "price": 350000,
+    "color": "#f3a570",
+    "style": "embers"
+  },
+  {
+    "slug": "astral_aura",
+    "title": "Созвездие",
+    "category": "aura",
+    "price": 500000,
+    "color": "#cfb0ff",
+    "style": "stars"
+  },
+  {
+    "slug": "apex_cape",
+    "title": "Плащ APEX",
+    "category": "cape",
+    "price": 250000,
+    "color": "#a78bfa",
+    "style": "apex"
+  },
+  {
+    "slug": "aurora_cape",
+    "title": "Северное сияние",
+    "category": "cape",
+    "price": 450000,
+    "color": "#8bd7d1",
+    "style": "aurora"
+  },
+  {
+    "slug": "midnight_cape",
+    "title": "Ночное небо",
+    "category": "cape",
+    "price": 300000,
+    "color": "#a8a0ed",
+    "style": "stars"
+  }
+]

@@ -1,5 +1,9 @@
 <script setup>
+import BridgeTechniqueForm from '@/components/bridge/BridgeTechniqueForm.vue'
+import BridgeRankingHint from '@/components/bridge/BridgeRankingHint.vue'
+import { useAuthStore } from '@/stores/core/auth.js'
 import TierTestServerPicker from './TierTestServerPicker.vue'
+import TesterSlotPicker from './TesterSlotPicker.vue'
 import { ref, watch } from 'vue'
 import { tierTestsApi } from '@/services/tiers/tierTests.js'
 import { testerCabinetApi } from '@/services/testers/cabinet.js'
@@ -15,7 +19,9 @@ const props = defineProps({
   activeTest: { type: Object, default: null },
 })
 
-const emit = defineEmits(['update:modelValue', 'created'])
+const emit = defineEmits(['update:modelValue', 'created', 'bridge-created'])
+const auth = useAuthStore()
+const bridgeOpen = ref(false)
 
 const loading = ref(false)
 const error = ref('')
@@ -42,29 +48,30 @@ async function loadSlots() {
 }
 
 function pickSlot(slot) {
-  if (slotId.value === slot.id) {
+  const oldLabel = chosenSlot.value ? slotLabel(chosenSlot.value) : ''
+  if (!slot || slotId.value === slot.id) {
     slotId.value = null
     chosenSlot.value = null
-
+    if (form.value.preferred_time === oldLabel) form.value.preferred_time = ''
     return
   }
-
   slotId.value = slot.id
   chosenSlot.value = slot
+  form.value.preferred_time = slotLabel(slot)
 }
 
 const slotLabel = (slot) => {
   const date = new Date(slot.starts_at)
 
-  const day = date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
-  const from = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  const to = new Date(slot.ends_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  const day = date.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit' })
+  const from = date.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+  const to = new Date(slot.ends_at).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
 
   return `${day} ${from}–${to}`
 }
 
 const form = ref({
-  mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
+  mode: ['bedwars', 'bridge'].includes(props.initialMode) ? props.initialMode : 'pvp',
   contact_type: 'discord',
   contact_value: '',
   preferred_time: '',
@@ -75,6 +82,7 @@ const form = ref({
 // сброс формы при каждом открытии
 watch(() => props.modelValue, (open) => {
   if (open) {
+    bridgeOpen.value = false
     success.value = false
     error.value = ''
     slotWarning.value = ''
@@ -82,7 +90,7 @@ watch(() => props.modelValue, (open) => {
     chosenSlot.value = null
     loadSlots()
     form.value = {
-      mode: props.initialMode === 'bedwars' ? 'bedwars' : 'pvp',
+      mode: ['bedwars', 'bridge'].includes(props.initialMode) ? props.initialMode : 'pvp',
           contact_type: 'discord',
       contact_value: '',
       preferred_time: '',
@@ -90,13 +98,18 @@ watch(() => props.modelValue, (open) => {
       servers: [],
     }
   }
-})
+}, { immediate: true })
 
 function close() {
+  bridgeOpen.value = false
   emit('update:modelValue', false)
 }
 
 async function submit() {
+  if (form.value.mode === 'bridge') {
+    bridgeOpen.value = true
+    return
+  }
   loading.value = true
   error.value = ''
 
@@ -128,7 +141,7 @@ async function submit() {
 <template>
   <Teleport to="body">
   <!-- ===== МОДАЛКА ЗАПИСИ ===== -->
-  <div v-if="modelValue && !success" class="modal-bg" @click.self="close">
+  <div v-if="modelValue && !success && !bridgeOpen" class="modal-bg" @click.self="close">
     <div class="modal">
       <header class="modal-head">
         <h2>Запись на тир-тест</h2>
@@ -143,13 +156,19 @@ async function submit() {
         <div v-if="error" class="error">{{ error }}</div>
 
         <div class="field">
-          <label>Режим</label>
-          <select v-model="form.mode">
+          <label for="tier-test-mode">Режим</label>
+          <select id="tier-test-mode" v-model="form.mode">
             <option value="pvp">PvP (p-ранг)</option>
             <option value="bedwars">BedWars (b-ранг)</option>
+            <option value="bridge">Бридж</option>
           </select>
         </div>
 
+        <template v-if="form.mode === 'bridge'">
+          <p class="hint">Для сдачи бриджа выбери вид и загрузи видео. Тестер проверит запись и выставит оценки.</p>
+          <BridgeRankingHint />
+        </template>
+        <template v-else>
         <div class="field field--servers"><TierTestServerPicker v-model="form.servers" /></div>
 
         <div class="field">
@@ -205,30 +224,13 @@ async function submit() {
           <small class="hint">Когда тебе удобно пройти тест</small>
         </div>
 
-        <div v-if="slotTesters.length" class="field">
+        <div v-if="slotTesters.length" class="field field--schedule">
           <label>Свободное время тестеров</label>
 
-          <div class="slot-picker">
-            <div v-for="group in slotTesters" :key="group.tester.id" class="slot-picker__tester">
-              <span class="slot-picker__name">{{ group.tester.username }}</span>
-
-              <div class="slot-picker__chips">
-                <button
-                    v-for="slot in group.slots"
-                    :key="slot.id"
-                    type="button"
-                    class="slot-chip"
-                    :class="{ 'is-on': slotId === slot.id }"
-                    @click="pickSlot(slot)"
-                >
-                  {{ slotLabel(slot) }}
-                </button>
-              </div>
-            </div>
-          </div>
+          <TesterSlotPicker :testers="slotTesters" :selected-id="slotId" @select="pickSlot" />
 
           <small class="hint">
-            Время бронируется за вами. Можно не выбирать — тогда тестер напишет сам.
+            Можно записаться без выбора времени — тестер свяжется с вами сам.
           </small>
         </div>
 
@@ -240,6 +242,7 @@ async function submit() {
           <label>Комментарий (опционально)</label>
           <textarea v-model="form.notes" rows="3" maxlength="1000" placeholder="Что хочешь показать?" />
         </div>
+        </template>
       </div>
 
       <footer class="modal-foot">
@@ -250,10 +253,10 @@ async function submit() {
         <button
             v-if="!activeTest"
             class="btn-submit"
-            :disabled="loading || !form.contact_value || !form.preferred_time || !form.servers.length"
+            :disabled="loading || (form.mode !== 'bridge' && (!form.contact_value || !form.preferred_time || !form.servers.length))"
             @click="submit"
         >
-          {{ loading ? 'Отправка...' : 'Записаться' }}
+          {{ form.mode === 'bridge' ? 'Перейти к сдаче бриджа' : loading ? 'Отправка...' : 'Записаться' }}
         </button>
       </footer>
     </div>
@@ -295,6 +298,7 @@ async function submit() {
       <button class="btn-ok" @click="close">Понятно</button>
     </div>
   </div>
+  <BridgeTechniqueForm :model-value="modelValue && bridgeOpen" @update:model-value="close" @created="auth.fetchMe(); emit('bridge-created')" />
   </Teleport>
 </template>
 

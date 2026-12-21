@@ -28,6 +28,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 /**
  * Чат. Контроллер тонкий: принимает запрос, проверяет права, отдаёт результат.
@@ -411,14 +413,30 @@ class ChatController extends Controller
         ], 201);
     }
 
-    public function downloadAttachment(Request $request, MessageAttachment $attachment)
+    public function downloadAttachment(MessageAttachment $attachment): BinaryFileResponse
     {
         $this->authorize('download', $attachment);
 
-        $path = $this->chat->attachmentPath($attachment);
+        $disk = Storage::disk($attachment->storageDisk());
+        abort_unless($disk->exists($attachment->path), 404);
 
-        return Storage::disk('public')
-            ->download($path, $attachment->original_name);
+        $mime = $disk->mimeType($attachment->path) ?: 'application/octet-stream';
+        $inline = in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm',
+            'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/webm', 'application/ogg', 'audio/x-m4a', 'audio/aac'], true);
+
+        $response = response()->file($disk->path($attachment->path), [
+            'Content-Type' => $inline ? $mime : 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+        $response->setPrivate();
+        $response->setContentDisposition(
+            $inline ? ResponseHeaderBag::DISPOSITION_INLINE : ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            $attachment->original_name,
+            'attachment',
+        );
+
+        return $response;
     }
 
     /**

@@ -2,19 +2,23 @@
 /**
  * Адрес Minecraft-сервера с копированием в один клик.
  */
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 
 defineProps({
   address: { type: String, required: true },
 })
 
 const copied = ref(false)
+let resetTimer
+
+onBeforeUnmount(() => clearTimeout(resetTimer))
 
 async function copy(address) {
   try {
     await navigator.clipboard.writeText(address)
     copied.value = true
-    setTimeout(() => {
+    clearTimeout(resetTimer)
+    resetTimer = setTimeout(() => {
       copied.value = false
     }, 1800)
   } catch {
@@ -31,7 +35,7 @@ async function copy(address) {
       @click="copy(address)"
   >
     <code>{{ address }}</code>
-    <span>{{ copied ? 'Скопировано' : 'Копировать' }}</span>
+    <span aria-live="polite">{{ copied ? 'Скопировано' : 'Копировать' }}</span>
   </button>
 </template>
 

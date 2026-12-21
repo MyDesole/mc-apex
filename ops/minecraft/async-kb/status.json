@@ -1,0 +1,6 @@
+{
+  "async_knockback": false,
+  "do_not_enable": true,
+  "do_not_restart": true,
+  "reason": "User reports async KB completely removes knockback. Production async KB is disabled by explicit request on 2026-12-14. Further research only offline."
+}

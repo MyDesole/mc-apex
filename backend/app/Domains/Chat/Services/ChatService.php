@@ -2,21 +2,22 @@
 
 namespace App\Domains\Chat\Services;
 
-use App\Domains\Clan\Models\Clan;
-use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\ConversationParticipant;
-use App\Domains\Friends\Models\Friendship;
 use App\Domains\Chat\Models\Message;
 use App\Domains\Chat\Models\MessageAttachment;
-use App\Domains\Chat\Models\MessageRead;
 use App\Domains\Chat\Models\MessageReaction;
-use App\Domains\Users\Models\User;
+use App\Domains\Chat\Models\MessageRead;
 use App\Domains\Chat\Resources\MessageResource;
+use App\Domains\Clan\Models\Clan;
+use App\Domains\Clan\Models\ClanMember;
+use App\Domains\Friends\Models\Friendship;
+use App\Domains\Shop\Services\StickerService;
+use App\Domains\Users\Models\User;
+use App\Domains\Wallet\Services\CoinService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -188,7 +189,7 @@ class ChatService
      * Значение кладётся прямо в участников диалога: тогда точке онлайна
      * не нужен отдельный запрос при отрисовке списка.
      *
-     * @param  \Illuminate\Support\Collection<int, Conversation>  $conversations
+     * @param  Collection<int, Conversation>  $conversations
      */
     private function markParticipantsOnline($conversations): void
     {
@@ -305,7 +306,7 @@ class ChatService
          * обойти, передав forwarded_from_user_id: платные наборы уходили
          * бесплатно. Пересылка теперь идёт только через forward().
          */
-        app(\App\Domains\Shop\Services\StickerService::class)->guard($me, $body);
+        app(StickerService::class)->guard($me, $body);
 
         $message = DB::transaction(function () use ($conversation, $me, $body, $replyToId, $attachmentIds) {
             $message = Message::create([
@@ -412,7 +413,7 @@ class ChatService
             ]);
         }
 
-        $stickers = app(\App\Domains\Shop\Services\StickerService::class);
+        $stickers = app(StickerService::class);
 
         /*
          * Подарок, отметку и стикер не правят. А правка текста в метку
@@ -465,9 +466,9 @@ class ChatService
      */
     public function uploadAttachment(User $me, UploadedFile $file): MessageAttachment
     {
-        $path = $file->store('chat/' . now()->format('Y/m'), 'public');
+        $path = $file->store('chat/'.now()->format('Y/m'), 'local');
 
-        $mime = $file->getClientMimeType() ?: $file->getMimeType();
+        $mime = $file->getMimeType() ?: 'application/octet-stream';
 
         return MessageAttachment::create([
             'message_id' => null,
@@ -495,13 +496,6 @@ class ChatService
         }
 
         return $result;
-    }
-
-    public function attachmentPath(MessageAttachment $attachment): string
-    {
-        abort_unless(Storage::disk('public')->exists($attachment->path), 404);
-
-        return $attachment->path;
     }
 
     /* ----------------------------- Прочтения ----------------------------- */
@@ -626,7 +620,7 @@ class ChatService
             ->where('conversation_id', $conversation->id)
             ->where('kind', Message::KIND_TEXT)
             ->whereNotNull('body')
-            ->whereRaw("body like ? escape '!'", ['%' . $escaped . '%'])
+            ->whereRaw("body like ? escape '!'", ['%'.$escaped.'%'])
             ->with(['user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,is_verified'])
             ->orderByDesc('id')
             ->limit($limit)
@@ -670,7 +664,7 @@ class ChatService
         $start = max(0, $position - $radius);
         $fragment = mb_substr($body, $start, $radius * 2 + mb_strlen($query));
 
-        return ($start > 0 ? '…' : '') . $fragment . (mb_strlen($body) > $start + mb_strlen($fragment) ? '…' : '');
+        return ($start > 0 ? '…' : '').$fragment.(mb_strlen($body) > $start + mb_strlen($fragment) ? '…' : '');
     }
 
     /**
@@ -841,11 +835,11 @@ class ChatService
         $note = trim((string) $note);
 
         // Подпись к подарку — обычный текст, метка стикера в ней не пройдёт
-        app(\App\Domains\Shop\Services\StickerService::class)->guard($me, $note);
+        app(StickerService::class)->guard($me, $note);
 
         $message = DB::transaction(function () use ($conversation, $me, $partner, $amount, $note) {
             try {
-                [$received, $fee] = \App\Domains\Wallet\Services\CoinService::gift($me, $partner, $amount);
+                [$received, $fee] = CoinService::gift($me, $partner, $amount);
             } catch (\RuntimeException $e) {
                 throw ValidationException::withMessages(['amount' => [$e->getMessage()]]);
             }
@@ -874,12 +868,12 @@ class ChatService
      */
     public function uploadVoice(User $me, UploadedFile $file, int $duration): MessageAttachment
     {
-        $path = $file->store('chat/voice/' . now()->format('Y/m'), 'public');
+        $path = $file->store('chat/voice/'.now()->format('Y/m'), 'local');
 
         return MessageAttachment::create([
             'message_id' => null,
             'user_id' => $me->id,
-            'original_name' => 'voice-' . now()->format('Ymd-His') . '.' . ($file->guessExtension() ?: 'webm'),
+            'original_name' => 'voice-'.now()->format('Ymd-His').'.'.($file->guessExtension() ?: 'webm'),
             'path' => $path,
             'mime' => $file->getMimeType() ?: $file->getClientMimeType(),
             'size' => $file->getSize(),

@@ -3,32 +3,32 @@
 namespace App\Providers;
 
 use App\Domains\Achievements\Models\Achievement;
-use App\Domains\Achievements\Notifications\AchievementGrantedNotification;
+use App\Domains\Achievements\Models\UserAchievement;
 use App\Domains\Achievements\Services\AchievementRules;
 use App\Domains\Achievements\Services\AchievementService;
 use App\Domains\Activity\Observers\ActivityObserver;
 use App\Domains\Bridge\Models\UserBridgeTechnique;
-use App\Domains\Players\Models\ProfileRecommendation;
-use App\Domains\Achievements\Models\UserAchievement;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
 use App\Domains\Clan\Models\Clan;
 use App\Domains\Clan\Models\ClanApplication;
 use App\Domains\Clan\Models\ClanEvent;
-use App\Domains\Clan\Models\ClanResource;
 use App\Domains\Clan\Models\ClanMember;
+use App\Domains\Clan\Models\ClanResource;
 use App\Domains\Clan\Models\ClanWar;
 use App\Domains\Clan\Models\ClanWarParticipant;
+use App\Domains\Discord\Observers\DiscordObserver;
 use App\Domains\Forum\Models\ForumAttachment;
-use App\Domains\Players\Models\PlayerAspectBedwars;
-use App\Domains\Players\Models\PlayerAspectPvp;
-use App\Domains\Players\Services\RatingService;
 use App\Domains\Forum\Models\ForumCategory;
 use App\Domains\Forum\Models\ForumReply;
 use App\Domains\Forum\Models\ForumTopic;
 use App\Domains\Friends\Models\Friendship;
 use App\Domains\News\Models\News;
-use App\Domains\Notifications\Events\NotificationCreated;
+use App\Domains\Notifications\Listeners\BroadcastStoredNotification;
+use App\Domains\Players\Models\PlayerAspectBedwars;
+use App\Domains\Players\Models\PlayerAspectPvp;
+use App\Domains\Players\Models\ProfileRecommendation;
+use App\Domains\Players\Services\RatingService;
 use App\Domains\Shop\Models\ShopItem;
 use App\Domains\Shop\Models\ShopSetting;
 use App\Domains\Shop\Models\UserInventory;
@@ -39,10 +39,11 @@ use App\Domains\Tournaments\Models\TournamentParticipant;
 use App\Domains\Tournaments\Models\TournamentWin;
 use App\Domains\Users\Models\User;
 use App\Domains\Wallet\Models\CoinTransaction;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Notifications\Events\NotificationSent;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -60,6 +61,30 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $discord = $this->app->make(DiscordObserver::class);
+        User::updated($discord->userUpdated(...));
+        User::deleted($discord->userDeleted(...));
+        foreach ([PlayerAspectPvp::class, PlayerAspectBedwars::class] as $aspect) {
+            $aspect::created($discord->aspectChanged(...));
+            $aspect::updated(function (PlayerAspectPvp|PlayerAspectBedwars $row) use ($discord): void {
+                if (array_diff_key($row->getChanges(), ['updated_at' => true])) {
+                    $discord->aspectChanged($row);
+                }
+            });
+            $aspect::deleted($discord->aspectChanged(...));
+        }
+        ClanMember::created($discord->membershipChanged(...));
+        ClanMember::updated(function (ClanMember $member) use ($discord): void {
+            if ($member->wasChanged(['clan_id', 'role'])) {
+                $discord->membershipChanged($member);
+            }
+        });
+        ClanMember::deleted($discord->membershipChanged(...));
+        Clan::updated($discord->clanUpdated(...));
+        Clan::deleting($discord->clanDeleting(...));
+        Clan::deleted($discord->clanDeleted(...));
+        RateLimiter::for('discord-bot', fn () => Limit::perSecond(20)->by('discord-bot'));
+
         /*
          * Короткие имена для полиморфных связей.
          *
@@ -96,6 +121,8 @@ class AppServiceProvider extends ServiceProvider
             'friendship' => Friendship::class,
             'coin_transaction' => CoinTransaction::class,
         ]);
+
+        Event::listen(NotificationSent::class, BroadcastStoredNotification::class);
 
         $this->registerActivityFeed();
         $this->registerAchievementTriggers();
@@ -162,22 +189,6 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerAchievementTriggers(): void
     {
-        Event::listen(NotificationSent::class, function (NotificationSent $event) {
-            if ($event->channel !== 'database' || ! ($event->notification instanceof AchievementGrantedNotification)) {
-                return;
-            }
-
-            $userId = $event->notifiable->getKey();
-            $name = $event->notification->achievement->name;
-
-            DB::afterCommit(fn () => rescue(fn () => NotificationCreated::dispatch($userId, [
-                'type' => 'achievement',
-                'title' => 'Получено достижение',
-                'body' => $name,
-                'url' => '/achievements',
-            ])));
-        });
-
         $check = function (?int $userId, array $groups): void {
             $user = $userId ? User::find($userId) : null;
 

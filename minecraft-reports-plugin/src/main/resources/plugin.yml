@@ -1,0 +1,12 @@
+name: ApexReports
+version: 1.0.0
+main: ru.mcapex.reports.ApexReports
+depend: [ApexAuth, ApexTierTests, LuckPerms]
+commands:
+  report:
+    description: Сообщить о подозрении на нарушение
+    usage: /report <ник> [причина]
+permissions:
+  apexreports.notify:
+    description: Получать сообщения о новых жалобах
+    default: op

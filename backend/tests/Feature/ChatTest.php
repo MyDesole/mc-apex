@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\ConversationParticipant;
 use App\Domains\Chat\Models\Message;
+use App\Domains\Chat\Models\MessageAttachment;
 use App\Domains\Users\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -138,9 +139,10 @@ class ChatTest extends TestCase
 
     public function test_outsider_cannot_read_attachments(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
-        [$a, , $conversation] = $this->pair();
+        [$a, $b, $conversation] = $this->pair();
         $stranger = User::factory()->create();
 
         $upload = $this->actingAs($a)
@@ -150,6 +152,11 @@ class ChatTest extends TestCase
             ->assertCreated();
 
         $attachmentId = $upload->json('attachment.id');
+        $url = "/api/chat/attachments/{$attachmentId}/download";
+        $path = MessageAttachment::findOrFail($attachmentId)->path;
+        $upload->assertJsonPath('attachment.url', url($url));
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
 
         $this->actingAs($a)
             ->postJson("/api/chat/conversations/{$conversation->id}/messages", [
@@ -159,13 +166,21 @@ class ChatTest extends TestCase
 
         // Посторонний не должен скачать файл диалога
         $this->actingAs($stranger)
-            ->get("/api/chat/attachments/{$attachmentId}/download")
+            ->get($url)
             ->assertForbidden();
 
         // Участник — может
-        $this->actingAs($a)
-            ->get("/api/chat/attachments/{$attachmentId}/download")
-            ->assertOk();
+        $this->actingAs($b)
+            ->get($url)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $contents = Storage::disk('local')->get($path);
+        Storage::disk('public')->put($path, $contents);
+        Storage::disk('local')->delete($path);
+        $this->actingAs($b)->get($url)->assertOk();
+        $this->actingAs($stranger)->get($url)->assertForbidden();
     }
 
     public function test_sender_can_edit_and_delete_own_message(): void

@@ -4,6 +4,7 @@ namespace App\Domains\Moderation\Services;
 
 use App\Domains\Chat\Models\ConversationParticipant;
 use App\Domains\Chat\Models\Message;
+use App\Domains\Feed\Models\FeedPost;
 use App\Domains\Forum\Models\ForumReply;
 use App\Domains\Forum\Models\ForumTopic;
 use App\Domains\Moderation\Models\ModerationLog;
@@ -12,6 +13,7 @@ use App\Domains\Moderation\Notifications\ModerationNotification;
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\AbortsWithMessage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -124,17 +126,8 @@ class ReportService
 
         $reason = trim(Report::REASONS[$report->reason].($note ? ": {$note}" : ''));
 
-        $target->update([
-            'is_banned' => true,
-            'ban_reason' => $reason,
-            'banned_until' => $days ? now()->addDays($days) : null,
-            'banned_by' => $moderator->id,
-        ]);
-
-        ModerationLog::record($moderator, 'user.ban', $target->id, [
-            'reason' => $reason,
-            'days' => $days,
-            'report_id' => $report->id,
+        app(PunishmentService::class)->issue($moderator, $target, 'site', [
+            'type' => 'ban', 'reason' => $reason, 'duration_seconds' => $days ? $days * 86400 : null,
         ]);
     }
 
@@ -159,6 +152,7 @@ class ReportService
     private function removeContent(Report $report, User $moderator): void
     {
         $removed = match ($report->subject_type) {
+            'feed_post' => $this->removeFeedPost($report->subject_id),
             'message' => (bool) Message::whereKey($report->subject_id)->delete(),
             'forum_topic' => (bool) ForumTopic::whereKey($report->subject_id)
                 ->update(['deleted_at' => now(), 'deleted_by' => $moderator->id]),
@@ -177,6 +171,20 @@ class ReportService
         );
     }
 
+    private function removeFeedPost(int $id): bool
+    {
+        $post = FeedPost::find($id);
+        if (! $post) {
+            return false;
+        }
+        $post->delete();
+        if ($post->attachment_path) {
+            DB::afterCommit(fn () => Storage::disk('local')->delete($post->attachment_path));
+        }
+
+        return true;
+    }
+
     /* ----------------------------- Объект жалобы ----------------------------- */
 
     /**
@@ -185,6 +193,18 @@ class ReportService
     private function resolveSubject(User $reporter, string $type, int $id): array
     {
         switch ($type) {
+            case 'feed_post':
+                $post = FeedPost::visible()->with('clan')->findOrFail($id);
+                $snapshot = ($post->clan ? '['.$post->clan->tag.'] '.$post->clan->name."\n" : '').($post->body ?? '');
+                if ($post->attachment_name) {
+                    $snapshot .= "\nВложение: ".$post->attachment_name;
+                }
+                if ($post->is_repost) {
+                    $snapshot .= "\nРепост записи #".$post->original_post_id;
+                }
+
+                return [(int) $post->user_id, $snapshot];
+
             case 'user':
                 $user = User::find($id) ?? abort(404, 'Игрок не найден.');
 

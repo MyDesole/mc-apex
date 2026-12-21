@@ -51,6 +51,10 @@ export const testerCabinetApi = {
 
     /* ---------- Для админа ---------- */
 
+    adminFeedback(params = {}) {
+        return api.get('/admin/testers/feedback', { params })
+    },
+
     adminTesters() {
         return api.get('/admin/testers')
     },

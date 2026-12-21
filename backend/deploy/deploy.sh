@@ -119,6 +119,11 @@ chown -R "$WEB_USER":"$WEB_USER" "$APP_DIR/backend/storage" "$APP_DIR/backend/bo
 
 # The scheduled sitemap generator runs as the web user.
 touch "$APP_DIR/frontend/dist/sitemap.xml"
+chgrp "$WEB_USER" "$APP_DIR/frontend/dist"
+chmod g+w "$APP_DIR/frontend/dist"
+if [ -d "$APP_DIR/frontend/dist/seo" ]; then
+    chown -R "$WEB_USER":"$WEB_USER" "$APP_DIR/frontend/dist/seo"
+fi
 chown "$WEB_USER":"$WEB_USER" "$APP_DIR/frontend/dist/sitemap.xml"
 chmod 644 "$APP_DIR/frontend/dist/sitemap.xml"
 

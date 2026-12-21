@@ -17,7 +17,7 @@ class FrontierCampaignTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['frontier.start_date' => '2026-12-07']);
+        config(['frontier.enabled' => true, 'frontier.start_date' => '2026-12-07']);
         CarbonImmutable::setTestNow('2026-12-07 17:00:00+03:00');
     }
 

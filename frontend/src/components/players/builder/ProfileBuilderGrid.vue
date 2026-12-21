@@ -589,9 +589,11 @@ function packBlocks() {
 
   const gap = parseFloat(getComputedStyle(grid).columnGap) || 0
 
-  blocks.forEach((el) => {
-    const height = el.getBoundingClientRect().height
-    el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((height + gap) / ROW))}`
+  // Measure layout sizes before writing spans. Entrance/hover transforms must
+  // not change the saved page's masonry geometry for another viewer.
+  const spans = Array.from(blocks, (el) => Math.max(1, Math.ceil((el.offsetHeight + gap) / ROW)))
+  blocks.forEach((el, index) => {
+    el.style.gridRowEnd = `span ${spans[index]}`
   })
 }
 
@@ -883,7 +885,6 @@ function blockStyle(block, i) {
                 :disabled="saving"
                 @click="publish"
             >
-              <StudioIcon name="check" :size="16" />
               {{ saving ? 'Публикуем…' : 'Опубликовать' }}
             </button>
           </div>

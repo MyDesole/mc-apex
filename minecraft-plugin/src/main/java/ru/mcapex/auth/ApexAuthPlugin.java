@@ -21,9 +21,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ApexAuthPlugin extends JavaPlugin {
 
     private AuthManager manager;
+    private SensitiveCommandFilter commandFilter;
 
     @Override
     public void onEnable() {
+        commandFilter = SensitiveCommandFilter.install();
         saveDefaultConfig();
         migrateConfig();
 
@@ -88,10 +90,23 @@ public final class ApexAuthPlugin extends JavaPlugin {
         }
 
         HandlerList.unregisterAll(this);
+        if (commandFilter != null) commandFilter.remove();
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("login")) {
+            if (!(sender instanceof org.bukkit.entity.Player player)) {
+                sender.sendMessage("Эта команда доступна только игроку.");
+            } else if (manager.isAuthenticated(player) || manager.bypasses(player)) {
+                sender.sendMessage("§7Ты уже вошёл.");
+            } else if (args.length == 0) {
+                sender.sendMessage("§fИспользование: /login <пароль> или /l <пароль>");
+            } else {
+                manager.handleChat(player, String.join(" ", args));
+            }
+            return true;
+        }
         if (!command.getName().equalsIgnoreCase("apexauth")) {
             return false;
         }

@@ -15,9 +15,7 @@ use RuntimeException;
  */
 class TesterSlotController extends Controller
 {
-    public function __construct(private readonly TesterScheduleService $schedule)
-    {
-    }
+    public function __construct(private readonly TesterScheduleService $schedule) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -60,8 +58,11 @@ class TesterSlotController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        // Тестер должен узнать, что к нему записались
-        $slot->tester?->notify(new TierTestRequestNotification($tierTest->fresh()));
+        $tester = $slot->tester;
+        if ($tester !== null) {
+            $notification = new TierTestRequestNotification($tierTest->fresh(), $slot);
+            $tester->notify($notification);
+        }
 
         return response()->json([
             'slot' => $slot,

@@ -230,7 +230,7 @@
 .news-item__excerpt {
   margin-bottom: 24px;
   padding: 14px 16px;
-  border-left: 3px solid var(--accent);
+
   border-radius: 8px;
   background: rgba(124, 58, 237, 0.05);
   color: var(--text-dim);

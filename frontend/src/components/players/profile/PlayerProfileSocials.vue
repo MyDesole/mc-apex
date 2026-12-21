@@ -35,6 +35,13 @@ const socialItems = computed(() => {
       accent: '#ef4444',
     },
     {
+      key: 'tiktok',
+      label: 'TikTok',
+      value: socials.tiktok,
+      icon: 'tiktok',
+      accent: '#25f4ee',
+    },
+    {
       key: 'twitch',
       label: 'Twitch',
       value: socials.twitch,
@@ -151,6 +158,14 @@ async function copyHandle(item) {
               fill="currentColor"
           >
             <path d="M23.5 6.2a3 3 0 0 0-2.1-2.12C19.55 3.5 12 3.5 12 3.5s-7.55 0-9.4.58A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.12c1.85.58 9.4.58 9.4.58s7.55 0 9.4-.58a3 3 0 0 0 2.1-2.12A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8ZM9.6 15.9V8.1l6.4 3.9-6.4 3.9Z" />
+          </svg>
+
+          <svg
+              v-else-if="item.icon === 'tiktok'"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+          >
+            <path d="M16.5 2c.4 2.4 1.7 4 4.5 4.4v3.2a8.6 8.6 0 0 1-4.5-1.4v7.4a6.1 6.1 0 1 1-6.1-6.1c.3 0 .7 0 1 .1v3.3a3 3 0 1 0 1.8 2.7V2h3.3Z" />
           </svg>
 
           <!-- Twitch -->

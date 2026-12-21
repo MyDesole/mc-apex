@@ -14,9 +14,7 @@ use Illuminate\Validation\Rule;
  */
 class SupportController extends Controller
 {
-    public function __construct(private readonly SupportService $support)
-    {
-    }
+    public function __construct(private readonly SupportService $support) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -66,7 +64,16 @@ class SupportController extends Controller
     {
         $this->authorizeOwner($request, $ticket);
 
-        return response()->json(['ticket' => $this->support->present($this->support->close($ticket), true)]);
+        return response()->json(['ticket' => $this->support->present($this->support->close($ticket, $request->user()), true)]);
+    }
+
+    public function rate(Request $request, SupportTicket $ticket): JsonResponse
+    {
+        $this->authorizeOwner($request, $ticket);
+        $data = $request->validate(['rating' => ['required', 'integer:strict', 'between:1,5']]);
+        $ticket = $this->support->rate($ticket, $request->user(), $data['rating']);
+
+        return response()->json(['ticket' => $this->support->present($ticket, true)]);
     }
 
     private function authorizeOwner(Request $request, SupportTicket $ticket): void

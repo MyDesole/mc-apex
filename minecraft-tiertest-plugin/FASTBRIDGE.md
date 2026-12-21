@@ -7,11 +7,13 @@
 
 Репозиторий содержит не все исходники установленного ApexTierTests.
 Поэтому новый релиз собирается поверх точной копии рабочего JAR, заменяя только
-FastBridge, Replay, FbIslands, FbCamera и их вложенные классы; добавляется ресурс
-`fastbridge/akina-v1.blocks`. Остальные классы, команды и ресурсы сохраняются побайтно.
+FastBridge, Replay, FbIslands, FbCamera, FbMap и их вложенные классы. К исходным
+шаблонам добавляются острова и паркурные трассы Ланикса из `fastbridge/lanix-*.blocks`. Остальные классы, команды и ресурсы сохраняются побайтно.
 
 ```bash
 # LIBS содержит Spigot.jar (ядро сервера) и Alley.jar.
+export CITIZENS_JAR=/path/to/Citizens-WindSpigot-Names-Fix.jar
+export LUCKPERMS_JAR=/path/to/LuckPerms.jar
 BASE_JAR=/path/to/ApexTierTests-Tactics.jar bash minecraft-tiertest-plugin/build-fastbridge-patch.sh
 BASE_JAR=/path/to/ApexTierTests-Tactics.jar bash minecraft-tiertest-plugin/test-fastbridge.sh
 # Полная интеграция на отдельном сервере и localhost-клиентах:
@@ -23,6 +25,8 @@ BASE_JAR=/path/to/ApexTierTests-Tactics.jar SERVER_TEST=1 SERVER_JAR=/path/to/Wi
 Если базовый JAR изменился после сборки, выкладка отказывается его перетирать:
 нужна повторная сборка. В META-INF/apex-fastbridge-release.json записан его SHA256.
 Не используйте старую полную сборку для этой поставки.
+
+Перед перезапуском сообщите игрокам в чате сервера командой `/say` и дождитесь объявленного времени.
 
 Проверки: реальные Bukkit YAML/JSON, лимиты, избранное и приватные ACL,
 совместимость старых реплеев; отдельный WindSpigot и два клиента проверяют вход

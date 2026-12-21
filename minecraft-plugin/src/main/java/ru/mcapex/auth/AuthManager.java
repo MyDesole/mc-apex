@@ -123,6 +123,7 @@ public final class AuthManager {
 
         if (session != null) {
             cancelTasks(session);
+            cancelBrowser(session);
         }
     }
 
@@ -138,6 +139,9 @@ public final class AuthManager {
 
         World world = Bukkit.getWorlds().get(0);
         Location spawn = world.getSpawnLocation();
+        Location view = player.getLocation();
+        spawn.setYaw(view.getYaw() + 180f);
+        spawn.setPitch(view.getPitch());
 
         teleportFrozen(player, spawn);
     }
@@ -167,13 +171,13 @@ public final class AuthManager {
 
             // Вход подтверждён недавно и сайт всё ещё закрепляет ник за тем
             // же аккаунтом — тогда пароль не нужен
-            if (config.sessionMinutes() > 0 && store.valid(player, account)) {
+            if (config.sessionMinutes() > 0 && store.valid(player, account, result.authRevision())) {
                 Bukkit.getScheduler().runTask(plugin, () -> restoreSession(player, session, account));
 
                 return;
             }
 
-            Bukkit.getScheduler().runTask(plugin, () -> askPassword(player, session, account));
+            Bukkit.getScheduler().runTask(plugin, () -> askPassword(player, session, account, result.authRevision()));
         } catch (ApiClient.ApiException e) {
             Bukkit.getScheduler().runTask(plugin, () -> failClosed(player, session));
         }
@@ -181,7 +185,7 @@ public final class AuthManager {
 
     /** Вход по сохранённой сессии: без пароля, но только после ответа сайта. */
     private void restoreSession(Player player, AuthSession session, String account) {
-        if (!player.isOnline()) {
+        if (!current(player,session)) {
             return;
         }
 
@@ -197,7 +201,7 @@ public final class AuthManager {
 
     /** Просим заявить ник в профиле на сайте. */
     private void askToClaim(Player player, AuthSession session) {
-        if (!player.isOnline()) {
+        if (!current(player,session)) {
             return;
         }
 
@@ -208,17 +212,18 @@ public final class AuthManager {
         player.sendMessage(config.prefix() + "§7Плагин проверяет это сам — ждать ничего не нужно.");
         player.sendMessage("");
 
-        player.sendTitle("§eПривяжи ник", "§7" + session.name() + " · на сайте");
+        player.sendTitle("§fПривяжи ник", "§7" + session.name() + " · на сайте");
     }
 
     /** Спрашиваем пароль сайта. */
-    private void askPassword(Player player, AuthSession session, String accountUsername) {
-        if (!player.isOnline()) {
+    private void askPassword(Player player, AuthSession session, String accountUsername, String revision) {
+        if (!current(player,session)) {
             return;
         }
 
         session.state(AuthSession.State.PASSWORD);
         session.siteUsername(accountUsername);
+        session.authRevision(revision);
 
         cancelPolling(session);
 
@@ -226,8 +231,22 @@ public final class AuthManager {
             player.sendMessage(config.prefix() + config.message(config.nicknameClaimed(), "account", accountUsername));
         }
 
-        player.sendMessage(config.prefix() + config.passwordPrompt());
-        player.sendTitle("§eВведи пароль", "§7от сайта mc-apex.ru");
+        player.sendMessage(config.prefix()+"§7Готовим ссылку для входа через сайт…");
+        player.sendTitle("§fВход в APEX", "§7Подтверди вход на сайте");
+        final String ip=player.getAddress()!=null&&player.getAddress().getAddress()!=null?player.getAddress().getAddress().getHostAddress():null;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
+            try{
+                final ApiClient.BrowserChallenge challenge=api.browserStart(session.name(),session.uuid().toString(),ip);
+                Bukkit.getScheduler().runTask(plugin,()->{
+                    if(!current(player,session)||session.isAuthenticated()){
+                        Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{try{api.browserCancel(challenge.pollToken());}catch(ApiClient.ApiException ignored){}});return;
+                    }
+                    session.browser(challenge);showBrowser(player,session);startBrowserPolling(player,session);
+                });
+            }catch(ApiClient.ApiException e){Bukkit.getScheduler().runTask(plugin,()->{
+                if(current(player,session)&&!session.isAuthenticated())player.sendMessage(config.prefix()+"§7Ссылка временно недоступна. Вход: §f/login <пароль сайта>");
+            });}
+        });
     }
 
     /**
@@ -254,6 +273,7 @@ public final class AuthManager {
 
     /** Отправляет пароль на сайт. Сам пароль нигде не сохраняется. */
     private void submitPassword(Player player, AuthSession session, String password) {
+        if (!current(player,session) || session.isAuthenticated() || !session.passwordChecking.compareAndSet(false,true)) return;
         player.sendMessage(config.prefix() + "§7Проверяем...");
 
         String uuid = session.uuid().toString();
@@ -269,12 +289,13 @@ public final class AuthManager {
                 return;
             }
 
+            session.passwordChecking.set(false);
             Bukkit.getScheduler().runTask(plugin, () -> applyLoginResult(player, session, result));
         });
     }
 
     private void applyLoginResult(Player player, AuthSession session, ApiClient.LoginResult result) {
-        if (!player.isOnline()) {
+        if (session.isAuthenticated() || !current(player,session)) {
             return;
         }
 
@@ -308,6 +329,10 @@ public final class AuthManager {
 
     /** Вход выполнен: размораживаем, запоминаем и показываем данные игрока. */
     private void authenticate(Player player, AuthSession session, ApiClient.LoginResult result) {
+        if(!current(player,session)||session.isAuthenticated())return;
+        session.authRevision(result.authRevision());
+        if(result.siteUsername()!=null)session.siteUsername(result.siteUsername());
+        cancelBrowser(session);
         session.state(AuthSession.State.AUTHENTICATED);
 
         cancelTasks(session);
@@ -315,7 +340,7 @@ public final class AuthManager {
         refreshVisibility();
 
         // Не спрашивать пароль при следующем заходе
-        store.remember(player, config.sessionMinutes(), config.sessionBindIp(), session.siteUsername());
+        store.remember(player, config.sessionMinutes(), true, session.siteUsername(), session.authRevision());
 
         player.sendMessage(config.prefix() + config.message(
                 config.welcome(),
@@ -341,6 +366,39 @@ public final class AuthManager {
         }
     }
 
+    private boolean current(Player player,AuthSession session){return sessions.get(session.uuid())==session&&player.isOnline();}
+
+    private void showBrowser(Player player,AuthSession session){
+        ApiClient.BrowserChallenge challenge=session.browser();if(challenge==null)return;
+        player.sendMessage(config.prefix()+"§fПодтверди вход на сайте. Код: §d§l"+challenge.code());
+        net.md_5.bungee.api.chat.TextComponent link=new net.md_5.bungee.api.chat.TextComponent("§d§l[ НАЖМИ, ЧТОБЫ ВОЙТИ ЧЕРЕЗ САЙТ ]");
+        link.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL,challenge.url()));
+        player.spigot().sendMessage(link);
+        player.sendMessage("§7Или введи §f/login <пароль сайта>§7. Ссылку никому не пересылай.");
+    }
+
+    private void startBrowserPolling(Player player,AuthSession session){
+        BukkitTask task=Bukkit.getScheduler().runTaskTimerAsynchronously(plugin,()->{
+            final ApiClient.BrowserChallenge challenge=session.browser();
+            if(!current(player,session)||session.isAuthenticated()||challenge==null)return;
+            if(!session.browserPolling.compareAndSet(false,true))return;
+            try{
+                ApiClient.BrowserPoll result=api.browserPoll(challenge.pollToken());
+                Bukkit.getScheduler().runTask(plugin,()->{
+                    if(!current(player,session)||session.isAuthenticated())return;
+                    if("approved".equals(result.status())&&result.login()!=null)authenticate(player,session,result.login());
+                    else if("expired".equals(result.status())){cancelPolling(session);session.browser(null);player.sendMessage(config.prefix()+"§7Ссылка истекла. Перезайди или используй §f/login <пароль сайта>§7.");}
+                });
+            }catch(ApiClient.ApiException ignored){/* A temporary outage never grants access. */}
+            finally{session.browserPolling.set(false);}
+        },60L,60L);session.pollTaskId(task.getTaskId());
+    }
+
+    private void cancelBrowser(AuthSession session){
+        ApiClient.BrowserChallenge challenge=session.browser();session.browser(null);
+        if(challenge!=null&&plugin.isEnabled())Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{try{api.browserCancel(challenge.pollToken());}catch(ApiClient.ApiException ignored){}});
+    }
+
     /* ----------------------------- Опрос сайта ----------------------------- */
 
     private void startPolling(Player player, AuthSession session) {
@@ -356,7 +414,7 @@ public final class AuthManager {
 
                 if (result.claimed()) {
                     cancelPolling(session);
-                    Bukkit.getScheduler().runTask(plugin, () -> askPassword(player, session, result.accountUsername()));
+                    Bukkit.getScheduler().runTask(plugin, () -> askPassword(player, session, result.accountUsername(), result.authRevision()));
                 }
             } catch (ApiClient.ApiException e) {
                 // Сайт моргнул — не выкидываем игрока, попробуем на следующем круге
@@ -404,14 +462,15 @@ public final class AuthManager {
 
     private void remind(Player player, AuthSession session) {
         if (session.state() == AuthSession.State.PASSWORD) {
+            if(session.browser()!=null){showBrowser(player,session);return;}
             player.sendMessage(config.prefix() + config.passwordPrompt());
-            player.sendTitle("§eВведи пароль", "§7от сайта mc-apex.ru");
+            player.sendTitle("§fВход в APEX", "§7/login <пароль> или /l <пароль>");
 
             return;
         }
 
         player.sendMessage(config.prefix() + config.message(config.claimPrompt(), "nickname", session.name()));
-        player.sendTitle("§eПривяжи ник", "§7" + session.name() + " · на сайте");
+        player.sendTitle("§fПривяжи ник", "§7" + session.name() + " · на сайте");
     }
 
     private void cancelPolling(AuthSession session) {
@@ -447,10 +506,11 @@ public final class AuthManager {
     /* ----------------------------- Заморозка ----------------------------- */
 
     private void failClosed(Player player, AuthSession session) {
-        if (!player.isOnline()) {
+        if (!current(player,session)) {
             return;
         }
 
+        if(session.isAuthenticated())return;
         cancelTasks(session);
         player.kickPlayer(config.prefix() + config.siteDownKick());
     }

@@ -32,11 +32,11 @@
 }
 
 .war-card--incoming {
-  border-left: 2px solid rgba(96, 165, 250, 0.55);
+
 }
 
 .war-card--outgoing {
-  border-left: 2px solid rgba(139, 92, 246, 0.55);
+
 }
 
 .war-card--accepted {

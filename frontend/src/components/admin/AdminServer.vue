@@ -213,7 +213,7 @@ async function loadConsole() {
 
 async function refresh() {
   busy.value = 'refresh'
-  await Promise.all([loadStatus(), ...(ownerAccess.value ? [loadConsole()] : [])])
+  await Promise.all([loadStatus(), ...(can('server-console') ? [loadConsole()] : [])])
   busy.value = ''
 }
 
@@ -325,11 +325,11 @@ function toggleLive() {
 
 onMounted(async () => {
   await refresh()
-  if (ownerAccess.value && live.value) timer = setInterval(loadConsole, 5000)
+  if (can('server-console') && live.value) timer = setInterval(loadConsole, 5000)
   loadMetrics()
   metricsTimer = setInterval(loadMetrics, 20000)
   if (can('server-plugins')) await loadPlugins()
-  if (ownerAccess.value) await Promise.all([loadArchives(), loadStartCommand()])
+  if (can('server-files')) await Promise.all([loadArchives(), loadStartCommand()])
 })
 
 onUnmounted(() => {
@@ -434,7 +434,7 @@ onUnmounted(() => {
       </div>
 
       <!-- Консоль -->
-      <section v-if="ownerAccess" class="srv-block">
+      <section v-if="can('server-console')" class="srv-block">
         <header class="srv-block__head">
           <h3>Консоль</h3>
 
@@ -476,7 +476,7 @@ onUnmounted(() => {
       </section>
 
       <!-- Обновления -->
-      <section v-if="ownerAccess" class="srv-block">
+      <section v-if="can('server-files')" class="srv-block">
         <header class="srv-block__head">
           <h3>Загрузка обновлений</h3>
         </header>
@@ -522,7 +522,7 @@ onUnmounted(() => {
 
 
       <!-- Архивы сервера -->
-      <section v-if="ownerAccess" class="srv-block">
+      <section v-if="can('server-files')" class="srv-block">
         <header class="srv-block__head">
           <h3>Архивы сервера</h3>
           <button type="button" class="srv-btn srv-btn--sm" @click="loadArchives">Обновить</button>
@@ -570,7 +570,7 @@ onUnmounted(() => {
       </section>
 
       <!-- Команда запуска -->
-      <section v-if="ownerAccess" class="srv-block">
+      <section v-if="can('server-files')" class="srv-block">
         <header class="srv-block__head">
           <h3>Команда запуска</h3>
 

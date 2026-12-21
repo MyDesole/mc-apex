@@ -39,7 +39,7 @@ const ROLES = [
 ]
 
 const PERMISSIONS = [
-  { value: 'news', label: 'Новости' },
+  { value: 'news', label: 'Новости и посты от имени клана' },
   { value: 'forum', label: 'Форум' },
   { value: 'applications', label: 'Заявки' },
   { value: 'wars', label: 'Войны' },

@@ -243,6 +243,12 @@
       );
 }
 
+.profile-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .profile-header__main {
   display: flex;
   align-items: flex-end;

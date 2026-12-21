@@ -51,17 +51,8 @@ function roundName(round) {
   return `Раунд ${round}`
 }
 
-function roundShort(round) {
-  const left = maxRound.value - round
-  if (left === 0) return 'F'
-  if (left === 1) return 'SF'
-  if (left === 2) return 'QF'
-  if (left === 3) return 'R16'
-  return `R${round}`
-}
-
 function displayName(participant) {
-  if (!participant) return 'TBD'
+  if (!participant) return 'Уточняется'
   if (participant.user) return participant.user.username
   if (participant.clan) return `[${participant.clan.tag}] ${participant.clan.name}`
   return '—'
@@ -84,7 +75,7 @@ function participantLetter(participant) {
 
 function avatarBg(participant) {
   if (participant?.clan?.banner_color) return participant.clan.banner_color
-  return 'linear-gradient(135deg, #8b5cf6, #6d28d9)'
+  return undefined
 }
 
 function isWinner(match, slot) {
@@ -104,7 +95,6 @@ function slotScore(match, slot) {
 
 <template>
   <div v-if="!matches.length" class="bracket-empty">
-    <div class="bracket-empty__icon">🏆</div>
     <div class="bracket-empty__title">Сетка ещё не сформирована</div>
     <div class="bracket-empty__hint">
       Ждём окончания регистрации и жеребьёвки
@@ -121,7 +111,6 @@ function slotScore(match, slot) {
         <!-- Заголовок раунда -->
         <header class="round-head">
           <div class="round-head__title">{{ roundName(r) }}</div>
-          <div class="round-head__badge">{{ roundShort(r) }}</div>
         </header>
 
         <!-- Матчи раунда -->
@@ -133,8 +122,6 @@ function slotScore(match, slot) {
               :class="[
                             `match--${m.status}`,
                             {
-                                'match--ready': m.participant1 && m.participant2 && m.status !== 'completed',
-                                'match--live': m.status === 'live',
                                 'match--pickable': canPick(m),
                                 'match--selected': selectedId === m.id,
                             }
@@ -144,80 +131,36 @@ function slotScore(match, slot) {
               @click="pick(m)"
               @keydown.enter="pick(m)"
           >
-            <!-- Слот 1 -->
             <div
+                v-for="(participant, index) in [m.participant1, m.participant2]"
+                :key="index"
                 class="slot"
                 :class="{
-                                'slot--empty': !m.participant1,
-                                'slot--winner': isWinner(m, 1),
-                            }"
+                  'slot--empty': !participant,
+                  'slot--winner': isWinner(m, index + 1),
+                }"
             >
-              <div
-                  class="slot__avatar"
-                  :style="{ background: avatarBg(m.participant1) }"
-              >
+              <div class="slot__avatar" :style="{ background: avatarBg(participant) }" aria-hidden="true">
                 <img
-                    v-if="m.participant1?.user?.avatar_url"
-                    :src="m.participant1.user.avatar_url"
+                    v-if="participant?.user?.avatar_url || participant?.clan?.avatar_url"
+                    :src="participant.user?.avatar_url || participant.clan?.avatar_url"
                     class="slot__avatar-img"
+                    alt=""
                 />
-                <template v-else>
-                  {{ participantLetter(m.participant1) }}
-                </template>
+                <template v-else>{{ participantLetter(participant) }}</template>
               </div>
 
-              <div class="slot__name">
-                {{ displayName(m.participant1) }}
+              <div class="slot__name" :title="displayName(participant)">
+                {{ displayName(participant) }}
               </div>
 
-              <div
-                  class="slot__score"
-                  :class="{ 'slot__score--empty': !slotHasScore(m, 1) }"
-              >
-                {{ slotHasScore(m, 1) ? slotScore(m, 1) : '—' }}
+              <div class="slot__score" :class="{ 'slot__score--empty': !slotHasScore(m, index + 1) }">
+                {{ slotHasScore(m, index + 1) ? slotScore(m, index + 1) : '—' }}
               </div>
             </div>
 
-            <div class="match__divider" />
-
-            <!-- Слот 2 -->
-            <div
-                class="slot"
-                :class="{
-                                'slot--empty': !m.participant2,
-                                'slot--winner': isWinner(m, 2),
-                            }"
-            >
-              <div
-                  class="slot__avatar"
-                  :style="{ background: avatarBg(m.participant2) }"
-              >
-                <img
-                    v-if="m.participant2?.user?.avatar_url"
-                    :src="m.participant2.user.avatar_url"
-                    class="slot__avatar-img"
-                />
-                <template v-else>
-                  {{ participantLetter(m.participant2) }}
-                </template>
-              </div>
-
-              <div class="slot__name">
-                {{ displayName(m.participant2) }}
-              </div>
-
-              <div
-                  class="slot__score"
-                  :class="{ 'slot__score--empty': !slotHasScore(m, 2) }"
-              >
-                {{ slotHasScore(m, 2) ? slotScore(m, 2) : '—' }}
-              </div>
-            </div>
-
-            <!-- Статус-индикатор для live -->
-            <div v-if="m.status === 'live'" class="match__live">
-              <span class="live-dot" />
-              LIVE
+            <div v-if="m.status === 'live'" class="match__status match__status--live">
+              Идёт матч
             </div>
 
             <!-- Подпись статуса -->
@@ -238,7 +181,7 @@ function slotScore(match, slot) {
             </div>
 
             <div v-else-if="m.status === 'pending' && (!m.participant1 || !m.participant2)" class="match__status match__status--pending">
-              Ожидание
+              Ждём участников
             </div>
           </article>
         </div>

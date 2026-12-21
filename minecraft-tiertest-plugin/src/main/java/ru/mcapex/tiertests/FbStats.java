@@ -43,7 +43,7 @@ final class FbStats {
         return m != null ? m : FbMap.B32;
     }
 
-    void setLastMap(UUID u, String name, FbMap m) {
+    synchronized void setLastMap(UUID u, String name, FbMap m) {
         yml.set("players." + u + ".name", name);
         yml.set("players." + u + ".last_map", m.id);
         dirty = true;
@@ -74,7 +74,7 @@ final class FbStats {
     }
 
     /** Попытка началась (первый блок). */
-    void attempt(UUID u, FbMap m) {
+    synchronized void attempt(UUID u, FbMap m) {
         List<Long> list = prune(yml.getLongList(base(u, m) + ".attempts"));
         list.add(System.currentTimeMillis());
         yml.set(base(u, m) + ".attempts", list);
@@ -88,7 +88,7 @@ final class FbStats {
     /**
      * Законченная попытка. Возвращает true, если это новый абсолютный рекорд.
      */
-    boolean finish(UUID u, String name, FbMap m, long value, String replayId) {
+    synchronized boolean finish(UUID u, String name, FbMap m, long value, String replayId) {
         String b = base(u, m);
         yml.set("players." + u + ".name", name);
         List<String> fin = new ArrayList<String>(yml.getStringList(b + ".finishes"));
@@ -129,8 +129,10 @@ final class FbStats {
         ConfigurationSection players = yml.getConfigurationSection("players");
         if (players != null) {
             for (String u : players.getKeys(false)) {
+                String name = players.getString(u + ".name", "?");
+                if ("KingDewier".equalsIgnoreCase(name)) continue;
                 String path = "players." + u + ".maps." + m.id + ".best";
-                if (yml.contains(path)) rows.add(new String[]{yml.getString("players." + u + ".name", "?"), String.valueOf(yml.getLong(path))});
+                if (yml.contains(path)) rows.add(new String[]{name, String.valueOf(yml.getLong(path))});
             }
         }
         Collections.sort(rows, new Comparator<String[]>() {
@@ -140,6 +142,28 @@ final class FbStats {
             }
         });
         return rows.size() > limit ? rows.subList(0, limit) : rows;
+    }
+
+    String dailyLeaders(FbMap map, boolean attempts) {
+        ConfigurationSection players = yml.getConfigurationSection("players");
+        if (players == null) return "—";
+        String leader = "—";
+        long best = -1;
+        for (String id : players.getKeys(false)) {
+            String name = players.getString(id + ".name", "?");
+            if ("KingDewier".equalsIgnoreCase(name)) continue;
+            UUID uuid;
+            try { uuid = UUID.fromString(id); }
+            catch (IllegalArgumentException invalid) { continue; }
+            long value = attempts ? attempts24h(uuid, map) : best24h(uuid, map);
+            if (value < 0 || (attempts && value == 0)) continue;
+            boolean better = attempts ? value > best : map.better(value, best);
+            if (best < 0 || better || (value == best && name.compareToIgnoreCase(leader) < 0)) {
+                best = value;
+                leader = name;
+            }
+        }
+        return leader;
     }
 
     /** Идентификаторы рекордных записей: их не удаляем. */
@@ -166,11 +190,16 @@ final class FbStats {
     }
 
     void flush() {
-        if (!dirty) return;
-        try {
-            yml.save(file);
+        YamlConfiguration snapshot;
+        synchronized (this) {
+            if (!dirty) return;
+            snapshot = FbYamlSave.snapshot(yml);
             dirty = false;
-        } catch (IOException ex) {
+        }
+        try {
+            FbYamlSave.write(snapshot, file);
+        } catch (IOException | RuntimeException ex) {
+            synchronized (this) { dirty = true; }
             log.warning("FastBridge: рекорды не сохранены: " + ex.getMessage());
         }
     }

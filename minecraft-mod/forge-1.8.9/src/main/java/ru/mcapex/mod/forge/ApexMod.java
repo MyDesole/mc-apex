@@ -35,7 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Mod(modid = "apex", name = "APEX", version = "1.0.0", clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
+@Mod(modid = "apex", name = "APEX", version = "1.14.0", clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
 public class ApexMod {
     private static final String API = "https://mc-apex.ru/api/mod";
     private static final EnumChatFormatting[] LEGACY = {
@@ -53,13 +53,26 @@ public class ApexMod {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         MinecraftForge.EVENT_BUS.register(this);
+        ApexNotifications notifications=new ApexNotifications();
+        MinecraftForge.EVENT_BUS.register(notifications);
+        net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(notifications);
+        ApexHud hud = new ApexHud();
+        ApexPvp pvp=new ApexPvp(hud);MinecraftForge.EVENT_BUS.register(pvp);net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(pvp);
+        MinecraftForge.EVENT_BUS.register(new ApexHitboxes(hud));
+        MinecraftForge.EVENT_BUS.register(new ApexNameTags(hud));
+        ApexCosmetics.registerLayers(); net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(new ApexCosmetics());
+        ApexFireballTrails trails=new ApexFireballTrails(hud);MinecraftForge.EVENT_BUS.register(trails);net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(trails);
+        ApexInterfaceEffects effects=new ApexInterfaceEffects(hud);MinecraftForge.EVENT_BUS.register(effects);net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(effects);
+        ApexClientFeatures features=new ApexClientFeatures(hud);MinecraftForge.EVENT_BUS.register(features);net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(features);
+        MinecraftForge.EVENT_BUS.register(hud);
+        net.minecraftforge.fml.common.FMLCommonHandler.instance().bus().register(hud);
         ClientCommandHandler.instance.registerCommand(new CommandBase() {
             public String getCommandName() {
                 return "apex";
             }
 
             public String getCommandUsage(ICommandSender sender) {
-                return "/apex <ник>";
+                return ApexI18n.tr("/apex <ник>");
             }
 
             public int getRequiredPermissionLevel() {
@@ -72,19 +85,19 @@ public class ApexMod {
 
             public void processCommand(ICommandSender sender, String[] args) throws CommandException {
                 if (args.length < 1) {
-                    say(text("Использование: /apex <ник>", EnumChatFormatting.GRAY));
+                    say(text(ApexI18n.tr("Использование: /apex <ник>"), EnumChatFormatting.GRAY));
                     return;
                 }
                 final String query = args[0];
-                say(text("APEX: ищу " + query + "...", EnumChatFormatting.GRAY));
+                say(text(ApexI18n.tr("APEX: ищу ") + query + "...", EnumChatFormatting.GRAY));
                 client.lookup(query, new ApexClient.Callback<PlayerInfo>() {
                     public void done(final PlayerInfo info, final String error) {
                         Minecraft.getMinecraft().addScheduledTask(new Runnable() {
                             public void run() {
                                 if (error != null) {
-                                    say(text("APEX: ошибка запроса: " + error, EnumChatFormatting.RED));
+                                    say(text(ApexI18n.tr("APEX: ошибка запроса: ") + error, EnumChatFormatting.RED));
                                 } else if (info == null) {
-                                    say(text("APEX: игрок «" + query + "» не найден на mc-apex.ru", EnumChatFormatting.RED));
+                                    say(text(ApexI18n.tr("APEX: игрок «") + query + ApexI18n.tr("» не найден на mc-apex.ru"), EnumChatFormatting.RED));
                                 } else {
                                     for (ChatFormat.Line line : ChatFormat.player(info)) {
                                         say(toComponent(line));

@@ -1,4 +1,5 @@
 <script setup>
+import WorkshopReview from './WorkshopReview.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref } from 'vue'
 import { adminShopApi } from '@/services/shop/adminShop.js'
@@ -254,11 +255,13 @@ onMounted(load)
 
     <nav class="subnav">
       <button :class="{ active: tab === 'catalog' }" @click="tab = 'catalog'">Каталог</button>
+      <button :class="{ active: tab === 'workshop' }" @click="tab = 'workshop'">Мастерская</button>
       <button :class="{ active: tab === 'rewards' }" @click="tab = 'rewards'">Награды</button>
       <button v-if="isAdmin" :class="{ active: tab === 'grant' }" @click="tab = 'grant'">Начисления</button>
       <button v-if="isAdmin" :class="{ active: tab === 'ledger' }" @click="tab = 'ledger'">Леджер</button>
     </nav>
 
+    <WorkshopReview v-if="tab === 'workshop'" />
     <p v-if="loading" class="state">Загружаем…</p>
 
     <!-- ===================== КАТАЛОГ ===================== -->
