@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { duelsApi } from '@/services/minecraft/duels.js'
+import AppIcon from '@/components/core/AppIcon.vue'
 import ServerAddresses from '@/components/core/ServerAddresses.vue'
 import ModeStatsPanel from '@/components/minecraft/ModeStatsPanel.vue'
 import DuelMatchList from '@/components/minecraft/DuelMatchList.vue'
@@ -10,9 +11,9 @@ import { siteApi } from '@/services/site/site.js'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
 const MODES = {
-  duels: { title: 'Дуэли', command: '/d ник', text: 'Поединки один на один: Sumo, Boxing, BedFight, Classic, NoDebuff, Gapple, Cobweb, BuildUHC, BlockFight и Archer.', details: ['Пригласи соперника через /d ник или выбери дуэль в игровом меню.', 'Раскладки доступны через /layouts. Предметы, броня и количество вещей определяются набором.', 'Приватная дуэль через /private проходит без общего рейтинга и наград.'] },
-  bedwars: { title: 'BedWars', command: 'Компас → BedWars', text: 'Карты на 2, 4 и 8 команд. Защищай кровать, собирай ресурсы и уничтожай базы соперников. Пока кровать цела, можно возродиться.', details: ['Выбери карту через компас в главном лобби. Размер команды указан в таблице арен ниже.', 'Пати: /party invite ник. После разрушения кровати следующая смерть становится финальной.', 'APEX и LEGEND могут создать /private. Друзья участвуют бесплатно; общие награды и статистика в такой игре отключены.'] },
-  fastbridge: { title: 'FastBridge', command: '/fb', text: 'Тренировка моста на 16, 24, 32 и 64 блока или бесконечной дорожке. На конечной дистанции попытка завершается нажатием золотой плиты на финишном острове.', details: ['Таймер начинается с первого поставленного блока. Обычный вход на остров не завершает попытку.', 'Реплеи: /fb replays; вид от первого лица: /fb camera first. Пауза и скорость доступны всем.', 'Настройки: /fb settings; история: /fb history. Приватные тренировки не попадают в общий топ.'] },
+  duels: { title: 'Дуэли', icon: 'sword', caption: 'Поединки один на один', command: '/d ник', text: 'Выбери набор и вызови соперника. От короткого Sumo до затяжного NoDebuff — найди свой формат и следи за результатами.', details: ['Пригласи соперника через /d ник или выбери дуэль в игровом меню.', 'Раскладки доступны через /layouts. Предметы, броня и количество вещей определяются набором.', 'Приватная дуэль через /private проходит без общего рейтинга и наград.'] },
+  bedwars: { title: 'BedWars', icon: 'shield', caption: 'Команды, кровати и ресурсы', command: 'Компас → BedWars', text: 'Карты на 2, 4 и 8 команд. Защищай кровать, собирай ресурсы и уничтожай базы соперников. Пока кровать цела, можно возродиться.', details: ['Выбери карту через компас в главном лобби. Размер команды указан в таблице арен ниже.', 'Пати: /party invite ник. После разрушения кровати следующая смерть становится финальной.', 'APEX и LEGEND могут создать /private. Друзья участвуют бесплатно; общие награды и статистика в такой игре отключены.'] },
+  fastbridge: { title: 'FastBridge', icon: 'bolt', caption: 'Скорость, попытки и рекорды', command: '/fb', text: 'Тренировка моста на 16, 24, 32 и 64 блока или бесконечной дорожке. На конечной дистанции попытка завершается нажатием золотой плиты на финишном острове.', details: ['Таймер начинается с первого поставленного блока. Обычный вход на остров не завершает попытку.', 'Реплеи: /fb replays; вид от первого лица: /fb camera first. Пауза и скорость доступны всем.', 'Настройки: /fb settings; история: /fb history. Приватные тренировки не попадают в общий топ.'] },
 }
 const mode = computed(() => Object.hasOwn(MODES, route.query.mode) ? route.query.mode : 'duels')
 const current = computed(() => MODES[mode.value])
@@ -24,6 +25,7 @@ const displayedStats = computed(() => data.value?.server_stats || data.value?.st
 const kitNames = ['Boxing','Sumo','BedFight','NoDebuff','Classic','Gapple','Cobweb','BuildUHC','BlockFight','Archer']
 let requestId = 0
 function pickMode(value) { router.replace({ name: 'duels', params: route.params.id ? {id:route.params.id} : {}, query: { ...route.query, mode: value } }) }
+function pickKit(value) { kit.value = kit.value === value ? '' : value; page.value = 1 }
 function pickScope(value) { scope.value = value; page.value = 1; kit.value = '' }
 async function load() {
   const request = ++requestId; error.value = ''; data.value = null
@@ -45,14 +47,44 @@ onBeforeUnmount(() => { requestId++ })
 
 <template>
   <main class="content-page modes-page">
-    <header class="content-page__head"><h1>Игровые режимы</h1><p>История дуэлей, статистика BedWars и рекорды FastBridge.</p></header>
-    <div class="modes-connection"><ServerAddresses :address="serverAddress" /><span v-if="server?.online" class="mode-online">Сервер работает · {{ server.players }} онлайн</span><RouterLink to="/status">Как подключиться</RouterLink></div>
-    <nav class="modes-tabs" aria-label="Игровой режим"><button v-for="(m,key) in MODES" :key="key" :class="{active:mode===key}" :aria-pressed="mode===key" @click="pickMode(key)">{{ m.title }}</button></nav>
-    <section class="content-card mode-intro"><header class="mode-section-head"><h2>{{ current.title }}</h2><code>{{ current.command }}</code></header><p>{{ current.text }}</p><details><summary>Правила и команды</summary><ol><li v-for="text in current.details" :key="text">{{ text }}</li></ol></details></section>
+    <header class="content-page__head modes-heading">
+      <div><h1>Игровые режимы</h1><p>Дуэли один на один, командные бои и тренировка моста.</p></div>
+      <RouterLink class="modes-heading__link" to="/status">Как начать играть <span aria-hidden="true">↗</span></RouterLink>
+    </header>
+
+    <section class="modes-connection" aria-label="Подключение к серверу">
+      <ServerAddresses :address="serverAddress" />
+      <div class="modes-connection__status">
+        <span v-if="server?.online" class="mode-online"><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="currentColor" /></svg>Сервер работает<span class="mode-online__count">{{ server.players }} онлайн</span></span>
+        <span v-else-if="server" class="mode-online mode-online--offline">Сервер недоступен</span>
+        <span v-else class="mode-online">Проверяем сервер…</span>
+        <span class="modes-connection__hint">Нажми на адрес, чтобы скопировать</span>
+      </div>
+    </section>
+
+    <nav class="modes-tabs" aria-label="Игровой режим">
+      <button v-for="(m,key) in MODES" :key="key" type="button" :class="{active:mode===key}" :aria-pressed="mode===key" @click="pickMode(key)">
+        <AppIcon :icon="m.icon" :size="24" aria-hidden="true" />
+        <span class="modes-tabs__text"><strong>{{ m.title }}</strong><span>{{ m.caption }}</span></span>
+        <span class="modes-tabs__arrow" aria-hidden="true">↗</span>
+      </button>
+    </nav>
+
+    <section class="content-card mode-intro" :aria-label="current.title">
+      <div class="mode-intro__body">
+        <header class="mode-section-head"><h2>{{ current.title }}</h2><code>{{ current.command }}</code></header>
+        <p>{{ current.text }}</p>
+        <div v-if="mode==='duels'" class="mode-kits" aria-label="Быстрый выбор набора">
+          <button v-for="name in kitNames" :key="name" type="button" :aria-pressed="kit===name.toLowerCase()"
+            :class="{active:kit===name.toLowerCase()}" @click="pickKit(name.toLowerCase())">{{ name }}</button>
+        </div>
+      </div>
+      <details class="mode-guide"><summary>Правила и команды <span aria-hidden="true">+</span></summary><ol><li v-for="text in current.details" :key="text">{{ text }}</li></ol></details>
+    </section>
     <ModeStatsPanel v-if="mode!=='duels'" :key="mode" :mode="mode" :user-id="route.params.id || null" />
     <section v-else class="content-card mode-history">
-      <header class="mode-section-head"><h2>История дуэлей</h2><button class="mode-refresh" :disabled="loading" @click="load">Обновить</button></header>
-      <div class="mode-history__controls"><div><button :class="{active:scope==='server'}" @click="pickScope('server')">Матчи сервера</button><button :class="{active:scope==='player'}" @click="pickScope('player')">{{ route.params.id && route.params.id != auth.user?.id ? 'История игрока' : 'Моя история' }}</button></div><label>Набор<select v-model="kit" @change="page=1"><option value="">Все наборы</option><option v-for="name in kitNames" :key="name" :value="name.toLowerCase()">{{ name }}</option></select></label></div>
+      <header class="mode-section-head mode-history__heading"><div><h2><AppIcon icon="clock" :size="20" aria-hidden="true" />История дуэлей</h2><span v-if="data?.meta" class="mode-history__count">Всего матчей: {{ Number(data.meta.total).toLocaleString('ru-RU') }}</span></div><button class="mode-refresh" :disabled="loading" @click="load"><span aria-hidden="true">↻</span> Обновить</button></header>
+      <div class="mode-history__controls"><div aria-label="Область истории"><button :aria-pressed="scope==='server'" :class="{active:scope==='server'}" @click="pickScope('server')">Матчи сервера</button><button :aria-pressed="scope==='player'" :class="{active:scope==='player'}" @click="pickScope('player')">{{ route.params.id && route.params.id != auth.user?.id ? 'История игрока' : 'Моя история' }}</button></div><label>Набор<select v-model="kit" @change="page=1"><option value="">Все наборы</option><option v-for="name in kitNames" :key="name" :value="name.toLowerCase()">{{ name }}</option></select></label></div>
       <p v-if="scope==='player' && !playerId" class="mode-state"><RouterLink :to="{name:'login',query:{redirect:'/duels'}}">Войди в аккаунт</RouterLink>, чтобы открыть свою историю. Матчи сервера доступны всем.</p>
       <p v-if="scope==='player' && data?.player" class="mode-history__player">Игрок: <strong>{{ data.player.minecraft_username || data.player.username }}</strong><RouterLink v-if="!data.player.minecraft_username && data.player.id===auth.user?.id" to="/profile">Привязать Minecraft →</RouterLink></p>
       <div v-if="displayedStats" class="mode-numbers"><div><strong>{{ displayedStats.total.games }}</strong><span>Матчей</span></div><div><strong>{{ displayedStats.total.wins }}</strong><span>Побед</span></div><div><strong>{{ displayedStats.total.losses }}</strong><span>Поражений</span></div><div><strong>{{ displayedStats.total.win_rate }}%</strong><span>Побед</span></div></div>
