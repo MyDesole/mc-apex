@@ -1,0 +1,5 @@
+name: ApexNpcVisibility
+version: 1.1.0
+main: ApexNpcVisibility
+depend: [Citizens]
+softdepend: [TAB, ViaVersion, SpectatorVisibilityFix]

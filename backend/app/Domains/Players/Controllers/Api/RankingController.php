@@ -7,6 +7,9 @@ use App\Domains\Players\Requests\RankingRequest;
 use App\Domains\Users\Models\User;
 use App\Domains\Bridge\Services\BridgeService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
+use App\Domains\Players\Services\RatingService;
 
 class RankingController extends Controller
 {
@@ -34,20 +37,19 @@ class RankingController extends Controller
             ['pvp', 'game_sense', 'bed_play', 'teamplay', 'building']
         );
 
-        // Общий рейтинг — сумма аспектов обоих режимов.
-        // Раньше делилось на 2, и игрок с 1 баллом давал 0.5 -> ROUND 1,
-        // а с 0.5 — 0, из-за чего он выпадал из рейтинга по условию score > 0.
+        // Общий рейтинг — очки RatingService: среднее трёх тиров,
+        // турниры и клановые войны. Режимные топы — по сумме аспектов.
         $score = match ($mode) {
             'pvp' => "ROUND($pvp)",
             'bedwars' => "ROUND($bedwars)",
-            default => "ROUND($pvp + $bedwars)",
+            default => 'users.rating_points',
         };
 
         $query = User::query()
             ->select('users.*')
             ->selectRaw("$score AS rating_score")
-            ->with('clanMember.clan:id,name,tag,banner_color')
-            ->excludeStaff()
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
+            ->inRanking()
             ->whereRaw("$score > 0");
 
         if (!empty($data['search'])) {
@@ -86,15 +88,25 @@ class RankingController extends Controller
         $rows = $rows->take($limit)->values();
 
         $offset = $cursor['offset'] ?? 0;
+        $positions = $this->positions($rows, $score, "$score > 0");
+        $breakdowns = $mode === 'overall' && $rows->isNotEmpty()
+            ? app(RatingService::class)->compute($rows->pluck('id')->all())
+            : [];
+
 
         $players = $rows->map(fn (User $user, $i) => [
-            'position' => $offset + $i + 1,
+            'position' => (int) $positions[$user->id],
             'id' => $user->id,
             'username' => $user->username,
             'avatar_url' => $user->avatar_url,
+            'name_effect' => $user->name_effect,
+            'name_icon' => $user->name_icon,
+            'skin_version' => $user->skin_version,
             'tier' => $user->tier,
+            'display_rank' => $user->display_rank,
             'tier_score' => $user->tier_score,
             'rating_score' => (int) $user->rating_score,
+            'rating_breakdown' => $breakdowns[$user->id] ?? null,
             'clan_tag' => $user->clan_tag,
             'clan_color' => $user->clan_color,
             'is_verified' => (bool) $user->is_verified,
@@ -142,8 +154,8 @@ class RankingController extends Controller
             ->selectRaw("$total AS bridge_aspects_total")
             // Составное число только для сортировки и курсора
             ->selectRaw("$score AS rating_sort")
-            ->with('clanMember.clan:id,name,tag,banner_color')
-            ->excludeStaff()
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
+            ->inRanking()
             // В топе только те, у кого есть подтверждённые виды
             ->whereRaw("$count > 0");
 
@@ -179,13 +191,18 @@ class RankingController extends Controller
         $rows = $rows->take($limit)->values();
 
         $offset = $cursor['offset'] ?? 0;
+        $positions = $this->positions($rows, $score, "$count > 0");
 
         $players = $rows->map(fn (User $user, $i) => [
-            'position' => $offset + $i + 1,
+            'position' => (int) $positions[$user->id],
             'id' => $user->id,
             'username' => $user->username,
             'avatar_url' => $user->avatar_url,
+            'name_effect' => $user->name_effect,
+            'name_icon' => $user->name_icon,
+            'skin_version' => $user->skin_version,
             'tier' => $user->tier,
+            'display_rank' => $user->display_rank,
             'tier_score' => $user->tier_score,
             'rating_score' => (int) $user->rating_score,
             'bridge_techniques_count' => (int) $user->bridge_techniques_count,
@@ -213,6 +230,20 @@ class RankingController extends Controller
             ] : null,
             'mode' => 'bridge',
         ]);
+    }
+
+    /** Rank in the entire selected discipline, before search and cursor filters. */
+    private function positions(Collection $rows, string $score, string $eligible): Collection
+    {
+        if ($rows->isEmpty()) return collect();
+
+        $scores = User::query()->inRanking()->whereRaw($eligible)->select('users.id')
+            ->selectRaw("$score AS rank_score");
+        $ranked = DB::query()->fromSub($scores, 'ranking_scores')->select('id')
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY rank_score DESC, id DESC) AS ranking_position');
+
+        return DB::query()->fromSub($ranked, 'ranked_players')
+            ->whereIn('id', $rows->pluck('id'))->pluck('ranking_position', 'id');
     }
 
     private function aspectSum(string $table, array $columns): string

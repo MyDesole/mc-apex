@@ -1,0 +1,705 @@
+/* =========================================================
+   КОНСТРУКТОР ПРОФИЛЯ: сетка блоков и редактор
+   Без scoped: блоки рисует и слот родителя (готовые блоки),
+   а панель настроек и палитра вынесены в body.
+   ========================================================= */
+
+.pb {
+  --pb-gap: 14px;
+  --pb-radius: var(--layout-radius, 14px);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--pb-gap);
+}
+
+.pb-gap--tight { --pb-gap: 8px; }
+.pb-gap--loose { --pb-gap: 24px; }
+
+.pb-page-radius--sharp { --pb-radius: 4px; }
+.pb-page-radius--soft { --pb-radius: 24px; }
+
+.pb-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--pb-gap);
+  align-items: start;
+}
+
+/* Плотная укладка: строки по 4px, высоту блока в строках ставит скрипт */
+.pb-grid--masonry {
+  grid-auto-rows: 4px;
+  grid-auto-flow: row dense;
+  row-gap: 0;
+}
+
+.pb-grid--masonry > .pb-block {
+  align-self: start;
+}
+
+/* Фон под блоками */
+.pb-backdrop--dim .pb-grid,
+.pb-backdrop--blur .pb-grid {
+  padding: var(--pb-gap);
+  border-radius: calc(var(--pb-radius) + 6px);
+}
+
+.pb-backdrop--dim .pb-grid {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.pb-backdrop--blur .pb-grid {
+  background: rgba(15, 12, 24, 0.35);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* ---------- Блок ---------- */
+
+.pb-block {
+  --pb-block-radius: var(--pb-radius);
+
+  /* Содержимое перестраивается по ширине блока, а не экрана (@container) */
+  container-type: inline-size;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  grid-column: span var(--span, 12);
+  min-width: 0;
+
+  padding: 16px;
+
+  background: var(--bg-card, #15131c);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.07));
+  border-radius: var(--pb-block-radius);
+
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+}
+
+.pb-block__body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Пустой блок у гостей не показываем (помечает ProfileBuilderGrid), в студии он виден */
+.pb:not(.pb--editing) .pb-block--blank {
+  display: none;
+}
+
+/* Внутри блока готовые секции профиля без своей рамки и отступов */
+.pb-block .profile-section,
+.pb-block .side-panel,
+.pb-block .fact {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/*
+ * Без своих отступов панель всё равно резала содержимое по краю
+ * (overflow: hidden у .side-panel): у засечных шрифтов срезалась засечка
+ * «Т» слева и стрелка «→» справа. Подложки у панели здесь нет, обрезать
+ * нечего: блок сам скругляет и обрезает всё по своему краю.
+ *
+ * Отдельным правилом и с тремя классами в селекторе: у самой панели свой
+ * scoped-стиль .side-panel[data-v-…] { overflow: hidden } той же силы, и в
+ * общем правиле выше он побеждал по порядку загрузки.
+ */
+.pb-block .pb-block__body :is(.side-panel, .fact, .profile-section) {
+  overflow: visible;
+}
+
+/*
+ * Готовые части профиля рисуют свои подложки (а темы карточки ещё и
+ * перекрашивают их): аспекты, ачивки, друзья, рекомендации, Minecraft-
+ * карточка. В блоке фон задаёт оформление самого блока, поэтому их
+ * обёртки прозрачные — иначе в неоновом блоке торчит белая коробка.
+ */
+.profile-layout .pb-block .pb-block__body :is(.aspects, .side-panel, .showcase, .recommendations) {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.profile-layout .pb-block .pb-block__body :is(.aspects, .side-panel, .showcase, .recommendations)::before,
+.profile-layout .pb-block .pb-block__body :is(.aspects, .side-panel, .showcase, .recommendations)::after {
+  display: none;
+}
+
+.profile-layout .pb-block .pb-block__body .aspects .section-head {
+  display: none;
+}
+
+/* Карточки внутри — полупрозрачные, подкрашены своим цветом */
+.profile-layout .pb-block .pb-block__body .aspect-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mode-color) 14%, transparent), rgba(255, 255, 255, 0.025));
+  border-color: color-mix(in srgb, var(--mode-color) 28%, transparent);
+  border-radius: calc(var(--pb-block-radius) * 0.7);
+  box-shadow: none;
+}
+
+.profile-layout .pb-block:not(.pb-tone--default) .pb-block__body :is(.profile-stat, .social-card, .clan-badge) {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+/* На светлой «бумаге» карточки и подписи — тёмные */
+.profile-layout .pb-tone--paper .pb-block__body .aspect-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mode-color) 16%, transparent), rgba(0, 0, 0, 0.03));
+}
+
+.profile-layout .pb-tone--paper .pb-block__body :is(.profile-stat, .social-card, .clan-badge) {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.pb-tone--paper :is(.aspect-label, .aspect-total, .stat-top, .stat-top *) {
+  color: var(--text) !important;
+}
+
+.pb-tone--paper .stat-track {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.block-title {
+  margin: 0 0 12px;
+
+  color: var(--text, #fff);
+
+  font-family: var(--layout-heading-font, var(--font-display));
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.pb-block__title {
+  color: color-mix(in srgb, var(--accent-color, #8b5cf6) 25%, #fff);
+}
+
+
+/* Выравнивание */
+.pb-align--center .pb-block__body { text-align: center; }
+.pb-align--right .pb-block__body { text-align: right; }
+
+/* Высота */
+/*
+ * «Низкий» блок — плотный, без пустоты, но без обрезания. Раньше было
+ * max-height: 220px с прокруткой: у блока со всеми «низкими» на странице
+ * у каждого вылезала полоса прокрутки и прятала содержимое.
+ */
+.pb-h--compact { padding-block: 10px; }
+.pb-h--compact .block-title { margin-bottom: 8px; }
+.pb-h--tall { min-height: 320px; }
+.pb-h--huge { min-height: 480px; }
+
+/* Углы */
+.pb-radius--sharp { --pb-block-radius: 3px; }
+.pb-radius--round { --pb-block-radius: 16px; }
+.pb-radius--pill { --pb-block-radius: 30px; }
+
+/* Шрифт */
+.pb-font--display .pb-block__body { font-family: var(--font-display); }
+.pb-font--mono .pb-block__body { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; }
+.pb-font--serif .pb-block__body { font-family: Georgia, "Times New Roman", serif; }
+
+/* Наведение (не в редакторе — там блоки двигают) */
+.pb:not(.pb--editing) .pb-hover--lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4);
+}
+
+.pb:not(.pb--editing) .pb-hover--glow:hover {
+  box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent-color, #8b5cf6) 70%, transparent),
+      0 0 32px color-mix(in srgb, var(--accent-color, #8b5cf6) 40%, transparent);
+}
+
+.pb:not(.pb--editing) .pb-hover--tilt:hover {
+  transform: perspective(900px) rotateX(2deg) rotateY(-3deg) scale(1.01);
+}
+
+/* ---------- Фоны блока ---------- */
+
+.pb-tone--accent {
+  background:
+      radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent-color, #8b5cf6) 26%, transparent), transparent 60%),
+      var(--bg-card, #15131c);
+  border-color: color-mix(in srgb, var(--accent-color, #8b5cf6) 45%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent-color, #8b5cf6) 16%, transparent);
+}
+
+.pb-tone--glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  border-color: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.pb-tone--gradient {
+  background:
+      linear-gradient(135deg,
+          color-mix(in srgb, var(--accent-color, #8b5cf6) 55%, #0b0a10) 0%,
+          color-mix(in srgb, var(--accent-color, #8b5cf6) 18%, #0b0a10) 55%,
+          #0b0a10 100%);
+  border-color: color-mix(in srgb, var(--accent-color, #8b5cf6) 40%, transparent);
+}
+
+.pb-tone--neon {
+  background: #07060b;
+  border: 1px solid var(--accent-color, #8b5cf6);
+  box-shadow:
+      0 0 14px color-mix(in srgb, var(--accent-color, #8b5cf6) 45%, transparent),
+      inset 0 0 18px color-mix(in srgb, var(--accent-color, #8b5cf6) 22%, transparent);
+}
+
+.pb-tone--paper {
+  --text: #1f1b2b;
+  --text-dim: #3b3550;
+  --text-muted: #6b6480;
+
+  color: #1f1b2b;
+  background: linear-gradient(180deg, #f6f1e7, #ece4d3);
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.pb-tone--paper .pb-block__title {
+  color: color-mix(in srgb, var(--accent-color, #8b5cf6) 70%, #1f1b2b);
+}
+
+.pb-tone--outline {
+  background: transparent;
+  border: 1.5px dashed color-mix(in srgb, var(--accent-color, #8b5cf6) 55%, transparent);
+}
+
+.pb-tone--transparent {
+  padding-inline: 4px;
+  background: transparent;
+  border-color: transparent;
+}
+
+/* ---------- Узоры поверх фона ---------- */
+
+.pb-block::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+
+  pointer-events: none;
+}
+
+.pb-pattern--dots::before {
+  background: radial-gradient(color-mix(in srgb, var(--accent-color, #8b5cf6) 40%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px;
+  mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+
+.pb-pattern--grid::before {
+  background:
+      linear-gradient(color-mix(in srgb, var(--accent-color, #8b5cf6) 18%, transparent) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(90deg, color-mix(in srgb, var(--accent-color, #8b5cf6) 18%, transparent) 1px, transparent 1px) 0 0 / 22px 22px;
+  mask-image: radial-gradient(circle at 100% 0%, #000, transparent 75%);
+}
+
+.pb-pattern--stripes::before {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent-color, #8b5cf6) 12%, transparent) 0 8px, transparent 8px 18px);
+}
+
+.pb-pattern--aurora::before {
+  inset: -40%;
+  background:
+      radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--accent-color, #8b5cf6) 35%, transparent), transparent 35%),
+      radial-gradient(circle at 70% 60%, rgba(34, 211, 238, 0.22), transparent 35%);
+  filter: blur(30px);
+  animation: pb-aurora 14s linear infinite;
+}
+
+@keyframes pb-aurora {
+  to { transform: rotate(360deg); }
+}
+
+.pb-pattern--noise::before {
+  opacity: 0.18;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- Появление блоков ---------- */
+
+.pb-appear--rise .pb-block { animation: pb-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.pb-appear--fade .pb-block { animation: pb-fade 0.7s ease both; animation-delay: calc(var(--i, 0) * 60ms); }
+.pb-appear--zoom .pb-block { animation: pb-zoom 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.pb-appear--cascade .pb-block { animation: pb-cascade 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 90ms); }
+
+@keyframes pb-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes pb-fade { from { opacity: 0; } }
+@keyframes pb-zoom { from { opacity: 0; transform: scale(0.92); } }
+@keyframes pb-cascade { from { opacity: 0; transform: translateX(-28px) rotate(-1.5deg); } }
+
+.pb-empty {
+  /* От края до края: span 12 в одноколоночной сетке телефона создавал
+     лишние колонки и сжимал все блоки */
+  grid-column: 1 / -1;
+
+  padding: 40px 16px;
+
+  color: #8a8598;
+  border: 2px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+
+  text-align: center;
+}
+
+/* Содержимое панели */
+.pb-settings {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  padding: 16px;
+}
+
+.pb-settings__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+
+  padding: 4px;
+
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 11px;
+}
+
+.pb-settings__tabs button {
+  height: 34px;
+
+  color: #a8a3b8;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 800;
+
+  cursor: pointer;
+}
+
+.pb-settings__tabs button.is-on {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent-color, #8b5cf6) 40%, #1f1b2b);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.pb-settings input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+.pb-settings textarea {
+  width: 100%;
+  min-width: 0;
+
+  padding: 10px 12px;
+
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+
+  font: inherit;
+  font-size: 13px;
+
+  resize: vertical;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pb-settings input:focus,
+.pb-settings textarea:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--accent-color, #8b5cf6);
+}
+
+.pb-settings input[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+.pb-settings__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pb-settings__row > button {
+  width: 32px;
+  height: 38px;
+  flex-shrink: 0;
+
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+  border: 0;
+  border-radius: 9px;
+
+  cursor: pointer;
+}
+
+.pb-settings__short {
+  flex: 0 0 38% !important;
+}
+
+.pb-settings__range {
+  flex: 1;
+  accent-color: var(--accent-color, #8b5cf6);
+}
+
+.pb-settings__value {
+  width: 30px;
+  flex-shrink: 0;
+
+  color: #fde68a;
+
+  font-size: 12px;
+  font-weight: 900;
+  text-align: right;
+}
+
+.pb-settings__add {
+  align-self: flex-start;
+
+  padding: 8px 14px;
+
+  color: #e6e3ee;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+
+  font-size: 12px;
+  font-weight: 800;
+
+  cursor: pointer;
+}
+
+.pb-settings__add:hover {
+  border-color: var(--accent-color, #8b5cf6);
+}
+
+.pb-settings__sprites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+}
+
+.pb-settings__sprites button {
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  cursor: pointer;
+}
+
+.pb-settings__sprites button.is-on {
+  border-color: var(--accent-color, #8b5cf6);
+  background: color-mix(in srgb, var(--accent-color, #8b5cf6) 20%, transparent);
+}
+
+/* Одна настройка: подпись и варианты */
+.pb-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pb-option__label {
+  color: #8a8598;
+
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pb-option__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pb-chip {
+  padding: 7px 12px;
+
+  color: #c4c0d0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pb-chip:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.pb-chip.is-on {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent-color, #8b5cf6) 32%, transparent);
+  border-color: var(--accent-color, #8b5cf6);
+}
+
+.pb-swatch {
+  width: 28px;
+  height: 28px;
+
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.pb-swatch:hover {
+  transform: scale(1.12);
+}
+
+.pb-swatch.is-on {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.pb-swatch--auto {
+  background: conic-gradient(#8b5cf6, #ec4899, #f97316, #eab308, #22c55e, #06b6d4, #8b5cf6);
+}
+
+.pb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+
+  color: #c4c0d0;
+
+  font-size: 13px;
+
+  cursor: pointer;
+  user-select: none;
+}
+
+.pb-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-color, #8b5cf6);
+}
+
+/* ---------- Телефон: всё во всю ширину ---------- */
+
+@media (max-width: 760px) {
+  .pb-grid,
+  .pb-grid--masonry {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    row-gap: var(--pb-gap);
+  }
+
+  .pb-block {
+    grid-column: 1 / -1;
+  }
+
+  .pb:not(.pb--editing) .pb-hide-mobile {
+    display: none;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-block,
+  .pb-block::before {
+    animation: none !important;
+  }
+}
+
+/* ---------- Иконка в заголовке и анимированные рамки ---------- */
+
+.pb-block__icon {
+  margin-right: 4px;
+}
+
+.pb-border--glow {
+  box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent-color, #8b5cf6) 70%, transparent),
+      0 0 26px color-mix(in srgb, var(--accent-color, #8b5cf6) 35%, transparent);
+}
+
+.pb-border--pulse {
+  animation: pb-border-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pb-border-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-color, #8b5cf6) 40%, transparent); }
+  50% { box-shadow: 0 0 0 2px var(--accent-color, #8b5cf6), 0 0 30px color-mix(in srgb, var(--accent-color, #8b5cf6) 45%, transparent); }
+}
+
+/* Радуга и блик — бегущая обводка через маску */
+.pb-border--rainbow::after,
+.pb-border--shine::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  padding: 2px;
+
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+
+  pointer-events: none;
+}
+
+.pb-border--rainbow::after {
+  background: linear-gradient(90deg, #f87171, #fbbf24, #4ade80, #22d3ee, #818cf8, #e879f9, #f87171) 0 0 / 300% 100%;
+  animation: pb-border-slide 4s linear infinite;
+}
+
+.pb-border--shine::after {
+  background:
+      linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.9) 50%, transparent 65%) 0 0 / 250% 100%,
+      linear-gradient(color-mix(in srgb, var(--accent-color, #8b5cf6) 50%, transparent), color-mix(in srgb, var(--accent-color, #8b5cf6) 50%, transparent));
+  animation: pb-border-slide 3s ease-in-out infinite;
+}
+
+@keyframes pb-border-slide {
+  from { background-position: 100% 0, 0 0; }
+  to { background-position: -150% 0, 0 0; }
+}
+
+.pb-settings__hint {
+  margin: 0;
+  color: #8a8598;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+
+.pb-settings input.pb-settings__emoji { flex:0 0 42px; width:42px; padding:8px; text-align:center; }
+.pb-settings__row { min-width:0; }
+.pb-settings__select { min-width:0; max-width:100%; }

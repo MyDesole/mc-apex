@@ -1,0 +1,277 @@
+/* =========================================================
+   ОФОРМЛЕНИЕ СООБЩЕНИЙ (магазин, тип chat_bubble)
+
+   Класс .bubble-fx--{id} на пузыре сообщения автора — его видит и
+   собеседник. Глобально и с !important: стили чата scoped.
+   ========================================================= */
+
+.bubble-fx {
+  position: relative;
+  isolation: isolate;
+}
+
+/* ---------- Неон ---------- */
+.msg__bubble.bubble-fx--neon {
+  background: rgba(24, 10, 40, 0.92) !important;
+  border: 1.5px solid #f0abfc !important;
+  box-shadow: 0 0 6px #e879f9, 0 0 16px rgba(217, 70, 239, 0.45), inset 0 0 10px rgba(217, 70, 239, 0.25) !important;
+  color: #fdf4ff !important;
+}
+
+/* ---------- Золото ---------- */
+.msg__bubble.bubble-fx--gold {
+  overflow: hidden;
+  background: linear-gradient(135deg, #3b2a07, #1c1407) !important;
+  border: 1.5px solid #facc15 !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35) !important;
+  color: #fef3c7 !important;
+}
+
+.msg__bubble.bubble-fx--gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 40%, rgba(253, 230, 138, 0.25) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: bfx-shine 3.2s ease-in-out infinite;
+}
+
+/* ---------- Голограмма ---------- */
+.msg__bubble.bubble-fx--holo {
+  border: 1.5px solid transparent !important;
+  background:
+      linear-gradient(rgba(18, 15, 28, 0.94), rgba(18, 15, 28, 0.94)) padding-box,
+      linear-gradient(90deg, #ff3d81, #ffb03d, #3dffa0, #3dd9ff, #6b3dff, #ff3d81) border-box !important;
+  background-size: auto, 300% 100% !important;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.35) !important;
+  color: #fff !important;
+  animation: bfx-holo 4s linear infinite;
+}
+
+/* ---------- Сакура ---------- */
+.msg__bubble.bubble-fx--sakura {
+  background: linear-gradient(135deg, #fce7f3, #fbcfe8) !important;
+  border: 1.5px solid #f9a8d4 !important;
+  color: #831843 !important;
+}
+
+.msg__bubble.bubble-fx--sakura::before {
+  content: '❀';
+  position: absolute;
+  top: -9px;
+  right: 8px;
+  color: #ec4899;
+  font-size: 14px;
+  text-shadow: 0 0 4px #fff;
+}
+
+/* Светлый пузырь: текст и время внутри — тёмно-вишнёвые, иначе не читается */
+.msg__bubble.bubble-fx--sakura a,
+.msg__bubble.bubble-fx--sakura * {
+  color: inherit !important;
+}
+
+/* ---------- Глитч ---------- */
+.msg__bubble.bubble-fx--glitch {
+  background:
+      repeating-linear-gradient(transparent 0 3px, rgba(255, 255, 255, 0.03) 3px 4px),
+      #0b0b14 !important;
+  border: 1.5px solid #05d9e8 !important;
+  box-shadow: -3px 0 0 rgba(255, 42, 109, 0.75), 3px 0 0 rgba(5, 217, 232, 0.6) !important;
+  color: #f4f4f5 !important;
+  animation: bfx-glitch 3s steps(1) infinite;
+}
+
+/* ---------- Галактика ---------- */
+.msg__bubble.bubble-fx--galaxy {
+  background:
+      radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+      radial-gradient(1px 1px at 70% 70%, #fff, transparent),
+      radial-gradient(1px 1px at 45% 15%, #c7d2fe, transparent),
+      radial-gradient(ellipse at 30% 60%, rgba(139, 92, 246, 0.55), transparent 60%),
+      radial-gradient(ellipse at 80% 30%, rgba(236, 72, 153, 0.4), transparent 60%),
+      #0b0726 !important;
+  border: 1.5px solid rgba(167, 139, 250, 0.6) !important;
+  color: #f5f3ff !important;
+}
+
+/* ---------- Пламя ---------- */
+.msg__bubble.bubble-fx--fire {
+  overflow: hidden;
+  background: linear-gradient(0deg, rgba(220, 38, 38, 0.45), rgba(28, 10, 8, 0.95) 70%) !important;
+  border: 1.5px solid #f97316 !important;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.45) !important;
+  color: #fff7ed !important;
+}
+
+.msg__bubble.bubble-fx--fire::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 60%;
+  background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(253, 224, 71, 0.45), transparent 70%);
+  animation: bfx-fire 1.4s ease-in-out infinite alternate;
+}
+
+/* ---------- Лёд ---------- */
+.msg__bubble.bubble-fx--ice {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.55), rgba(8, 47, 73, 0.9)) !important;
+  border: 1.5px solid #bae6fd !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px rgba(125, 211, 252, 0.3) !important;
+  color: #f0f9ff !important;
+  backdrop-filter: blur(6px);
+}
+
+/* ---------- Анимации ---------- */
+
+@keyframes bfx-shine {
+  0%, 30% { transform: translateX(-100%); }
+  70%, 100% { transform: translateX(100%); }
+}
+
+@keyframes bfx-holo {
+  to { background-position: 0 0, 300% 0; }
+}
+
+@keyframes bfx-glitch {
+  0%, 100% { transform: translate(0); }
+  12% { transform: translate(-2px, 0); }
+  13% { transform: translate(2px, 0); }
+  14% { transform: translate(0); }
+}
+
+@keyframes bfx-fire {
+  from { opacity: 0.6; transform: scaleY(0.9); }
+  to { opacity: 1; transform: scaleY(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-fx,
+  .bubble-fx::after {
+    animation: none !important;
+  }
+}
+
+/* =========================================================
+   СТИКЕРЫ В ЧАТЕ
+   ========================================================= */
+
+/* Пузырь со стикером прозрачный: картинка сама по себе */
+.msg__bubble.msg__bubble--sticker {
+  padding: 0 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.sticker-picker {
+  position: relative;
+  align-self: flex-end;
+}
+
+.sticker-picker__toggle {
+  width: 38px;
+  height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #a8a3b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+
+  cursor: pointer;
+
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.sticker-picker__toggle:hover,
+.sticker-picker__toggle.is-open {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.sticker-picker__panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 30;
+
+  width: min(320px, calc(100vw - 32px));
+  max-height: 320px;
+  overflow-y: auto;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  padding: 12px;
+
+  background: #15131c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.sticker-picker__title {
+  display: block;
+  margin-bottom: 6px;
+
+  color: #8a8598;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sticker-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sticker-picker__item {
+  display: flex;
+  justify-content: center;
+
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  cursor: pointer;
+
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sticker-picker__item:hover {
+  background: rgba(250, 204, 21, 0.08);
+  border-color: rgba(250, 204, 21, 0.3);
+  transform: translateY(-2px);
+}
+
+.sticker-picker__empty {
+  color: #8a8598;
+  font-size: 13px;
+  text-align: center;
+}
+
+.sticker-picker__empty a {
+  display: block;
+  margin-top: 6px;
+  color: #a78bfa;
+  font-weight: 700;
+}
+
+.msg__bubble.bubble-fx--noctis { padding-right:26px !important; background:linear-gradient(135deg,#21172ef5,#12101af7) !important; border:1px solid #9671b3 !important; box-shadow:inset 0 1px #eee2fc22,0 3px 14px #0003 !important; color:#f1e9fa !important; }
+.msg__bubble.bubble-fx--noctis .msg__text { color:#f1e9fa !important; }
+.msg__bubble.bubble-fx--noctis::before { content:''; position:absolute; top:5px; right:7px; width:13px; height:13px; border-radius:50%; box-shadow:-3px 2px 0 #d8c4ed99; pointer-events:none; animation:noctis-crescent 8s ease-in-out infinite; }
+@keyframes noctis-crescent { 0%,100% { opacity:.4; } 50% { opacity:.85; } }
+@media(prefers-reduced-motion:reduce) { .msg__bubble.bubble-fx--noctis::before { animation:none; } }
+
+.msg__bubble.bubble-fx--lunar_shadow{background:linear-gradient(90deg,#262333f2,#262333ba),url('/images/cosmetics/lunar-shadow/banner.webp') right center/cover!important;border:1px solid #b2a2db66!important;box-shadow:inset 0 1px #e4d9f51c!important;color:#e7e0f0!important}
+.msg__bubble.bubble-fx--lunar_shadow .msg__text{color:#e7e0f0!important}

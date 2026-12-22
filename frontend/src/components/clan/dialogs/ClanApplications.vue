@@ -1,4 +1,5 @@
 <script setup>
+import { notifyError } from '@/utils/toast.js'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { clansApi } from '@/services/clan/clans.js'
@@ -22,6 +23,7 @@ async function load() {
     applications.value = data.applications || []
   } catch (e) {
     console.error(e)
+    notifyError(e, 'Не удалось загрузить заявки. Обновите страницу.')
   } finally {
     loading.value = false
   }
@@ -71,7 +73,6 @@ onMounted(load)
     </div>
 
     <div v-else-if="!applications.length" class="state-card state-empty">
-      <div class="state-icon">✓</div>
       <strong>Новых заявок нет</strong>
       <span>Когда кто-нибудь подаст заявку, она появится здесь</span>
     </div>
@@ -123,7 +124,6 @@ onMounted(load)
               :disabled="processing === app.id"
               @click="accept(app)"
           >
-            <span>✓</span>
             Принять
           </button>
 

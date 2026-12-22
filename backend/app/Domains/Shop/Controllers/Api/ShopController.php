@@ -7,7 +7,9 @@ use App\Domains\Shop\Requests\Shop\PurchaseRequest;
 use App\Domains\Shop\Models\ShopItem;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Wallet\Services\RewardService;
+use App\Domains\Shop\Services\BundleService;
 use App\Domains\Shop\Services\ShopService;
+use App\Domains\Shop\Services\StickerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -26,10 +28,47 @@ class ShopController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $leaderClan = $user ? ShopService::leaderClan($user) : null;
+
+        // Постранично (?limit=): витрина догружает предметы по курсору
+        if ($request->filled('limit')) {
+            $data = $request->validate([
+                'limit' => ['integer', 'min:1', 'max:60'],
+                'type' => ['nullable', 'string', 'max:40'],
+                'cursor' => ['nullable', 'string', 'max:200'],
+            ]);
+
+            $page = ShopService::catalogPage($user, $data['type'] ?? null, $data['cursor'] ?? null, (int) $data['limit']);
+
+            // Шапку витрины (наборы, вкладки, баланс) отдаём только с первой страницей
+            if (! empty($data['cursor'])) {
+                return response()->json($page);
+            }
+
+            return response()->json([
+                ...$page,
+                'type_counts' => ShopService::catalogTypeCounts($user),
+                'bundles' => ShopService::catalog($user)->where('type', ShopItem::TYPE_BUNDLE)->values(),
+                'balance' => $user ? (int) $user->apex_coins : null,
+                'clan' => $leaderClan ? [
+                    'id' => $leaderClan->id,
+                    'tag' => $leaderClan->tag,
+                    'treasury' => (int) $leaderClan->treasury,
+                ] : null,
+                'tier_rewards' => RewardService::tierTable(),
+                'currency' => config('apex.currency'),
+            ]);
+        }
 
         return response()->json([
             'items' => ShopService::catalog($user),
             'balance' => $user ? (int) $user->apex_coins : null,
+            // Лидеру — казна клана: клановые предметы можно оплатить из неё
+            'clan' => $leaderClan ? [
+                'id' => $leaderClan->id,
+                'tag' => $leaderClan->tag,
+                'treasury' => (int) $leaderClan->treasury,
+            ] : null,
             'tier_rewards' => RewardService::tierTable(),
             'currency' => config('apex.currency'),
         ]);
@@ -42,12 +81,110 @@ class ShopController extends Controller
     {
         $user = $request->user();
 
+        // Постранично (?limit=): вкладка, поиск и сортировка на сервере
+        if ($request->filled('limit')) {
+            $data = $request->validate([
+                'limit' => ['integer', 'min:1', 'max:60'],
+                'tab' => ['nullable', 'string', 'max:40'],
+                'q' => ['nullable', 'string', 'max:64'],
+                'sort' => ['nullable', 'in:rarity,new,name'],
+                'cursor' => ['nullable', 'string', 'max:200'],
+            ]);
+
+            $page = ShopService::inventoryPage(
+                $user,
+                $data['tab'] ?? 'all',
+                $data['q'] ?? '',
+                $data['sort'] ?? 'rarity',
+                $data['cursor'] ?? null,
+                (int) $data['limit'],
+            );
+
+            if (! empty($data['cursor'])) {
+                return response()->json(['items' => $page['items'], 'next_cursor' => $page['next_cursor']]);
+            }
+
+            return response()->json([
+                ...$page,
+                'equipped_badges' => ShopService::equippedBadges($user),
+                'priority_charges' => ShopService::priorityCharges($user),
+                'priority_candidates' => ShopService::priorityCandidates($user),
+                'max_equipped_badges' => (int) config('apex.shop.max_equipped_badges', 3),
+                'bundles' => BundleService::forInventory($user),
+            ]);
+        }
+
         return response()->json([
             'items' => ShopService::inventory($user),
             'equipped_badges' => ShopService::equippedBadges($user),
             'priority_charges' => ShopService::priorityCharges($user),
             'priority_candidates' => ShopService::priorityCandidates($user),
             'max_equipped_badges' => (int) config('apex.shop.max_equipped_badges', 3),
+            // Наборы, из которых что-то есть: надеваются одной кнопкой
+            'bundles' => BundleService::forInventory($user),
+        ]);
+    }
+
+    /** Надеть или снять конкретный экземпляр питомца (их бывает несколько). */
+    public function togglePet(Request $request, \App\Domains\Shop\Models\UserInventory $row, string $action): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($row->user_id === $user->id && $row->item?->type === ShopItem::TYPE_PROFILE_PET, 404);
+
+        if ($action === 'equip' && \App\Domains\Shop\Services\PetAuctionService::onAuction($row->id)) {
+            return response()->json(['message' => 'Питомец выставлен на аукцион — надеть его нельзя до конца торгов.'], 422);
+        }
+
+        $action === 'equip'
+            ? ShopService::equipPetRow($user, $row)
+            : ShopService::unequipPetRow($user, $row);
+
+        return response()->json([
+            'message' => $action === 'equip' ? 'Питомец гуляет в профиле.' : 'Питомец ушёл в инвентарь.',
+            'inventory' => ShopService::inventory($user->fresh())->all(),
+        ]);
+    }
+
+    /** Стикерпаки игрока для выбора в чате. */
+    public function stickers(Request $request, StickerService $stickers): JsonResponse
+    {
+        return response()->json(['packs' => $stickers->ownedPacks($request->user())]);
+    }
+
+    /** «Рандом»: надеть случайные предметы из своих во все слоты. */
+    public function randomize(Request $request): JsonResponse
+    {
+        try {
+            $count = ShopService::randomize($request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => "Образ перемешан — надето предметов: {$count}.",
+            'items' => ShopService::inventory($request->user()->fresh()),
+        ]);
+    }
+
+    /** Надеть набор целиком. */
+    public function equipBundle(Request $request, ShopItem $shopItem): JsonResponse
+    {
+        $user = $request->user();
+
+        try {
+            $count = BundleService::equip($user, $shopItem);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $user = $user->fresh();
+
+        return response()->json([
+            'message' => "{$shopItem->name} надет — предметов: {$count}.",
+            'items' => ShopService::inventory($user),
+            'equipped_badges' => ShopService::equippedBadges($user),
+            'bundles' => BundleService::forInventory($user),
         ]);
     }
 
@@ -69,6 +206,9 @@ class ShopController extends Controller
             'tier_test' => $result['tier_test'],
             // Подсветка клана: до какого момента действует
             'clan_highlight' => $result['clan_highlight'] ?? null,
+            // Набор: что именно выдано и сколько списано с учётом скидки
+            'granted' => $result['granted'] ?? null,
+            'paid' => $result['paid'] ?? null,
             'inventory' => ShopService::inventory($request->user()->fresh()),
         ], 201);
     }

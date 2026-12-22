@@ -1,0 +1,4 @@
+name: ApexBedWarsGrimLatency
+main: ru.mcapex.bedwars.BedWarsGrimLatency
+version: 1.0.0
+depend: [BedWars1058, GrimAC]

@@ -2,9 +2,9 @@
 
 namespace App\Domains\Tournaments\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Domains\Tournaments\Models\Tournament;
 use App\Domains\Tournaments\Models\TournamentParticipant;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,8 +13,17 @@ class TournamentController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Tournament::query()
-            ->with('creator:id,username,avatar')
-            ->withCount('participants');
+            ->with([
+                'creator:id,username,avatar',
+                // Первые участники — стопкой аватарок на карточке турнира
+                'participants' => fn ($q) => $q->where('status', 'approved')->orderBy('id')->limit(5),
+                'participants.user:id,username,avatar',
+                'participants.clan:id,name,tag,banner_color,avatar',
+            ])
+            ->withCount([
+                'participants',
+                'participants as approved_count' => fn ($q) => $q->where('status', 'approved'),
+            ]);
 
         if ($search = $request->query('search')) {
             $query->where('name', 'like', "%{$search}%");
@@ -28,7 +37,11 @@ class TournamentController extends Controller
             $query->where('status', $status);
         }
 
-        $tournaments = $query->orderByDesc('created_at')->paginate(12);
+        // Сначала то, где можно участвовать или смотреть: регистрация, идёт, потом остальное
+        $tournaments = $query
+            ->orderByRaw("case status when 'registration' then 0 when 'ongoing' then 1 when 'completed' then 2 else 3 end")
+            ->orderByDesc('created_at')
+            ->paginate(12);
 
         return response()->json($tournaments);
     }
@@ -37,12 +50,12 @@ class TournamentController extends Controller
     {
         $tournament->load([
             'creator:id,username,avatar',
-            'participants.user:id,username,avatar,tier',
+            'participants.user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon',
             'participants.clan:id,name,tag,banner_color,avatar',
             'matches.participant1.user:id,username,avatar',
-            'matches.participant1.clan:id,name,tag',
+            'matches.participant1.clan:id,name,tag,banner_color,avatar',
             'matches.participant2.user:id,username,avatar',
-            'matches.participant2.clan:id,name,tag',
+            'matches.participant2.clan:id,name,tag,banner_color,avatar',
         ]);
 
         $me = $request->user();
@@ -59,6 +72,14 @@ class TournamentController extends Controller
                 ->first();
         }
 
+        // Чемпион — победитель финала (матч без следующего)
+        $final = $tournament->matches->first(fn ($m) => $m->next_match_id === null && $m->winner_id);
+        $champion = $final ? $tournament->participants->firstWhere('id', $final->winner_id) : null;
+
+        $tournament->setAttribute('champion', $champion?->user
+            ? ['id' => $champion->user->id, 'username' => $champion->user->username, 'avatar_url' => $champion->user->avatar_url]
+            : ($champion?->clan ? ['clan_id' => $champion->clan->id, 'name' => $champion->clan->name, 'tag' => $champion->clan->tag, 'avatar_url' => $champion->clan->avatar_url] : null));
+
         return response()->json([
             'tournament' => $tournament,
             'my_participation' => $myParticipation,
@@ -68,7 +89,7 @@ class TournamentController extends Controller
 
     public function register(Request $request, Tournament $tournament): JsonResponse
     {
-        abort_if(!$tournament->isRegistrationOpen(), 422, 'Регистрация закрыта.');
+        abort_if(! $tournament->isRegistrationOpen(), 422, 'Регистрация закрыта.');
 
         $user = $request->user();
 

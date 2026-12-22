@@ -1,0 +1,13 @@
+name: ApexPvpAudit
+version: 1.0.1
+main: ru.mcapex.pvpaudit.PvpAudit
+depend: [ProtocolLib]
+softdepend: [Alley, GrimAC]
+commands:
+  pvpaudit:
+    description: Временная пассивная диагностика PvP
+    usage: /pvpaudit start <ник1> <ник2> [сек] | next | status | stop
+    permission: apexpvpaudit.admin
+permissions:
+  apexpvpaudit.admin:
+    default: op

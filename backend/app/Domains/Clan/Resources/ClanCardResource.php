@@ -2,6 +2,7 @@
 
 namespace App\Domains\Clan\Resources;
 
+use App\Domains\Clan\Support\ClanLevel;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use App\Domains\Players\Resources\UserCardResource;
@@ -23,7 +24,9 @@ class ClanCardResource extends JsonResource
             'tag' => $clan->tag,
             // Описание и лимит участников нужны карточке в списке кланов
             'description' => $clan->description,
-            'max_members' => (int) $clan->max_members,
+            // Лимит с учётом бонусных мест за уровень клана
+            'max_members' => ClanLevel::memberCap($clan),
+            'level' => (int) ($clan->level ?: 1),
             'avatar' => $clan->avatar,
             'avatar_url' => $clan->avatar_url,
             'banner_color' => $clan->banner_color,
@@ -41,6 +44,8 @@ class ClanCardResource extends JsonResource
             'highlight_color' => $clan->highlight_color,
             'highlight_effect' => $clan->highlight_effect,
             'members_count' => (int) ($clan->members_count ?? 0),
+            // Эмблема, тема, девиз и «кого ищем» — карточка в списке красится ими
+            'style' => \App\Domains\Clan\Support\ClanStyle::payload($clan),
             'leader' => $clan->relationLoaded('leader') && $clan->leader
                 ? new UserCardResource($clan->leader)
                 : null,

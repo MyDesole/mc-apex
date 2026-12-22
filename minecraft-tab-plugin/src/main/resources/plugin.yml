@@ -1,0 +1,14 @@
+name: ApexTab
+version: 1.3.1
+main: ru.mcapex.tab.ApexTab
+load: POSTWORLD
+depend: [TAB, LuckPerms, ApexTierTests]
+softdepend: [BedWars1058]
+description: Clan tags before the original LuckPerms prefix.
+commands:
+  apextab:
+    description: TAB integration diagnostics
+    permission: apextab.admin
+permissions:
+  apextab.admin:
+    default: op

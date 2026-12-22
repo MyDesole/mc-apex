@@ -23,7 +23,7 @@ export const clansApi = {
 
             if (key === 'socials') {
                 for (const [k, v] of Object.entries(value)) {
-                    if (v) fd.append(`socials[${k}]`, v)
+                    fd.append(`socials[${k}]`, v ?? '')
                 }
             } else if (key === 'is_highlighted' || key === 'is_open') {
                 fd.append(key, value ? '1' : '0')
@@ -80,6 +80,10 @@ export const clansApi = {
     challenge(clanId, payload) {
         return api.post(`/clans/${clanId}/wars`, payload)
     },
+    /** Позвать участников своего клана на войну (уведомления). */
+    callWar(warId, userIds, message = null) {
+        return api.post(`/wars/${warId}/call`, { user_ids: userIds, message })
+    },
     acceptWar(warId) {
         return api.post(`/wars/${warId}/accept`)
     },
@@ -93,6 +97,26 @@ export const clansApi = {
         return api.get(`/clans/${clanId}/applications`)
     },
 
+
+    // Приглашения: руководство зовёт игрока, игрок отвечает
+    invitations(clanId) {
+        return api.get(`/clans/${clanId}/invitations`)
+    },
+    invite(clanId, username, message = null) {
+        return api.post(`/clans/${clanId}/invitations`, { username, message })
+    },
+    cancelInvitation(clanId, invitationId) {
+        return api.delete(`/clans/${clanId}/invitations/${invitationId}`)
+    },
+    myInvitations() {
+        return api.get('/clan-invitations')
+    },
+    acceptInvitation(id) {
+        return api.post(`/clan-invitations/${id}/accept`)
+    },
+    declineInvitation(id) {
+        return api.post(`/clan-invitations/${id}/decline`)
+    },
 
     war(warId) {
         return api.get(`/wars/${warId}`)

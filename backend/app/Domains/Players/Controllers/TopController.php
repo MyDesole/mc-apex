@@ -30,9 +30,9 @@ class TopController extends Controller
     private function players(): array
     {
         $players = User::query()
-            ->excludeStaff()
-            ->with('clanMember.clan:id,name,tag,banner_color')
-            ->orderByDesc('tier_score')
+            ->inRanking()
+            ->with('clanMember.clan:id,name,tag,banner_color,frozen_at')
+            ->orderByDesc('rating_points')
             ->limit(self::LIMIT)
             ->get();
 
@@ -42,7 +42,7 @@ class TopController extends Controller
     private function clans(): array
     {
         $clans = Clan::query()
-            ->where('is_banned', false)
+            ->where('is_banned', false)->whereNull('frozen_at')
             ->with('leader:id,username,avatar')
             ->withCount('members')
             ->orderByDesc('power')

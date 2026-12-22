@@ -7,11 +7,14 @@
  * подтверждённые виды, чтобы не предлагать пройденное.
  */
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/core/auth.js'
+import { useGuideStore } from '@/stores/core/guide.js'
 import TierTestForm from '@/components/tiers/TierTestForm.vue'
 import BridgeTechniqueForm from '@/components/bridge/BridgeTechniqueForm.vue'
 
 const auth = useAuthStore()
+const guide = useGuideStore()
 
 const STORAGE_KEY = 'tier_banner_hidden'
 
@@ -28,10 +31,17 @@ const bridgeConfirmed = computed(() =>
     auth.user?.bridge?.summary?.confirmed_count ?? 0,
 )
 
+// В сообщениях банер внизу закрывал поле ввода — там его не показываем
+const route = useRoute()
+
 const shouldShow = computed(() => {
+  if (route.name === 'home' || route.name === 'world') return false
   if (!auth.initialized) return false
   if (!auth.isAuthenticated) return false
   if (hiddenInSession.value) return false
+  if (String(route.path).startsWith('/messages')) return false
+  // Пока идёт путеводитель, про тест рассказывает он — подсвечивает кнопку в профиле
+  if (guide.started && !guide.finished && !guide.hidden) return false
 
   // В бридже зовём подтвердить вид, а не проходить тир-тест
   if (isBridge.value) {

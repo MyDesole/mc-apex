@@ -1,6 +1,8 @@
 <script setup>
+import { notifyError } from '@/utils/toast.js'
 import { computed, onMounted, ref } from 'vue'
 import { adminApi } from '@/services/core/admin.js'
+import AchievementBadge from '@/components/achievements/AchievementBadge.vue'
 
 const props = defineProps({
   user: { type: Object, required: true },
@@ -45,6 +47,7 @@ async function load() {
   } catch (e) {
     error.value = e?.message || 'Не удалось загрузить ачивки'
     console.error(e)
+    notifyError(e, 'Не удалось загрузить ачивки игрока.')
   } finally {
     loading.value = false
   }
@@ -153,7 +156,7 @@ onMounted(load)
               :title="a.description || a.name"
               @click="toggle(a)"
           >
-            <span class="ach__icon">{{ a.icon }}</span>
+            <AchievementBadge :achievement="a" :size="36" />
 
             <span class="ach__text">
               <span class="ach__name">{{ a.name }}</span>

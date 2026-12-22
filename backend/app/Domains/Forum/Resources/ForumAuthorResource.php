@@ -21,13 +21,14 @@ class ForumAuthorResource extends JsonResource
             'id' => $author->id,
             'username' => $author->username,
             'avatar_url' => $author->avatar_url,
-            'tier' => $author->tier,
+            'tier' => $author->publicTier(),
+            'display_rank' => $author->display_rank,
             'role' => $author->role,
             'is_media' => $author->isMedia(),
             'is_verified' => (bool) $author->is_verified,
             'equipped_badges' => $author->equipped_badges ?? [],
             'achievement_points' => $author->achievementPoints(),
-            'clan_tag' => $author->relationLoaded('clanMember') ? $author->clanMember?->clan?->tag : null,
+            'clan_tag' => $author->clan_tag,
         ];
     }
 }

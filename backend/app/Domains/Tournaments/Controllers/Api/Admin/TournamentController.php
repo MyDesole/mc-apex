@@ -2,17 +2,19 @@
 
 namespace App\Domains\Tournaments\Controllers\Api\Admin;
 
-use App\Http\Controllers\Controller;
+use App\Domains\Tournaments\Models\Tournament;
+use App\Domains\Tournaments\Models\TournamentMatch;
+use App\Domains\Tournaments\Models\TournamentParticipant;
+use App\Domains\Tournaments\Notifications\TournamentNotification;
 use App\Domains\Tournaments\Requests\Admin\SetTournamentSeedsRequest;
 use App\Domains\Tournaments\Requests\Admin\StoreTournamentRequest;
 use App\Domains\Tournaments\Requests\Admin\UpdateTournamentMatchRequest;
 use App\Domains\Tournaments\Requests\Admin\UpdateTournamentRequest;
-use App\Domains\Tournaments\Models\Tournament;
-use App\Domains\Tournaments\Models\TournamentMatch;
-use App\Domains\Tournaments\Models\TournamentParticipant;
 use App\Domains\Tournaments\Services\TournamentBracketService;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class TournamentController extends Controller
@@ -38,7 +40,7 @@ class TournamentController extends Controller
             $validated['banner'] = $request->file('banner')->store('tournaments', 'public');
         }
 
-        $validated['slug'] = Str::slug($validated['name']) . '-' . Str::random(6);
+        $validated['slug'] = Str::slug($validated['name']).'-'.Str::random(6);
         $validated['created_by'] = $request->user()->id;
         $validated['status'] = 'registration';
 
@@ -51,6 +53,14 @@ class TournamentController extends Controller
     {
         $validated = $request->validated();
 
+        // Баннер сохраняем файлом, как при создании: раньше в базу
+        // попадал путь временного файла загрузки
+        if ($request->hasFile('banner')) {
+            $validated['banner'] = $request->file('banner')->store('tournaments', 'public');
+        } else {
+            unset($validated['banner']);
+        }
+
         $tournament->update($validated);
 
         return response()->json(['tournament' => $tournament->fresh()]);
@@ -59,6 +69,7 @@ class TournamentController extends Controller
     public function destroy(Request $request, Tournament $tournament): JsonResponse
     {
         $tournament->delete();
+
         return response()->json(['ok' => true]);
     }
 
@@ -67,7 +78,7 @@ class TournamentController extends Controller
     public function participants(Request $request, Tournament $tournament): JsonResponse
     {
         $participants = $tournament->participants()
-            ->with(['user:id,username,avatar,tier', 'clan:id,name,tag,banner_color'])
+            ->with(['user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon', 'clan:id,name,tag,banner_color'])
             ->orderBy('seed')
             ->get();
 
@@ -80,6 +91,8 @@ class TournamentController extends Controller
 
         $participant->update(['status' => 'approved']);
 
+        $this->notifyParticipant($participant, 'tournament_approved', "Заявка на турнир «{$tournament->name}» одобрена — ждите сетку!");
+
         return response()->json(['participant' => $participant->fresh()]);
     }
 
@@ -89,7 +102,54 @@ class TournamentController extends Controller
 
         $participant->update(['status' => 'rejected']);
 
+        $this->notifyParticipant($participant, 'tournament_rejected', "Заявка на турнир «{$tournament->name}» отклонена.");
+
         return response()->json(['participant' => $participant->fresh()]);
+    }
+
+    /**
+     * Убрать участника из турнира совсем — например, уже одобренного,
+     * который не сможет играть. Если сетка построена, но ни один матч
+     * ещё не сыгран, сетку сбрасываем — админ строит её заново.
+     */
+    public function removeParticipant(Request $request, Tournament $tournament, TournamentParticipant $participant): JsonResponse
+    {
+        abort_if($participant->tournament_id !== $tournament->id, 404);
+
+        $inBracket = TournamentMatch::where('tournament_id', $tournament->id)
+            ->where(fn ($q) => $q->where('participant1_id', $participant->id)->orWhere('participant2_id', $participant->id))
+            ->exists();
+
+        $played = TournamentMatch::where('tournament_id', $tournament->id)
+            ->where('status', 'completed')
+            ->where('is_bye', false)
+            ->exists();
+
+        abort_if($inBracket && $played, 422, 'Турнир уже идёт: участник есть в сыгранной сетке. Отметьте его поражение в матче вместо удаления.');
+
+        $this->notifyParticipant($participant, 'tournament_rejected', "Вы удалены из турнира «{$tournament->name}».");
+
+        DB::transaction(function () use ($tournament, $participant, $inBracket) {
+            if ($inBracket) {
+                $tournament->matches()->delete();
+                $tournament->update(['status' => 'registration']);
+            }
+
+            $participant->delete();
+        });
+
+        return response()->json([
+            'ok' => true,
+            'bracket_reset' => $inBracket,
+        ]);
+    }
+
+    /** Игроку — лично, клану — его лидеру. */
+    private function notifyParticipant(TournamentParticipant $participant, string $type, string $message): void
+    {
+        $recipient = $participant->user ?? $participant->clan?->leader;
+
+        $recipient?->notify(new TournamentNotification($type, $message, $participant->tournament_id));
     }
 
     public function setSeeds(SetTournamentSeedsRequest $request, Tournament $tournament): JsonResponse
@@ -112,9 +172,9 @@ class TournamentController extends Controller
         $matches = $tournament->matches()
             ->with([
                 'participant1.user:id,username,avatar',
-                'participant1.clan:id,name,tag,banner_color',
+                'participant1.clan:id,name,tag,banner_color,avatar',
                 'participant2.user:id,username,avatar',
-                'participant2.clan:id,name,tag,banner_color',
+                'participant2.clan:id,name,tag,banner_color,avatar',
                 'winner',
             ])
             ->get();
@@ -144,14 +204,20 @@ class TournamentController extends Controller
         $validated = $request->validated();
 
         if (! empty($validated['winner_id'])) {
-            // Победитель обязан быть участником ЭТОГО турнира: правило
-            // exists:tournament_participants проверяло только существование,
-            // и в следующий матч мог пройти чужой участник.
-            $belongs = TournamentParticipant::where('id', $validated['winner_id'])
-                ->where('tournament_id', $tournament->id)
-                ->exists();
+            // Победитель — один из двух участников именно этого матча
+            abort_unless(
+                in_array((int) $validated['winner_id'], [(int) $match->participant1_id, (int) $match->participant2_id], true),
+                422,
+                'Победитель должен быть одним из участников матча.'
+            );
 
-            abort_unless($belongs, 422, 'Победитель не участвует в этом турнире.');
+            // Следующий матч уже сыгран — менять результат поздно: в нём играл прежний победитель
+            $next = $match->nextMatch;
+            abort_if(
+                $next && $next->status === 'completed' && (int) $match->winner_id !== (int) $validated['winner_id'],
+                422,
+                'Следующий матч уже сыгран — сначала исправьте его.'
+            );
 
             $validated['status'] = 'completed';
             $validated['completed_at'] = now();

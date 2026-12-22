@@ -8,7 +8,7 @@
  * а сборка и обычные тесты проходят.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 
 import { buildTestRouter } from '@/test/router.js'
@@ -99,6 +99,23 @@ describe('карточка клановой войны', () => {
 
   beforeEach(() => { capture = captureWarnings() })
   afterEach(() => { capture.restore() })
+
+  it('скрывает запись без допуска и показывает её только после проверки сервера', async () => {
+    const ClanWarCard = (await import('@/components/clan/ClanWarCard.vue')).default
+    const wrapper = await renderComponent(ClanWarCard, { war: WAR, clan: CLAN })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    expect(wrapper.find('.roster-button--leave').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: false, has_tier_test: false, reason: 'Нужно пройти тир-тест.', seniority: { title: 'Боец' } } })
+    expect(wrapper.text()).toContain('Нужно пройти тир-тест.')
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: false, has_tier_test: true, reason: 'Нужно 7 полных дней.', seniority: { title: 'Новичок' } } })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(false)
+    await wrapper.setProps({ eligibility: { can_join: true, has_tier_test: true } })
+    expect(wrapper.find('.roster-button--join').exists()).toBe(true)
+    expect(wrapper.find('.war-access-note').exists()).toBe(false)
+    expectNoVueWarnings(capture.messages, 'ClanWarCard допуск')
+    wrapper.unmount()
+  })
 
   it('рисует соперников, счёт и статус', async () => {
     const ClanWarCard = (await import('@/components/clan/ClanWarCard.vue')).default
@@ -233,5 +250,29 @@ describe('карточка пьедестала главной', () => {
     expectNoVueWarnings(capture.messages, 'PodiumCard клан')
 
     wrapper.unmount()
+  })
+})
+
+describe('список участников клана', () => {
+  it('выводит стаж и отдельные показатели без эмодзи, сортирует роли и фильтрует поиск', async () => {
+    const { clansApi } = await import('@/services/clan/clans.js')
+    const member = (id, role, name) => ({ id, user_id: id, role, contribution: 12,
+      permissions: ['forum'], user: { id, username: name, tier: 'B' },
+      seniority: { level: 3, title: 'Ветеран', days: 32 } })
+    const spy = vi.spyOn(clansApi, 'show').mockResolvedValue({ clan: { members: [member(1, 'member', 'Player'), member(2, 'leader', 'Leader')] } })
+    const Component = (await import('@/components/clan/tabs/ClanMembersTab.vue')).default
+    const wrapper = await renderComponent(Component, { clan: CLAN, myRole: 'leader' })
+    await flushPromises()
+    expect(wrapper.findAll('.member .name').map(x => x.text())).toEqual(['Leader', 'Player'])
+    expect(wrapper.text()).toContain('Ветеран')
+    expect(wrapper.text()).toContain('32 дн. в клане')
+    expect(wrapper.text()).not.toMatch(/\p{Extended_Pictographic}/u)
+    expect(wrapper.text()).not.toContain('forum')
+    expect(wrapper.find('[aria-label="Изменить роль Player"]').exists()).toBe(true)
+    await wrapper.find('input[type="search"]').setValue('player')
+    expect(wrapper.findAll('.member')).toHaveLength(1)
+    await wrapper.find('input[type="search"]').setValue('no-such-member')
+    expect(wrapper.text()).toContain('Участник не найден.')
+    wrapper.unmount(); spy.mockRestore()
   })
 })

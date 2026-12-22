@@ -36,9 +36,21 @@ class ShopController extends Controller
                 ShopItem::TYPE_PROFILE_EFFECT,
                 ShopItem::TYPE_ACCENT_COLOR,
                 ShopItem::TYPE_CARD_BACKGROUND,
+                ShopItem::TYPE_SKIN_BACKDROP,
+                ShopItem::TYPE_CARD_THEME,
                 ShopItem::TYPE_BADGE,
                 ShopItem::TYPE_TIER_PRIORITY,
                 ShopItem::TYPE_COIN_BUNDLE,
+                ShopItem::TYPE_PROFILE_LAYOUT,
+                ShopItem::TYPE_BUNDLE,
+                ShopItem::TYPE_NAME_EFFECT,
+                ShopItem::TYPE_PROFILE_ENTRANCE,
+                ShopItem::TYPE_CURSOR_TRAIL,
+                ShopItem::TYPE_PROFILE_PET,
+                ShopItem::TYPE_CHAT_BUBBLE,
+                ShopItem::TYPE_PROFILE_TITLE,
+                ShopItem::TYPE_NAME_ICON,
+                ShopItem::TYPE_STICKER_PACK,
             ],
             'rarities' => ['common', 'rare', 'epic', 'legendary'],
         ]);
@@ -131,6 +143,11 @@ class ShopController extends Controller
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
+
+        \App\Domains\Moderation\Models\ModerationLog::record($request->user(), 'user.coins', $user->id, [
+            'amount' => (int) $validated['amount'],
+            'reason' => $validated['reason'] ?? null,
+        ]);
 
         return response()->json([
             'message' => 'Баланс обновлён.',

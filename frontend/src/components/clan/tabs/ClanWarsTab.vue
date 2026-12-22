@@ -1,9 +1,12 @@
 <script setup>
 import { alert as alertDialog, confirm as confirmDialog } from '@/utils/dialog.js'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
+import ClanWarGuide from '@/components/clan/ClanWarGuide.vue'
 import ClanWarCard from '@/components/clan/ClanWarCard.vue'
 import { clansApi } from '@/services/clan/clans.js'
+import { playSound } from '@/utils/sound.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 
 const props = defineProps({
@@ -17,6 +20,11 @@ const incoming = ref([])
 const outgoing = ref([])
 const loading = ref(true)
 const error = ref('')
+const warEligibility = ref(null)
+
+// Что сейчас отправляется: 'challenge', 'result' или id войны.
+// Переменной не было — кнопки вызова, принятия и отказа падали с ошибкой
+const processing = ref(null)
 
 const showChallenge = ref(false)
 const challengeForm = ref({
@@ -27,16 +35,66 @@ const challengeForm = ref({
 
 const availableClans = ref([])
 const clansLoading = ref(false)
+// В выборе соперника — поиск: список кланов приходит постранично
+const clanSearch = ref('')
+let searchTimer = null
 
-const showResult = ref(false)
-const resultWar = ref(null)
-const resultForm = ref({
-  challenger_score: 0,
-  opponent_score: 0,
-  notes: '',
+/* ---------- Призыв участников на войну ---------- */
+
+const callWar = ref(null)
+const callMembers = ref([])
+const callSelected = ref([])
+const callMessage = ref('')
+const callLoading = ref(false)
+
+// Уже записавшихся звать незачем — их не показываем
+const callCandidates = computed(() => {
+  const joined = new Set((callWar.value?.participants || []).map((p) => p.user_id))
+
+  return callMembers.value.filter((m) => m.user_id !== auth.user?.id && !joined.has(m.user_id) && m.war_eligibility?.can_join)
 })
 
-const myClanId = computed(() => props.clan.id)
+const allCallSelected = computed(() =>
+    callCandidates.value.length > 0 && callSelected.value.length === callCandidates.value.length,
+)
+
+async function openCall(war) {
+  callWar.value = war
+  callSelected.value = []
+  callMessage.value = ''
+  callLoading.value = true
+
+  try {
+    const data = await clansApi.show(props.clan.id)
+    warEligibility.value = data.war_eligibility ?? null
+    callMembers.value = data.members || data.clan?.members || []
+  } catch (e) {
+    await alertDialog(e.message || 'Не удалось загрузить участников.')
+    callWar.value = null
+  } finally {
+    callLoading.value = false
+  }
+}
+
+function toggleAllCall() {
+  callSelected.value = allCallSelected.value ? [] : callCandidates.value.map((m) => m.user_id)
+}
+
+async function submitCall() {
+  if (!callSelected.value.length) return
+
+  processing.value = 'call'
+
+  try {
+    const result = await clansApi.callWar(callWar.value.id, callSelected.value, callMessage.value.trim() || null)
+    callWar.value = null
+    await alertDialog(result.message || 'Участники получили уведомление.', { title: 'Призыв отправлен' })
+  } catch (e) {
+    await alertDialog(e.message || 'Не удалось позвать участников.')
+  } finally {
+    processing.value = null
+  }
+}
 
 const allWars = computed(() => {
   const incomingWars = incoming.value.map(war => ({
@@ -84,6 +142,7 @@ async function load() {
 
   try {
     const data = await clansApi.show(props.clan.id)
+    warEligibility.value = data.war_eligibility ?? null
 
     incoming.value = data.incoming_wars || []
     outgoing.value = data.outgoing_wars || []
@@ -98,7 +157,8 @@ async function loadAvailableClans() {
   clansLoading.value = true
 
   try {
-    const data = await clansApi.list()
+    const query = clanSearch.value.trim()
+    const data = await clansApi.list(query ? { search: query } : {})
 
     availableClans.value = (data.data || []).filter(
         clan => clan.id !== props.clan.id && !clan.is_banned
@@ -110,8 +170,14 @@ async function loadAvailableClans() {
   }
 }
 
+watch(clanSearch, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(loadAvailableClans, 300)
+})
+
 function openChallenge() {
   showChallenge.value = true
+  clanSearch.value = ''
 
   challengeForm.value = {
     opponent_id: null,
@@ -142,6 +208,7 @@ async function submitChallenge() {
     })
 
     showChallenge.value = false
+    playSound('war')   // объявили войну: рог и мечи
 
     await load()
   } catch (e) {
@@ -174,44 +241,6 @@ async function decline(war) {
     await load()
   } catch (e) {
     await alertDialog(e.message || 'Не удалось отклонить вызов.')
-  } finally {
-    processing.value = null
-  }
-}
-
-function openResult(war) {
-  resultWar.value = war
-
-  resultForm.value = {
-    challenger_score: war.challenger_score ?? 0,
-    opponent_score: war.opponent_score ?? 0,
-    notes: war.notes ?? '',
-  }
-
-  showResult.value = true
-}
-
-function closeResult() {
-  if (processing.value === 'result') return
-
-  showResult.value = false
-  resultWar.value = null
-}
-
-async function submitResult() {
-  if (!resultWar.value) return
-
-  processing.value = 'result'
-
-  try {
-    await clansApi.completeWar(resultWar.value.id, resultForm.value)
-
-    showResult.value = false
-    resultWar.value = null
-
-    await load()
-  } catch (e) {
-    await alertDialog(e.message || 'Не удалось сохранить результат.')
   } finally {
     processing.value = null
   }
@@ -276,11 +305,8 @@ onMounted(load)
         </div>
 
         <div class="hero-copy">
-          <div class="hero-eyebrow">CLAN WARFARE</div>
           <h2>Клановые войны</h2>
-          <p>
-            Вызывай соперников, собирай бойцов и фиксируй результаты матчей.
-          </p>
+          <p>Вызывай соперников и собирай состав для игры в Minecraft.</p>
         </div>
       </div>
 
@@ -300,6 +326,8 @@ onMounted(load)
           <span class="hero-stat__label">завершено</span>
         </div>
       </div>
+
+      <ClanWarGuide />
 
       <button
           v-if="permissions.wars"
@@ -406,15 +434,16 @@ onMounted(load)
 
       <div v-else class="wars-list">
         <ClanWarCard
+            :eligibility="warEligibility"
             v-for="war in allWars"
             :key="`${war.direction}-${war.id}`"
             :war="war"
             :clan="clan"
             :permissions="permissions"
             :on-changed="load"
-            @open-result="openResult"
             @accept="accept"
             @decline="decline"
+            @call="openCall"
         />
       </div>
     </template>
@@ -431,7 +460,6 @@ onMounted(load)
       <div class="modal">
         <header class="modal-head">
           <div>
-            <span class="modal-eyebrow">NEW MATCH</span>
             <h3>Вызвать клан</h3>
             <p>Выбери соперника и отправь ему вызов.</p>
           </div>
@@ -457,6 +485,10 @@ onMounted(load)
         </header>
 
         <div class="modal-body">
+          <p class="war-challenge-notice">
+            Для участия в КВ необходимы тир-тест и 7 полных дней в клане.
+            Если нужно исключение, <RouterLink to="/support">обратись в поддержку</RouterLink>.
+          </p>
           <div class="field">
             <div class="field-head">
               <label>Клан-соперник</label>
@@ -464,6 +496,14 @@ onMounted(load)
                 {{ availableClans.length }} доступно
               </span>
             </div>
+
+            <input
+                v-model="clanSearch"
+                class="clans-search"
+                type="search"
+                placeholder="Поиск по названию или тегу"
+                aria-label="Поиск клана"
+            />
 
             <div
                 v-if="clansLoading"
@@ -491,7 +531,13 @@ onMounted(load)
                   @click="challengeForm.opponent_id = clan.id"
               >
                 <div class="clan-option__avatar">
-                  {{ clan.tag?.charAt(0) || 'C' }}
+                  <img
+                      v-if="clan.avatar_url"
+                      :src="clan.avatar_url"
+                      :alt="clan.name"
+                      loading="lazy"
+                  />
+                  <template v-else>{{ clan.tag?.charAt(0) || 'C' }}</template>
                 </div>
 
                 <div class="clan-option__info">
@@ -527,7 +573,7 @@ onMounted(load)
                 v-else
                 class="picker-empty"
             >
-              Нет доступных кланов для вызова.
+              {{ clanSearch.trim() ? 'Ничего не нашлось.' : 'Нет доступных кланов для вызова.' }}
             </div>
           </div>
 
@@ -599,149 +645,98 @@ onMounted(load)
     </div>
 
     <!-- =========================
-         RESULT MODAL
+         CALL MODAL
     ========================== -->
 
     <div
-        v-if="showResult"
+        v-if="callWar"
         class="modal-bg"
-        @click.self="closeResult"
+        @click.self="processing !== 'call' && (callWar = null)"
     >
-      <div class="modal modal--result">
+      <div class="modal">
         <header class="modal-head">
           <div>
-            <span class="modal-eyebrow">MATCH RESULT</span>
-            <h3>Результат войны</h3>
-            <p>Зафиксируй итог матча.</p>
+            <h3>Позвать на войну</h3>
+            <p>Отметь участников — им придёт уведомление со ссылкой на войну.</p>
           </div>
 
-          <button
-              class="close"
-              @click="closeResult"
-              aria-label="Закрыть"
-          >
-            <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
+          <button class="close" aria-label="Закрыть" @click="callWar = null">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
         </header>
 
         <div class="modal-body">
-          <div class="scoreboard">
-            <div class="score-team">
-              <span class="score-team__label">
-                {{
-                  resultWar?.challenger_clan_id === myClanId
-                      ? 'Ваш клан'
-                      : 'Соперник'
-                }}
-              </span>
-
-              <strong class="score-team__name">
-                [{{ resultWar?.challenger?.tag }}]
-              </strong>
-
-              <span class="score-team__full">
-                {{ resultWar?.challenger?.name }}
-              </span>
-
-              <input
-                  v-model.number="resultForm.challenger_score"
-                  type="number"
-                  min="0"
-                  max="100"
-                  class="score-input"
-              />
+          <div class="field">
+            <div class="field-head">
+              <label>Участники клана</label>
+              <button
+                  v-if="callCandidates.length"
+                  type="button"
+                  class="call-all"
+                  @click="toggleAllCall"
+              >
+                {{ allCallSelected ? 'Снять всех' : 'Выбрать всех' }}
+              </button>
             </div>
 
-            <div class="scoreboard__vs">
-              VS
+            <div v-if="callLoading" class="picker-loading">
+              <div class="spinner spinner--small" />
+              <span>Загружаем участников...</span>
             </div>
 
-            <div class="score-team">
-              <span class="score-team__label">
-                {{
-                  resultWar?.opponent_clan_id === myClanId
-                      ? 'Ваш клан'
-                      : 'Соперник'
-                }}
-              </span>
+            <div v-else-if="callCandidates.length" class="clans-picker">
+              <label
+                  v-for="m in callCandidates"
+                  :key="m.user_id"
+                  class="clan-option call-option"
+                  :class="{ active: callSelected.includes(m.user_id) }"
+              >
+                <input v-model="callSelected" type="checkbox" :value="m.user_id" class="call-option__check" />
 
-              <strong class="score-team__name">
-                [{{ resultWar?.opponent?.tag }}]
-              </strong>
+                <div class="clan-option__avatar">
+                  <img v-if="m.user?.avatar_url" :src="m.user.avatar_url" :alt="m.user?.username" loading="lazy" />
+                  <template v-else>{{ m.user?.username?.charAt(0)?.toUpperCase() || '?' }}</template>
+                </div>
 
-              <span class="score-team__full">
-                {{ resultWar?.opponent?.name }}
-              </span>
+                <div class="clan-option__info">
+                  <strong>{{ m.user?.username }}</strong>
+                  <span>{{ { leader: 'Лидер', officer: 'Офицер' }[m.role] || 'Участник' }}</span>
+                </div>
+              </label>
+            </div>
 
-              <input
-                  v-model.number="resultForm.opponent_score"
-                  type="number"
-                  min="0"
-                  max="100"
-                  class="score-input"
-              />
+            <div v-else class="picker-empty">
+              Все участники уже записались на эту войну.
             </div>
           </div>
 
           <div class="field">
-            <label>Комментарий</label>
-
+            <label>Сообщение (необязательно)</label>
             <textarea
-                v-model="resultForm.notes"
-                rows="3"
-                placeholder="Комментарий к матчу..."
+                v-model="callMessage"
+                rows="2"
+                maxlength="300"
+                placeholder="Например: сбор в 20:00 в дискорде"
             />
           </div>
         </div>
 
         <footer class="modal-foot">
-          <button
-              class="btn-cancel"
-              @click="closeResult"
-          >
-            Отмена
-          </button>
+          <button class="btn-cancel" @click="callWar = null">Отмена</button>
 
           <button
               class="btn-save"
-              :disabled="processing === 'result'"
-              @click="submitResult"
+              :disabled="processing === 'call' || !callSelected.length"
+              @click="submitCall"
           >
-            <template v-if="processing === 'result'">
-              ...
-            </template>
-
-            <template v-else>
-              Завершить войну
-
-              <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-              >
-                <path d="M5 12l5 5L20 7" />
-              </svg>
-            </template>
+            {{ processing === 'call' ? '...' : `Позвать (${callSelected.length})` }}
           </button>
         </footer>
       </div>
     </div>
+
   </div>
 </template>
 

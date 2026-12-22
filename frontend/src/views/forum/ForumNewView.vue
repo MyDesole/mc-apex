@@ -5,6 +5,8 @@ import { forumApi } from '@/services/forum/forum.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
 import ForumAttachmentsInput from '@/components/forum/ForumAttachmentsInput.vue'
+import FileDropOverlay from '@/components/core/FileDropOverlay.vue'
+import { filesFromClipboard, useFileDrop } from '@/composables/core/useFileDrop.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,6 +22,24 @@ const categoryId = ref(null)
 const title = ref('')
 const body = ref('')
 const attachments = ref([])
+
+/*
+ * Скриншот из буфера (Ctrl+V в тексте) и файлы, брошенные на форму, —
+ * во вложения темы. Обычный текст вставляется как раньше.
+ */
+const attachInput = ref(null)
+const uploadState=ref({uploading:false,errors:false})
+
+function onPaste(event) {
+  const files = filesFromClipboard(event)
+
+  if (!files.length) return
+
+  event.preventDefault()
+  attachInput.value?.addFiles(files)
+}
+
+const { dragging: dropActive, dropHandlers } = useFileDrop((files) => attachInput.value?.addFiles(files))
 
 const availableCategories = computed(() =>
     categories.value.filter((category) => category.can_post)
@@ -88,6 +108,7 @@ async function load() {
 }
 
 async function submit() {
+  if(sending.value||uploadState.value.uploading||uploadState.value.errors||attachInput.value?.uploading||attachInput.value?.hasErrors)return
   error.value = ''
 
   if (!ready.value) {
@@ -176,10 +197,6 @@ onMounted(load)
         <span>Вернуться к форуму</span>
       </RouterLink>
 
-      <div class="eyebrow">
-        <span class="eyebrow__line"></span>
-        COMMUNITY / NEW TOPIC
-      </div>
 
       <h1 class="page-title">
         Новая <span>тема</span>
@@ -254,7 +271,11 @@ onMounted(load)
         v-else
         class="editor"
         @submit.prevent="submit"
+        v-on="dropHandlers"
     >
+      <!-- Файлы тащат над формой: сброс — во вложения -->
+      <FileDropOverlay v-if="dropActive" hint="картинки, pdf, тексты и архивы до 10 МБ" />
+
       <!-- CATEGORY -->
       <section class="editor-section">
         <div class="section-heading">
@@ -383,7 +404,8 @@ onMounted(load)
               class="textarea"
               rows="12"
               maxlength="30000"
-              placeholder="Подробно опиши ситуацию, вопрос или свою идею..."
+              placeholder="Подробно опиши ситуацию, вопрос или свою идею... Скриншот можно вставить сюда через Ctrl+V"
+              @paste="onPaste"
           ></textarea>
 
           <div class="field-footer">
@@ -435,7 +457,10 @@ onMounted(load)
           </div>
 
           <ForumAttachmentsInput
+              ref="attachInput"
               v-model="attachments"
+              :disabled="sending"
+              @state-change="uploadState=$event"
           />
         </div>
       </section>
@@ -473,7 +498,7 @@ onMounted(load)
         <button
             class="publish-button"
             type="submit"
-            :disabled="sending"
+            :disabled="sending||uploadState.uploading||uploadState.errors"
         >
           <span class="publish-button__icon">
             <AppIcon
@@ -483,7 +508,6 @@ onMounted(load)
           </span>
 
           <span>
-            <small>APEX COMMUNITY</small>
             {{ sending ? 'Публикуем...' : 'Опубликовать тему' }}
           </span>
 

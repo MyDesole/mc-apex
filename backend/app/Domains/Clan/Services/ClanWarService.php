@@ -6,6 +6,7 @@ use App\Domains\Clan\Models\Clan;
 use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Clan\Models\ClanWar;
 use App\Domains\Clan\Models\ClanWarParticipant;
+use App\Domains\Clan\Notifications\ClanWarNotification;
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\AbortsWithMessage;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,8 @@ class ClanWarService
     private const WAR_RELATIONS = [
         'challenger:id,name,tag,power,banner_color,avatar',
         'opponent:id,name,tag,power,banner_color,avatar',
-        'participants.user:id,username,avatar,tier',
+        // minecraft_username — чтобы показать голову скина в составе
+        'participants.user:id,username,avatar,minecraft_username,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon',
         'participants.clan:id,name,tag,banner_color',
     ];
 
@@ -47,7 +49,7 @@ class ClanWarService
 
         $this->assertCanManage($myClan, $user);
 
-        return ClanWar::create([
+        $war = ClanWar::create([
             'challenger_clan_id' => $myClan->id,
             'opponent_clan_id' => $opponent->id,
             'created_by' => $user->id,
@@ -55,6 +57,72 @@ class ClanWarService
             'scheduled_at' => $data['scheduled_at'] ?? null,
             'notes' => $data['notes'] ?? null,
         ])->load(['challenger', 'opponent']);
+
+        // Лидер соперника узнаёт о вызове сразу, а не когда зайдёт во вкладку
+        $opponent->leader?->notify(new ClanWarNotification(
+            'clan_war_challenge',
+            "Клан [{$myClan->tag}] {$myClan->name} вызывает вас на клановую войну",
+            $war->id,
+            $data['notes'] ?? null,
+        ));
+
+        return $war;
+    }
+
+    /* ----------------------------- Призыв бойцов ----------------------------- */
+
+    /** Сколько участников можно позвать одним призывом. */
+    public const MAX_CALLED = 50;
+
+    /**
+     * Лидер или офицер зовёт конкретных участников своего клана на войну.
+     * Уже записавшимся и самому себе уведомление не шлём.
+     *
+     * @param  array<int, int>  $userIds
+     * @return int сколько уведомлений отправлено
+     */
+    public function callMembers(User $user, ClanWar $war, array $userIds, ?string $message = null): int
+    {
+        $myClan = $this->myClan($user);
+
+        $this->assertParticipatingClan($myClan, $war);
+        $this->assertCanManage($myClan, $user);
+
+        if (in_array($war->status, self::FINISHED_STATUSES, true)) {
+            $this->abortUnprocessable('Война уже завершена — звать некого.');
+        }
+
+        $joined = ClanWarParticipant::where('clan_war_id', $war->id)->pluck('user_id')->all();
+
+        $members = ClanMember::where('clan_id', $myClan->id)->whereIn('user_id', $userIds)->get();
+        ClanWarEligibility::annotate($members, (bool) $myClan->frozen_at);
+        $eligibleIds = $members->filter(fn ($m) => $m->war_eligibility['can_join'])->pluck('user_id');
+
+        // Только допущенные участники своего клана.
+        $recipients = User::query()->whereIn('id', $eligibleIds)
+            ->whereIn('id', array_slice(array_unique(array_map('intval', $userIds)), 0, self::MAX_CALLED))
+            ->whereIn('id', ClanMember::where('clan_id', $myClan->id)->select('user_id'))
+            ->whereNotIn('id', [...$joined, $user->id])
+            ->get();
+
+        if ($recipients->isEmpty()) {
+            $this->abortUnprocessable('Некого звать: нужны участники с тир-тестом и стажем в клане от 7 дней, которые ещё не записались.');
+        }
+
+        $war->loadMissing(['challenger:id,name,tag', 'opponent:id,name,tag']);
+        $enemy = $war->challenger_clan_id === $myClan->id ? $war->opponent : $war->challenger;
+        $when = $war->scheduled_at ? ' · ' . $war->scheduled_at->format('d.m H:i') : '';
+
+        foreach ($recipients as $recipient) {
+            $recipient->notify(new ClanWarNotification(
+                'clan_war_call',
+                "{$user->username} зовёт вас на КВ против [{$enemy?->tag}] {$enemy?->name}{$when}",
+                $war->id,
+                $message ? mb_substr($message, 0, 300) : null,
+            ));
+        }
+
+        return $recipients->count();
     }
 
     public function accept(User $user, ClanWar $war): ClanWar
@@ -130,8 +198,14 @@ class ClanWarService
             $challenger->recalculatePower();
             $opponent->recalculatePower();
 
+            // Победа даёт опыт: уровень клана мог вырасти
+            \App\Domains\Clan\Support\ClanLevel::sync($challenger->fresh());
+            \App\Domains\Clan\Support\ClanLevel::sync($opponent->fresh());
+
             AchievementService::check($challenger->leader);
             AchievementService::check($opponent->leader);
+
+            app(ClanWarPlayerStats::class)->syncWar($war);
         });
 
         return $war->fresh(self::WAR_RELATIONS);
@@ -159,11 +233,26 @@ class ClanWarService
             $this->abortUnprocessable('Вы уже участвуете.');
         }
 
-        ClanWarParticipant::create([
-            'clan_war_id' => $war->id,
-            'user_id' => $user->id,
-            'clan_id' => $myClan->id,
-        ]);
+        DB::transaction(function () use ($user, $war, $myClan) {
+            $lockedWar = ClanWar::query()->lockForUpdate()->findOrFail($war->id);
+            if (in_array($lockedWar->status, self::FINISHED_STATUSES, true)) {
+                $this->abortUnprocessable('Война уже завершена.');
+            }
+            $member = ClanMember::query()->where('clan_id', $myClan->id)
+                ->where('user_id', $user->id)->lockForUpdate()->first();
+            $eligibility = ClanWarEligibility::status($member);
+            if (!$eligibility['can_join']) {
+                $this->abortUnprocessable($eligibility['reason']);
+            }
+            if (ClanWarParticipant::where('clan_war_id', $war->id)->where('user_id', $user->id)->exists()) {
+                $this->abortUnprocessable('Вы уже участвуете.');
+            }
+            ClanWarParticipant::create([
+                'clan_war_id' => $war->id,
+                'user_id' => $user->id,
+                'clan_id' => $myClan->id,
+            ]);
+        });
     }
 
     /**
@@ -197,6 +286,7 @@ class ClanWarService
             'war' => $war,
             'my_clan_id' => $myClan->id,
             'is_participant' => $war->participants->contains('user_id', $user->id),
+            'war_eligibility' => ClanWarEligibility::status($user->clanMember),
         ];
     }
 

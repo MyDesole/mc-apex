@@ -69,6 +69,8 @@ class ClanRoleTest extends TestCase
             'category' => 'other',
         ]);
 
+        $clan->update(['power' => 135, 'wins' => 4, 'losses' => 2]);
+
         $response = $this->actingAs($leader)->getJson('/api/my-clan')->assertOk();
 
         $response->assertJsonPath('clan.id', $clan->id)
@@ -83,6 +85,9 @@ class ClanRoleTest extends TestCase
             ->assertJsonPath('my_permissions.kick', true)
             ->assertJsonPath('my_permissions.edit_clan', true)
             ->assertJsonPath('stats.members', 3)
+            ->assertJsonPath('stats.power', 135)
+            ->assertJsonPath('stats.wins', 4)
+            ->assertJsonPath('stats.losses', 2)
             ->assertJsonPath('stats.applications', 1)
             ->assertJsonPath('stats.wars_active', 0)
             ->assertJsonPath('stats.forum_topics', 1)

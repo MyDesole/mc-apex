@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/core/auth.js'
 import { clansApi } from '@/services/clan/clans.js'
 import { clanLink } from '@/utils/links.js'
 
 const router = useRouter()
+const auth=useAuthStore()
 
 const form = ref({
   name: '',
@@ -18,10 +20,7 @@ const loading = ref(false)
 const errors = ref({})
 const generalError = ref('')
 
-const previewLetter = computed(() => {
-  return form.value.tag?.charAt(0)?.toUpperCase() || 'C'
-})
-
+const balance=computed(()=>Number(auth.user?.apex_coins??0))
 async function submit() {
   loading.value = true
   errors.value = {}
@@ -36,6 +35,7 @@ async function submit() {
       is_open: form.value.is_open,
     })
 
+    await auth.fetchMe()
     router.push(clanLink(data.clan))
   } catch (e) {
     if (e.status === 422 && e.errors) {
@@ -48,152 +48,31 @@ async function submit() {
   }
 }
 
-const colorPresets = [
-  '#7c3aed', '#8b5cf6', '#06b6d4', '#22c55e',
-  '#f97316', '#ef4444', '#facc15', '#ec4899',
-]
+const colorPresets = ['#7c3aed', '#6479b9', '#4f8c9d', '#748776', '#ac8667', '#ac6f80']
 </script>
 
 <template>
-  <div class="clan-create-page">
-    <div class="page-head">
-      <h1>Создать клан</h1>
-      <p class="subtitle">
-        Собери команду, участвуй в войнах и поднимайся в топ
-      </p>
-    </div>
-
-    <form class="clan-form" @submit.prevent="submit">
-      <div v-if="generalError" class="error-banner">
-        {{ generalError }}
-      </div>
-
-      <!-- Превью -->
-      <div class="preview">
-        <div
-            class="preview-banner"
-            :style="{ background: form.banner_color }"
-        >
-          {{ previewLetter }}
+  <main class="clan-create">
+    <RouterLink to="/clans" class="clan-create__back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Кланы</RouterLink>
+    <h1>Создать клан</h1>
+    <form class="clan-create__form" @submit.prevent="submit">
+      <fieldset :disabled="loading">
+        <div class="clan-create__identity">
+          <label class="clan-create__field">Название<input v-model="form.name" required minlength="3" maxlength="32" autocomplete="off" placeholder="Название клана"/><small v-if="errors.name" class="clan-create__error">{{ errors.name[0] }}</small></label>
+          <label class="clan-create__field">Тег<input v-model="form.tag" required minlength="2" maxlength="8" autocomplete="off" placeholder="APX" @input="form.tag=form.tag.toUpperCase()"/><small>2–8 символов</small><small v-if="errors.tag" class="clan-create__error">{{ errors.tag[0] }}</small></label>
         </div>
-
-        <div class="preview-info">
-          <div class="preview-name">
-                        <span class="preview-tag">
-                            [{{ form.tag || 'TAG' }}]
-                        </span>
-            {{ form.name || 'Название клана' }}
-          </div>
-          <div class="preview-meta">
-            {{ form.is_open ? 'Открыт для вступления' : 'Только по заявке' }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Название -->
-      <label class="field">
-        <span>Название клана</span>
-        <input
-            v-model="form.name"
-            type="text"
-            placeholder="Apex Legends"
-            maxlength="32"
-        />
-        <small v-if="errors.name" class="field-error">
-          {{ errors.name[0] }}
-        </small>
-      </label>
-
-      <!-- Тег -->
-      <label class="field">
-        <span>Тег клана</span>
-        <input
-            v-model="form.tag"
-            type="text"
-            placeholder="APX"
-            maxlength="8"
-            class="tag-input"
-            @input="form.tag = form.tag.toUpperCase()"
-        />
-        <small class="hint">
-          2–8 символов. Будет отображаться как [{{ form.tag || 'TAG' }}]
-        </small>
-        <small v-if="errors.tag" class="field-error">
-          {{ errors.tag[0] }}
-        </small>
-      </label>
-
-      <!-- Описание -->
-      <label class="field">
-        <span>Описание</span>
-        <textarea
-            v-model="form.description"
-            rows="4"
-            maxlength="1000"
-            placeholder="Расскажи о своём клане, требованиях и целях..."
-        />
-        <small class="hint">
-          {{ form.description.length }} / 1000
-        </small>
-        <small v-if="errors.description" class="field-error">
-          {{ errors.description[0] }}
-        </small>
-      </label>
-
-      <!-- Цвет баннера -->
-      <div class="field">
-        <span>Цвет баннера</span>
-        <div class="color-row">
-          <button
-              v-for="color in colorPresets"
-              :key="color"
-              type="button"
-              class="color-swatch"
-              :class="{ active: form.banner_color === color }"
-              :style="{ background: color }"
-              @click="form.banner_color = color"
-          />
-          <input
-              v-model="form.banner_color"
-              type="color"
-              class="color-custom"
-          />
-        </div>
-        <small v-if="errors.banner_color" class="field-error">
-          {{ errors.banner_color[0] }}
-        </small>
-      </div>
-
-      <!-- Открытость -->
-      <label class="checkbox-field">
-        <input v-model="form.is_open" type="checkbox" />
-        <span>
-                    Открыт для вступления
-                    <small>— любой игрок сможет подать заявку</small>
-                </span>
-      </label>
-
-      <!-- Действия -->
-      <div class="form-actions">
-        <button
-            type="button"
-            class="btn-cancel"
-            @click="router.back()"
-        >
-          Отмена
-        </button>
-        <button
-            type="submit"
-            class="btn-submit"
-            :disabled="loading || !form.name || !form.tag"
-        >
-          {{ loading ? 'Создание...' : 'Создать клан' }}
-        </button>
-      </div>
+        <div v-if="form.name.trim()||form.tag.trim()" class="clan-create__preview" aria-label="Предпросмотр названия"><span :style="{color:form.banner_color}">[{{ form.tag.trim()||'TAG' }}]</span><strong>{{ form.name.trim()||'Название клана' }}</strong></div>
+        <label class="clan-create__field">Описание <span class="clan-create__optional">Необязательно</span><textarea v-model="form.description" rows="3" maxlength="1000" placeholder="О клане и его участниках"/></label>
+        <div class="clan-create__field"><span>Цвет клана</span><div class="clan-create__colors"><button v-for="color in colorPresets" :key="color" type="button" :style="{background:color}" :aria-label="color" :aria-pressed="form.banner_color===color" @click="form.banner_color=color"><svg v-if="form.banner_color===color" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8"/></svg></button><label class="clan-create__custom"><input v-model="form.banner_color" type="color" aria-label="Выбрать другой цвет"/><span>Другой</span></label></div></div>
+        <label class="clan-create__check"><input v-model="form.is_open" type="checkbox"/>Принимать заявки на вступление</label>
+      </fieldset>
+      <div v-if="generalError||Object.keys(errors).length" class="clan-create__error" role="alert">{{ generalError }}<div v-for="(messages,key) in errors" :key="key">{{ messages[0] }}</div></div>
+      <footer class="clan-create__footer"><span class="clan-create__price">20 000 <small>ApexCoin</small></span><button type="button" class="clan-create__cancel" :disabled="loading" @click="router.back()">Отмена</button><button type="submit" class="clan-create__submit" :disabled="loading||form.name.trim().length<3||form.tag.trim().length<2||balance<20000">{{ loading?'Создаём…':'Создать клан' }}</button></footer>
+      <p v-if="balance<20000" class="clan-create__error" role="status">Не хватает {{ (20000-balance).toLocaleString('ru-RU') }} ApexCoin.</p>
     </form>
-  </div>
+    <details class="clan-create__terms"><summary>Условия создания</summary><p>Стоимость создания — 20 000 ApexCoin с личного баланса. Если в клане неделю нет отметок, он замерзает. Разморозка стоит 10 000 ApexCoin.</p></details>
+  </main>
 </template>
-
 <style scoped>
-@import "@/views/clan/ClanCreateView.css";
+@import './ClanCreateView.css';
 </style>

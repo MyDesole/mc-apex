@@ -1,0 +1,17 @@
+Simulation:
+  immediate-setback-threshold: 3.5
+  max-advantage: 15.0
+  max-ceiling: 20.0
+  setback-violation-threshold: 45.0
+  setback-decay-multiplier: 0.90
+Knockback:
+  immediate-setback-threshold: 1.8
+  max-advantage: 8.0
+  max-ceiling: 12.0
+  setback-decay-multiplier: 0.90
+  setbackvl: 18.0
+TimerA:
+  drift: 175.0
+  setbackvl: 18.0
+GroundSpoof:
+  setbackvl: 28.0

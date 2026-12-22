@@ -2,29 +2,36 @@
 
 namespace App\Domains\Users\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
-use App\Domains\Users\Concerns\HasRoles;
 use App\Domains\Achievements\Models\Achievement;
+use App\Domains\Auth\Notifications\ResetPasswordNotification;
+use App\Domains\Auth\Notifications\VerifyEmailNotification;
+use App\Domains\Bridge\Models\BridgeRank;
 use App\Domains\Chat\Models\Conversation;
 use App\Domains\Chat\Models\Message;
+use App\Domains\Clan\Models\Clan;
 use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Friends\Models\Friendship;
 use App\Domains\Players\Models\PlayerAspectBedwars;
 use App\Domains\Players\Models\PlayerAspectPvp;
+use App\Domains\Players\Models\ProfileRecommendation;
 use App\Domains\Shop\Models\UserInventory;
 use App\Domains\Tiers\Models\TierTest;
+use App\Domains\Users\Concerns\HasRoles;
 use App\Domains\Wallet\Models\CoinTransaction;
-use App\Domains\Clan\Models\Clan;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     protected $fillable = [
         'username', 'email', 'email_verified_at', 'password', 'avatar', 'cover_path',
@@ -36,6 +43,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'favorite_modes', 'discord_tag',
         'profile_mode', 'bridge_rank_id', 'bridge_rank_by', 'bridge_rank_at',
         'minecraft_uuid', 'minecraft_username', 'minecraft_linked_at',
+        'skin_backdrop', 'card_theme', 'profile_layout',
+        'name_effect', 'profile_entrance', 'cursor_trail',
+        'profile_pet', 'chat_bubble', 'profile_title', 'name_icon',
         'apex_coins', 'apex_coins_spent', 'equipped_badges',
         'referral_code', 'referred_by',
         'is_verified', 'verified_reason', 'clan_joined_at',
@@ -44,9 +54,14 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'staff_since', 'staff_added_by',
 
         // UUID майнкрафта наружу не отдаём: страницам он не нужен
         'minecraft_uuid',
+        'discord_id', 'discord_username', 'discord_linked_at', 'discord_previous_id', 'discord_relink_at',
+
+        // Свой скин наружу — одной версией skin_version
+        'custom_skin_at', 'custom_skin_model',
     ];
 
     public function recalcTierFromAspects(): void
@@ -58,7 +73,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
         $this->tier_score = $best;
 
-        if (!in_array($this->tier, ['S', 'S+'], true)) {
+        if (! in_array($this->tier, ['S', 'S+'], true)) {
             $this->tier = match (true) {
                 $best >= 71 => 'A',
                 $best >= 56 => 'B',
@@ -71,26 +86,43 @@ class User extends Authenticatable implements MustVerifyEmail
         $this->save();
     }
 
-    public function conversations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function conversations(): BelongsToMany
     {
         return $this->belongsToMany(Conversation::class, 'conversation_participants')
             ->withPivot('last_read_at')
             ->withTimestamps();
     }
 
-    public function sentMessages(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function sentMessages(): HasMany
     {
         return $this->hasMany(Message::class, 'user_id');
     }
 
     public function sendPasswordResetNotification($token): void
     {
-        $this->notify(new \App\Domains\Auth\Notifications\ResetPasswordNotification($token));
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new \App\Domains\Auth\Notifications\VerifyEmailNotification());
+        $this->notify(new VerifyEmailNotification);
+    }
+
+    public function isStaffMember(): bool
+    {
+        return $this->staff_since !== null;
+    }
+
+    public function customStaffRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(StaffRole::class, 'staff_role_users', 'user_id', 'staff_role_id')
+            ->select(['staff_roles.id', 'staff_roles.name'])
+            ->orderBy('staff_roles.name')->orderBy('staff_roles.id');
+    }
+
+    public function staffAddedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'staff_added_by');
     }
 
     public function aspectPvp(): HasOne
@@ -118,20 +150,30 @@ class User extends Authenticatable implements MustVerifyEmail
         'socials' => 'array',
         'is_banned' => 'boolean',
         'banned_until' => 'datetime',
+        'staff_since' => 'datetime',
         'favorite_modes' => 'array',
         'bridge_rank_at' => 'datetime',
+        'bridge_primary' => 'boolean',
         'minecraft_linked_at' => 'datetime',
+        'discord_linked_at' => 'datetime',
+        'discord_relink_at' => 'datetime',
+        'custom_skin_at' => 'datetime',
         'featured_achievements' => 'array',
         'is_verified' => 'boolean',
         'apex_coins' => 'integer',
         'apex_coins_spent' => 'integer',
         'equipped_badges' => 'array',
+        // Конструктор профиля: блоки по порядку (см. ProfileBlocksService)
+        'profile_blocks' => 'array',
+        'profile_page' => 'array',
+        'donor_showcase' => 'array',
+        'pet_traits' => 'array',
+        'profile_pets' => 'array',
         'referred_by' => 'integer',
         'clan_joined_at' => 'datetime',
         'last_seen_at' => 'datetime',
 
     ];
-
 
     /**
      * Операции с ApexCoin.
@@ -156,15 +198,18 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->equipped_badges ?? [];
     }
+
     public function getCardBackgroundUrlAttribute(): ?string
     {
-        return $this->card_background ? asset('storage/' . $this->card_background) : null;
+        return $this->card_background ? asset('storage/'.$this->card_background) : null;
     }
     // Роли (isAdmin/isModerator/isTester/isMedia/isStaff/hasRole) — в трейте HasRoles
 
     public function isBanned(): bool
     {
-        if (!$this->is_banned) return false;
+        if (! $this->is_banned) {
+            return false;
+        }
 
         if ($this->banned_until && $this->banned_until->isPast()) {
             return false;
@@ -175,20 +220,22 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function getFeaturedAchievementsListAttribute()
     {
-        if (!$this->featured_achievements) return collect();
-        return \App\Domains\Achievements\Models\Achievement::whereIn('id', $this->featured_achievements)->get();
+        if (! $this->featured_achievements) {
+            return collect();
+        }
+
+        return Achievement::whereIn('id', $this->featured_achievements)->get();
     }
 
-
-    public function favoriteClan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function favoriteClan(): BelongsTo
     {
-        return $this->belongsTo(\App\Domains\Clan\Models\Clan::class, 'favorite_clan_id');
+        return $this->belongsTo(Clan::class, 'favorite_clan_id');
     }
 
-    public function featuredAchievements(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function featuredAchievements(): BelongsToMany
     {
         return $this->belongsToMany(
-            \App\Domains\Achievements\Models\Achievement::class,
+            Achievement::class,
             'user_featured_achievements',
             'user_id',
             'achievement_id'
@@ -200,7 +247,66 @@ class User extends Authenticatable implements MustVerifyEmail
         'card_background_url', 'days_on_platform',
         'featured_achievements_list',
         'friends_all',
+        'display_rank',
+        'tier_tested',
+        'skin_version',
     ];
+
+    /**
+     * Версия своего скина (время загрузки) или null, если его нет.
+     * Клиент добавляет её к адресу скина, чтобы браузер не держал старый.
+     */
+    public function getSkinVersionAttribute(): ?int
+    {
+        return $this->custom_skin_at?->getTimestamp();
+    }
+
+    /**
+     * Что показывать рядом с ником: звание бриджера, если игрок выбрал
+     * bridge-профиль и звание выдано, иначе тир. У PvP-профиля звания нет.
+     * Звания берутся из кэша, чтобы списки игроков не делали лишних запросов.
+     *
+     * @return array{type: string, label: ?string, color: ?string}
+     */
+    public function getDisplayRankAttribute(): array
+    {
+        $attributes = $this->getAttributes();
+
+        if (($attributes['profile_mode'] ?? null) === 'bridge' && ! empty($attributes['bridge_rank_id'])) {
+            $rank = BridgeRank::cachedById((int) $attributes['bridge_rank_id']);
+
+            if ($rank) {
+                return ['type' => 'bridge', 'label' => $rank['label'], 'color' => $rank['color']];
+            }
+        }
+
+        return ['type' => 'tier', 'label' => $this->publicTier(), 'color' => null];
+    }
+
+    /**
+     * Прошёл ли игрок тир-тест. Новичку в базе стоит E по умолчанию, но
+     * показывать её как настоящий тир нельзя: до первого теста — «Без тира».
+     * S и S+ выдаёт персонал вручную, они настоящие и без очков.
+     */
+    public function hasTier(): bool
+    {
+        $attributes = $this->getAttributes();
+
+        return (float) ($attributes['tier_score'] ?? 0) > 0
+            || in_array($attributes['tier'] ?? null, ['S', 'S+'], true);
+    }
+
+    /** Тир для чужих глаз: null, пока игрок не проходил тест. */
+    public function publicTier(): ?string
+    {
+        return $this->hasTier() ? ($this->getAttributes()['tier'] ?? null) : null;
+    }
+
+    public function getTierTestedAttribute(): bool
+    {
+        return $this->hasTier();
+    }
+
     public function getAspectsAttribute()
     {
         return [
@@ -209,20 +315,20 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    public function recommendationsReceived(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function recommendationsReceived(): HasMany
     {
-        return $this->hasMany(\App\Domains\Players\Models\ProfileRecommendation::class, 'target_id')
+        return $this->hasMany(ProfileRecommendation::class, 'target_id')
             ->where('is_hidden', false)
             ->latest();
     }
 
-    public function recommendationsWritten(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function recommendationsWritten(): HasMany
     {
-        return $this->hasMany(\App\Domains\Players\Models\ProfileRecommendation::class, 'author_id')
+        return $this->hasMany(ProfileRecommendation::class, 'author_id')
             ->latest();
     }
 
-    public function getFriendsAllAttribute(): \Illuminate\Support\Collection
+    public function getFriendsAllAttribute(): Collection
     {
         $direct = $this->relationLoaded('friendsList')
             ? $this->getRelation('friendsList')
@@ -240,28 +346,37 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function getClanTagAttribute(): ?string
     {
-        if (!$this->relationLoaded('clanMember')) return null;
-        return $this->clanMember?->clan?->tag;
+        if (! $this->relationLoaded('clanMember')) {
+            return null;
+        }
+
+        return $this->clanMember?->clan?->frozen_at ? null : $this->clanMember?->clan?->tag;
     }
 
     public function getDaysOnPlatformAttribute(): int
     {
-        if (!$this->created_at) return 0;
+        if (! $this->created_at) {
+            return 0;
+        }
 
         return (int) $this->created_at->diffInDays(now());
     }
 
     public function getClanColorAttribute(): ?string
     {
-        if (!$this->relationLoaded('clanMember')) return null;
-        return $this->clanMember?->clan?->banner_color;
+        if (! $this->relationLoaded('clanMember')) {
+            return null;
+        }
+
+        return $this->clanMember?->clan?->frozen_at ? null : $this->clanMember?->clan?->banner_color;
     }
 
     public function getAvatarUrlAttribute(): ?string
     {
-        return $this->avatar ? asset('storage/' . $this->avatar) : null;
+        return $this->avatar ? asset('storage/'.$this->avatar) : null;
     }
-    public function achievements(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+
+    public function achievements(): BelongsToMany
     {
         return $this->belongsToMany(Achievement::class, 'user_achievements')
             ->withPivot('earned_at')
@@ -277,13 +392,11 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return (int) $this->achievements()->sum('points');
     }
+
     public function getCoverUrlAttribute(): ?string
     {
-        return $this->cover_path ? asset('storage/' . $this->cover_path) : null;
+        return $this->cover_path ? asset('storage/'.$this->cover_path) : null;
     }
-
-
-
 
     public function tierTests(): HasMany
     {
@@ -296,7 +409,19 @@ class User extends Authenticatable implements MustVerifyEmail
             ->where('status', 'accepted');
     }
 
-    public function friendsList(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    /** Кого игрок пригласил по своей реферальной ссылке. */
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(self::class, 'referred_by');
+    }
+
+    /** Кто пригласил игрока. */
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'referred_by');
+    }
+
+    public function friendsList(): BelongsToMany
     {
         return $this->belongsToMany(
             User::class,
@@ -308,7 +433,7 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withPivot('status', 'created_at');
     }
 
-    public function friendsOf(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function friendsOf(): BelongsToMany
     {
         return $this->belongsToMany(
             User::class,
@@ -327,12 +452,12 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** Звание бриджера: выдаёт бридж-тестер вручную. */
-    public function bridgeRank(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function bridgeRank(): BelongsTo
     {
-        return $this->belongsTo(\App\Domains\Bridge\Models\BridgeRank::class, 'bridge_rank_id');
+        return $this->belongsTo(BridgeRank::class, 'bridge_rank_id');
     }
 
-    public function clanMember(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function clanMember(): HasOne
     {
         return $this->hasOne(ClanMember::class);
     }

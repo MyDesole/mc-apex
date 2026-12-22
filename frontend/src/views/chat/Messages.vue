@@ -1,23 +1,47 @@
 <script setup>
 import { confirm as confirmDialog } from '@/utils/dialog.js'
-import { computed, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch, nextTick } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { chatApi } from '@/services/chat/chat.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { useRealtimeMessages } from '@/composables/chat/useRealtimeMessages.js'
 import UserName from '@/components/players/UserName.vue'
 import ChatAttachmentsInput from '@/components/chat/ChatAttachmentsInput.vue'
+import ChatSticker from '@/components/chat/ChatSticker.vue'
+import { STICKER_PACKS, parseSticker, stickerToken } from '@/data/shop/stickers.js'
+import { shopApi } from '@/services/shop/shop.js'
 import { userLink } from '@/utils/links.js'
 import { usePresence } from '@/composables/chat/presence.js'
 import { useMessagePolling } from '@/composables/chat/useMessagePolling.js'
+import { mergeMessages } from '@/utils/chatMessages.js'
+import { dayLabel, startsNewDay } from '@/utils/chatDates.js'
+import { openReport } from '@/composables/core/useReport.js'
+import ChatLinkCard from '@/components/chat/ChatLinkCard.vue'
+import LinkifiedText from '@/components/core/LinkifiedText.vue'
+import ChatVoicePlayer from '@/components/chat/ChatVoicePlayer.vue'
+import ChatVoiceRecorder from '@/components/chat/ChatVoiceRecorder.vue'
+const ChatGiftPanel = defineAsyncComponent(() => import('@/components/chat/ChatGiftPanel.vue'))
+const ChatGroupModal = defineAsyncComponent(() => import('@/components/chat/ChatGroupModal.vue'))
+import PixelSprite from '@/components/shop/PixelSprite.vue'
+const ImageLightbox = defineAsyncComponent(() => import('@/components/core/ImageLightbox.vue'))
+import { filesFromClipboard, useFileDrop } from '@/composables/core/useFileDrop.js'
+import { previewText, bodyWithoutCards, canEdit, withMine, conversationTime, readDrafts, writeDraft } from '@/utils/chatPreview.js'
+
+const ChatMediaPanel = defineAsyncComponent(() => import('@/components/chat/ChatMediaPanel.vue'))
+const mediaOpen = ref(false)
+const contextMode = ref(false)
+const hasMoreAfter = ref(false)
+const loadingNewer = ref(false)
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const { latestMessage, latestRead, typingUsers } = useRealtimeMessages()
+const { latestMessage, latestRead, latestChange, typingUsers, chatUnread, setChatUnread } = useRealtimeMessages()
 /* Присутствие подключается ниже: нужен activeConversation */
 
+
+import { bridgeRankOf, rankColor, rankLabel } from '@/utils/playerStyling.js'
 
 const tierColors = {
   'S+': '#fbbf24',
@@ -66,6 +90,23 @@ const {
 useMessagePolling(
     computed(() => activeConversation.value?.id ?? null),
     messages,
+    {
+      /*
+       * Опрос приносил сообщения, но не помечал их прочитанными: при
+       * мёртвом сокете у собеседника не вставала галочка, а у себя висел
+       * счётчик непрочитанных.
+       */
+      enabled: () => !loadingChat.value && !contextMode.value,
+      onNew(added) {
+        for (const message of added) bumpConversation(message.conversation_id, message)
+        const fromOthers = added.filter((m) => m.user?.id !== auth.user?.id)
+
+        if (!fromOthers.length) return
+
+        noteArrivals(fromOthers.length)
+        markActiveRead()
+      },
+    },
 )
 
 /*
@@ -113,9 +154,11 @@ const otherParticipantsCount = computed(() => {
   return Math.max(0, (activeConversation.value.users || []).length - 1)
 })
 
+const isGroup = computed(() => activeConversation.value?.type === 'group')
+
 const directPartner = computed(() => {
   if (!activeConversation.value) return null
-  if (activeConversation.value.type === 'clan_message') return null
+  if (activeConversation.value.type !== 'direct') return null
 
   return (
       (activeConversation.value.users || []).find(
@@ -145,7 +188,7 @@ const directPartnerOnline = computed(() => {
 
 /** Онлайн ли кто-то из участников диалога в списке. */
 function conversationOnline(conversation) {
-  if (conversation.type === 'clan_message') return false
+  if (conversation.type !== 'direct') return false
 
   return (conversation.users || [])
       .filter((u) => u.id !== auth.user?.id)
@@ -201,32 +244,284 @@ const hiddenCount = computed(() =>
     Math.max(0, messages.value.length - visibleMessages.value.length),
 )
 
+/** Первое непрочитанное при открытии: перед ним — «Новые сообщения». */
+const firstUnreadId = ref(null)
+
+/** Сколько новых пришло, пока лента прокручена вверх. */
+const newBelow = ref(0)
+
+/** Лента у нижнего края: новое сообщение можно показать прокруткой. */
+const atBottom = ref(true)
+
+function isNearBottom() {
+  const el = messagesEl.value
+
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 150
+}
+
+/*
+ * Якорь прокрутки: что держать на экране, пока игрок сам не листает.
+ *   'bottom' — последние сообщения;
+ *   'unread' — разделитель «Новые сообщения»;
+ *   null     — игрок листает сам, ленту не трогаем.
+ *
+ * Раньше при открытии диалога плавная прокрутка шла с самого верха,
+ * по пути включала догрузку старых сообщений, и та возвращала ленту
+ * наверх. А картинки, карточки и аватарки, догружаясь, сдвигали низ.
+ * Теперь лента ставится сразу и держит якорь после каждой догрузки.
+ */
+let anchor = null
+
+/** Поставить ленту по якорю — без анимации и без прокрутки самой страницы. */
+function applyAnchor() {
+  const el = messagesEl.value
+
+  if (!el || !anchor) return
+
+  const bottom = el.scrollHeight - el.clientHeight
+
+  if (anchor === 'unread') {
+    const divider = el.querySelector('.msg-unread')
+
+    if (divider) {
+      // Непрочитанные влезают целиком — просто низ; иначе разделитель сверху
+      el.scrollTop = Math.min(bottom, Math.max(0, divider.offsetTop - 12))
+      return
+    }
+  }
+
+  el.scrollTop = bottom
+}
+
+/** Игрок сам взялся за прокрутку — якорь отпускаем. */
+function releaseAnchor() {
+  anchor = null
+}
+
+/** Листание клавиатурой — тоже рука игрока. */
+function onFeedKey(event) {
+  if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(event.key)) releaseAnchor()
+}
+
+/** Что-то в ленте догрузилось (картинка, аватар) — высота могла измениться. */
+function onMediaLoaded() {
+  if (anchor) applyAnchor()
+}
+
+let feedObserver = null
+
+/*
+ * Размер самой ленты меняется: открылась клавиатура, панель ответа или
+ * вложений. Держим якорь и тогда.
+ */
+watch(messagesEl, (el, old) => {
+  if (old) feedObserver?.unobserve(old)
+
+  if (!el || typeof ResizeObserver === 'undefined') return
+
+  feedObserver ??= new ResizeObserver(() => onMediaLoaded())
+  feedObserver.observe(el)
+})
+
+/** Новые сообщения пришли: если лента не внизу, растёт счётчик на кнопке. */
+function noteArrivals(count) {
+  if (!isNearBottom()) newBelow.value += count
+}
+
+function jumpToBottom() {
+  if (contextMode.value) return openConversation(activeConversation.value.id)
+  newBelow.value = 0
+  scrollToBottom(true)
+}
+
+/*
+ * Прочтение открытого диалога. Только когда вкладку видно: раньше
+ * сообщение в фоновой вкладке сразу получало галочку «прочитано».
+ * Отложенное прочтение срабатывает при возврате на вкладку.
+ */
+let markTimer = null
+let readPending = false
+
+function markActiveRead() {
+  const id = activeConversation.value?.id
+
+  if (!id || loadingChat.value || contextMode.value) return
+
+  if (document.visibilityState !== 'visible') {
+    readPending = true
+
+    return
+  }
+
+  readPending = false
+  clearTimeout(markTimer)
+
+  markTimer = setTimeout(async () => {
+    try {
+      const data = await chatApi.markConversationRead(id)
+
+      setChatUnread(data.unread_count)
+    } catch {
+      // прочитаем при следующем сообщении
+    }
+  }, 250)
+}
+
+function onVisibility() {
+  if (document.visibilityState === 'visible' && readPending) markActiveRead()
+}
+
+// ============================================
+// ЧЕРНОВИКИ
+// ============================================
+
+/*
+ * Недописанное сообщение запоминается для каждого диалога. Раньше текст
+ * оставался в поле при переходе в другой диалог — и легко уходил не тому.
+ */
+const drafts = ref(readDrafts())
+
+/** Какому диалогу принадлежит текст в поле. */
+let draftOwner = null
+let draftTimer = null
+const attachmentDrafts = new Map()
+
+function saveDraftNow() {
+  clearTimeout(draftTimer)
+
+  if (draftOwner) drafts.value = writeDraft(drafts.value, draftOwner, body.value)
+}
+
+function switchDraft(id) {
+  saveDraftNow()
+  if (draftOwner) attachmentDrafts.set(draftOwner, [...pendingAttachments.value])
+  draftOwner = id
+  pendingAttachments.value = id ? (attachmentDrafts.get(id) ?? []) : []
+  body.value = id ? (drafts.value[id] ?? '') : ''
+  nextTick(autoGrow)
+}
+
+function draftOf(conversation) {
+  return conversation.id !== activeConversation.value?.id ? drafts.value[conversation.id] : null
+}
+
+// ============================================
+// ПОДЕЛИТЬСЯ
+// ============================================
+
+/**
+ * Ссылка, которой делятся со страницы игрока, клана или лота: приходит
+ * в адресе (?share=), подставляется в поле выбранного диалога.
+ */
+const shareText = ref('')
+
+function takeShare() {
+  const value = String(route.query.share || '').trim()
+
+  if (!value) return
+
+  shareText.value = value.startsWith('/') ? `${window.location.origin}${value}` : value
+
+  const { share: _drop, ...rest } = route.query
+
+  router.replace({ query: rest })
+}
+
+function applyShare() {
+  if (!shareText.value) return
+
+  body.value = body.value.trim() ? `${body.value.trim()} ${shareText.value}` : shareText.value
+  shareText.value = ''
+
+  nextTick(() => {
+    autoGrow()
+    inputEl.value?.focus()
+  })
+}
+
 // ============================================
 // ВЛОЖЕНИЯ
 // ============================================
 
 const pendingAttachments = ref([])
-const previewImage = ref(null)
+const composerExtras = ref(false)
+
+// Выбор файлов: кнопка-скрепка в поле ввода открывает его
+const attachInput = ref(null)
+
+/**
+ * Ctrl+V с картинкой или файлом в буфере — вложение, а не текст.
+ * Обычный текст вставляется как раньше: событие тогда не трогаем.
+ */
+function onPaste(event) {
+  const files = filesFromClipboard(event)
+
+  if (!files.length || !activeConversation.value) return
+
+  event.preventDefault()
+  attachInput.value?.addFiles(files)
+}
+
+// Файлы, брошенные на окно диалога, — тоже во вложения
+const { dragging: dropActive, dropHandlers } = useFileDrop(
+    (files) => attachInput.value?.addFiles(files),
+    { enabled: () => Boolean(activeConversation.value) },
+)
+
+/** Просмотр картинок сообщения: { images, start } или null. */
+const lightbox = ref(null)
+
+function openImage(message, file) {
+  const images = (message.attachments || []).filter((a) => a.is_image && !a.is_voice)
+
+  lightbox.value = { images, start: Math.max(0, images.findIndex((a) => a.id === file.id)) }
+}
 
 // ============================================
 // ЗАГРУЗКА ДИАЛОГОВ
 // ============================================
 
-async function loadConversations() {
-  loadingList.value = true
+let listInFlight = false
+
+async function loadConversations(silent = false) {
+  if (listInFlight) return
+  listInFlight = true
+  if (!silent) loadingList.value = true
 
   try {
     const data = await chatApi.conversations()
     conversations.value = data.conversations ?? []
   } catch (e) {
-    error.value = e.message || 'Не удалось загрузить диалоги'
+    if (!silent) error.value = e.message || 'Не удалось загрузить диалоги'
   } finally {
+    listInFlight = false
     loadingList.value = false
   }
 }
 
+/*
+ * Без сокета список диалогов не узнавал о новых сообщениях до перезагрузки
+ * страницы. Пока соединения нет, сверяемся с сервером раз в 20 секунд.
+ */
+let listTimer = null
+
+function refreshListIfOffline() {
+  const alive = window.Echo?.connector?.pusher?.connection?.state === 'connected'
+
+  if (!alive && document.visibilityState === 'visible') loadConversations(true)
+}
+
+/** Номер последнего открытия: ответ на прошлое открытие не должен затереть новое. */
+let openRequest = 0
+
 async function openConversation(id) {
+  const request = ++openRequest
+  if (searchOpen.value && searchMode.value === 'messages') closeSearch()
+
   loadingChat.value = true
+  contextMode.value = false
+  hasMoreAfter.value = false
+  mediaOpen.value = false
   error.value = ''
 
   // Прочтения другого диалога не должны влиять на этот
@@ -234,11 +529,44 @@ async function openConversation(id) {
 
   lastReadAt.value = restReads
 
+  if (draftOwner !== id) switchDraft(id)
+  clearTimeout(markTimer)
+  activeConversation.value = conversations.value.find(c => c.id === id) ?? { id, type: 'direct', users: [] }
+  messages.value = []
+  firstUnreadId.value = null
+  loadingOlder.value = false
+
+  showGift.value = false
+  composerExtras.value = false
+  stickerPanel.value = false
+  editingId.value = null
+  lastTypingSentAt = 0
+  newBelow.value = 0
+  // Пока диалог грузится и ставится, догрузка старых не нужна
+  anchor = 'bottom'
+
   try {
-    const data = await chatApi.show(id, { limit: 40 })
+    const data = await chatApi.show(id, { limit: 40, markRead: document.visibilityState === 'visible' })
+
+    // Игрок успел открыть другой диалог — этот ответ устарел
+    if (request !== openRequest) return
 
     activeConversation.value = data.conversation
     messages.value = data.messages ?? []
+    firstUnreadId.value = data.first_unread_id ?? null
+    if (document.visibilityState !== 'visible') readPending = true
+
+    /*
+     * Ленту показываем сразу, до прокрутки. Раньше индикатор загрузки
+     * снимался только в finally — уже после неё: прокручивать было
+     * нечего, и диалог открывался на самом верху.
+     */
+    loadingChat.value = false
+
+    // Открытие помечает диалог прочитанным — сверяем счётчик в шапке
+    chatApi.unreadCount().then((r) => setChatUnread(r.unread_count)).catch(() => {})
+
+    applyShare()
 
     oldestId.value =
         data.oldest_id ??
@@ -261,11 +589,24 @@ async function openConversation(id) {
       })
     }
 
-    await scrollToBottom()
+    /*
+     * Есть непрочитанные — открываемся на разделителе (если они не
+     * влезают на экран целиком), иначе — на последних сообщениях.
+     */
+    anchor = firstUnreadId.value && messages.value.some((m) => m.id === firstUnreadId.value)
+        ? 'unread'
+        : 'bottom'
+
+    await nextTick()
+    applyAnchor()
+    requestAnimationFrame(applyAnchor)
   } catch (e) {
-    error.value = e.message || 'Не удалось открыть диалог'
+    if (request === openRequest) {
+      error.value = e.message || 'Не удалось открыть диалог'
+      activeConversation.value = null
+    }
   } finally {
-    loadingChat.value = false
+    if (request === openRequest) loadingChat.value = false
   }
 }
 
@@ -288,17 +629,24 @@ async function loadOlder() {
   const heightBefore = el?.scrollHeight ?? 0
   const topBefore = el?.scrollTop ?? 0
 
+  const conversationId = activeConversation.value.id
+  const request = openRequest
+
   try {
-    const data = await chatApi.show(activeConversation.value.id, {
+    const data = await chatApi.show(conversationId, {
       beforeId: oldestId.value,
       limit: 40,
       markRead: false,
+      messagesOnly: true,
     })
+
+    // Пока грузили историю, открыли другой диалог
+    if (request !== openRequest || activeConversation.value?.id !== conversationId) return
 
     const older = data.messages ?? []
 
     if (older.length) {
-      messages.value = [...older, ...messages.value]
+      messages.value = mergeMessages(messages.value, older).list
       oldestId.value =
           data.oldest_id ??
           older[0]?.id ??
@@ -309,8 +657,10 @@ async function loadOlder() {
 
     hasMoreHistory.value = Boolean(data.has_more)
   } catch (e) {
+    if (request !== openRequest) return
     error.value = e.message || 'Не удалось загрузить историю'
   } finally {
+    if (request !== openRequest) return
     loadingOlder.value = false
 
     await nextTick()
@@ -326,6 +676,16 @@ async function loadOlder() {
 function onMessagesScroll() {
   const el = messagesEl.value
   if (!el) return
+
+  atBottom.value = isNearBottom()
+
+  if (atBottom.value) newBelow.value = 0
+
+  // Пока лента держит якорь, верх не значит «хочу старые сообщения»
+  if (anchor) return
+
+  // Игрок сам долистал до низа — дальше новые сообщения держат низ
+  if (atBottom.value && el.scrollHeight - el.scrollTop - el.clientHeight < 4) anchor = 'bottom'
 
   if (
       renderLimit.value < messages.value.length &&
@@ -347,6 +707,11 @@ function onMessagesScroll() {
 // ============================================
 
 async function sendMessage() {
+  if (editingId.value) return saveEdit()
+  if (sending.value || loadingChat.value || attachInput.value?.uploading) return
+
+  const conversationId = activeConversation.value?.id
+  const request = openRequest
   const text = body.value.trim()
   const attachmentIds = pendingAttachments.value.map(a => a.id)
 
@@ -361,6 +726,7 @@ async function sendMessage() {
   const attachmentsBackup = [...pendingAttachments.value]
 
   body.value = ''
+  saveDraftNow()
   replyTo.value = null
   pendingAttachments.value = []
   sending.value = true
@@ -370,39 +736,217 @@ async function sendMessage() {
 
   try {
     const data = await chatApi.send(
-        activeConversation.value.id,
+        conversationId,
         text,
         replyId,
         attachmentIds,
     )
 
-    messages.value.push(data.message)
-    renderLimit.value = RENDER_WINDOW
-
-    const idx = conversations.value.findIndex(
-        c => c.id === activeConversation.value.id,
-    )
-
-    if (idx !== -1) {
-      conversations.value[idx].last_message = data.message
-      conversations.value[idx].last_message_at =
-          data.message.created_at
-
-      const [conversation] =
-          conversations.value.splice(idx, 1)
-
-      conversations.value.unshift(conversation)
-    }
-
-    await scrollToBottom(true)
+    await pushOwnMessage(data.message, conversationId)
   } catch (e) {
     error.value = e.message || 'Не удалось отправить'
 
-    body.value = text
-    pendingAttachments.value = attachmentsBackup
-    replyTo.value = replyId
-        ? messages.value.find(m => m.id === replyId)
-        : null
+    const currentText = draftOwner === conversationId ? body.value : (drafts.value[conversationId] ?? '')
+    const restored = [text, currentText].filter(Boolean).join('\n')
+    drafts.value = writeDraft(drafts.value, conversationId, restored)
+    if (draftOwner === conversationId) {
+      body.value = restored
+      pendingAttachments.value = [...attachmentsBackup, ...pendingAttachments.value]
+      if (request === openRequest && !replyTo.value) {
+        replyTo.value = replyId ? messages.value.find(m => m.id === replyId) : null
+      }
+      nextTick(autoGrow)
+    } else {
+      attachmentDrafts.set(conversationId, [...attachmentsBackup, ...(attachmentDrafts.get(conversationId) ?? [])])
+      error.value = 'Сообщение не отправлено. Черновик сохранён в исходном диалоге.'
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+/**
+ * Своё сообщение в ленту и наверх списка диалогов.
+ *
+ * Общая точка для текста, стикера, голосового и подарка: опрос мог уже
+ * принести это сообщение, поэтому только через слияние.
+ */
+async function pushOwnMessage(message, conversationId = message?.conversation_id ?? activeConversation.value?.id) {
+  if (conversationId === activeConversation.value?.id && contextMode.value) await openConversation(conversationId)
+  if (conversationId === activeConversation.value?.id) {
+    messages.value = mergeMessages(messages.value, message).list
+    renderLimit.value = RENDER_WINDOW
+    // Своё сообщение — всё выше уже прочитано
+    firstUnreadId.value = null
+  }
+
+  bumpConversation(conversationId, message)
+
+  if (conversationId === activeConversation.value?.id) await scrollToBottom(true)
+}
+
+/** Диалог с новым сообщением — наверх списка, с новым превью. */
+function bumpConversation(conversationId, message) {
+  const idx = conversations.value.findIndex((c) => c.id === conversationId)
+
+  if (idx === -1) return false
+
+  const [conversation] = conversations.value.splice(idx, 1)
+
+  conversation.last_message = message
+  conversation.last_message_at = message.created_at
+  conversations.value.unshift(conversation)
+
+  return true
+}
+
+// ============================================
+// ГОЛОСОВЫЕ
+// ============================================
+
+const voiceRecording = ref(false)
+const voiceSending = ref(false)
+
+async function sendVoice({ blob, duration }) {
+  const conversationId = activeConversation.value?.id
+
+  if (!conversationId) return
+
+  voiceSending.value = true
+  error.value = ''
+
+  const replyId = replyTo.value?.id ?? null
+
+  try {
+    const uploaded = await chatApi.uploadVoice(blob, duration)
+    const data = await chatApi.send(conversationId, '', replyId, [uploaded.attachment.id])
+
+    if (activeConversation.value?.id === conversationId) replyTo.value = null
+    await pushOwnMessage(data.message, conversationId)
+  } catch (e) {
+    error.value = e.message || 'Не удалось отправить голосовое'
+  } finally {
+    voiceSending.value = false
+  }
+}
+
+// ============================================
+// ПОДАРОК
+// ============================================
+
+const showGift = ref(false)
+
+async function onGiftSent(data) {
+  showGift.value = false
+
+  // Баланс в шапке — сразу, как после покупки в магазине
+  if (auth.user && data.balance !== undefined) auth.user.apex_coins = data.balance
+
+  await pushOwnMessage(data.message)
+}
+
+// ============================================
+// БЕСЕДЫ
+// ============================================
+
+/** null — закрыто, 'create' — новая беседа, 'manage' — открытая. */
+const groupModal = ref(null)
+
+async function onGroupCreated(conversation) {
+  groupModal.value = null
+
+  await loadConversations()
+  router.push(`/messages/${conversation.id}`)
+}
+
+function onGroupUpdated(data) {
+  if (data.conversation) applyConversation(data.conversation)
+
+  if (data.message) pushOwnMessage(data.message, data.conversation?.id)
+}
+
+function onGroupLeft(id) {
+  groupModal.value = null
+  dropConversation(id)
+}
+
+/** Новые данные диалога: в открытый и в список. */
+function applyConversation(conversation) {
+  if (activeConversation.value?.id === conversation.id) {
+    activeConversation.value = { ...activeConversation.value, ...conversation }
+  }
+
+  const idx = conversations.value.findIndex((c) => c.id === conversation.id)
+
+  if (idx !== -1) {
+    conversations.value[idx] = { ...conversations.value[idx], ...conversation }
+  }
+}
+
+/** Диалога у меня больше нет: вышел из беседы или исключили. */
+function dropConversation(id) {
+  conversations.value = conversations.value.filter((c) => c.id !== id)
+  drafts.value = writeDraft(drafts.value, id, '')
+
+  if (activeConversation.value?.id === id) {
+    draftOwner = null
+    closeChat()
+  }
+}
+
+/** Название диалога для списка и шапки. */
+function conversationTitle(conversation) {
+  if (conversation.type === 'group') return conversation.title || 'Беседа'
+  if (conversation.type === 'clan_message') return conversation.clan?.name || 'Клан'
+
+  return (conversation.users || []).find((u) => u.id !== auth.user?.id)?.username || 'Диалог'
+}
+
+// ============================================
+// СТИКЕРЫ
+// ============================================
+
+const stickerPanel = ref(false)
+const stickerPacks = ref([])
+const stickersLoading = ref(false)
+let stickersLoaded = false
+
+async function toggleStickers() {
+  stickerPanel.value = !stickerPanel.value
+
+  if (!stickerPanel.value || stickersLoaded) return
+
+  stickersLoading.value = true
+  try {
+    stickerPacks.value = (await shopApi.stickers()).packs ?? []
+    stickersLoaded = true
+  } catch {
+    stickerPacks.value = []
+  } finally {
+    stickersLoading.value = false
+  }
+}
+
+/** Стикер уходит обычным сообщением-меткой; сервер проверит, что набор есть. */
+async function sendSticker(pack, id) {
+  const conversationId = activeConversation.value?.id
+
+  if (!conversationId || sending.value) return
+
+  stickerPanel.value = false
+  sending.value = true
+
+  /*
+   * Стикер уходит отдельно и не трогает поле ввода. Раньше он подменял
+   * собой набранный текст, и недописанное сообщение терялось.
+   */
+  try {
+    const data = await chatApi.send(conversationId, stickerToken(pack, id), replyTo.value?.id ?? null, [])
+
+    if (activeConversation.value?.id === conversationId) replyTo.value = null
+    await pushOwnMessage(data.message, conversationId)
+  } catch (e) {
+    error.value = e.message || 'Не удалось отправить стикер'
   } finally {
     sending.value = false
   }
@@ -414,39 +958,41 @@ async function sendMessage() {
 
 const editingId = ref(null)
 const editingBody = ref('')
+const savingEdit = ref(false)
+const composerText = computed({
+  get: () => editingId.value ? editingBody.value : body.value,
+  set: value => { if (editingId.value) editingBody.value = value; else body.value = value },
+})
 
 function startEdit(message) {
+  if (!canEdit(message, auth.user?.id) || savingEdit.value) return
+  saveDraftNow()
+  clearReply()
+  composerExtras.value = false
   editingId.value = message.id
   editingBody.value = message.body || ''
+  nextTick(() => { autoGrow(); inputEl.value?.focus() })
 }
 
 function cancelEdit() {
   editingId.value = null
   editingBody.value = ''
+  nextTick(autoGrow)
 }
 
-async function saveEdit(message) {
+async function saveEdit() {
+  const id = editingId.value
+  const conversationId = activeConversation.value?.id
+  if (!id || savingEdit.value || !editingBody.value.trim()) return
+  savingEdit.value = true
   try {
-    const data = await chatApi.updateMessage(
-        message.id,
-        editingBody.value,
-    )
-
-    const idx = messages.value.findIndex(
-        m => m.id === message.id,
-    )
-
-    if (idx !== -1) {
-      messages.value[idx] = {
-        ...messages.value[idx],
-        ...data.message,
-      }
-    }
-
-    cancelEdit()
+    const data = await chatApi.updateMessage(id, editingBody.value.trim())
+    replaceMessage(data.message)
+    if (editingId.value === id && activeConversation.value?.id === conversationId) cancelEdit()
   } catch (e) {
-    error.value =
-        e.message || 'Не удалось сохранить изменения'
+    error.value = e.message || 'Не удалось сохранить изменения'
+  } finally {
+    savingEdit.value = false
   }
 }
 
@@ -456,12 +1002,58 @@ async function removeMessage(message) {
   try {
     await chatApi.deleteMessage(message.id)
 
-    messages.value = messages.value.filter(
-        m => m.id !== message.id,
-    )
+    forgetMessage(message.conversation_id, message.id)
   } catch (e) {
     error.value =
         e.message || 'Не удалось удалить сообщение'
+  }
+}
+
+/** Изменённое сообщение — в ленту, закреп и превью списка. */
+function replaceMessage(message) {
+  const idx = messages.value.findIndex((m) => m.id === message.id)
+
+  if (idx !== -1) {
+    messages.value[idx] = { ...messages.value[idx], ...message, reactions: messages.value[idx].reactions }
+  }
+
+  const active = activeConversation.value
+
+  if (active?.id === message.conversation_id && active.pinned_message?.id === message.id) {
+    activeConversation.value = { ...active, pinned_message: { ...active.pinned_message, body: message.body } }
+  }
+
+  const conversation = conversations.value.find((c) => c.id === message.conversation_id)
+
+  if (conversation?.last_message?.id === message.id) {
+    conversation.last_message = { ...conversation.last_message, body: message.body }
+  }
+}
+
+/** Перейти к сообщению, даже если оно выше загруженной истории. */
+async function goToMessage(id) {
+  if (!id) return
+
+  if (await ensureMessageLoaded(id)) await scrollToMessage(id)
+}
+
+/**
+ * Сообщение удалено (мной или собеседником): из ленты, из закрепа и из
+ * превью списка. Раньше закреп и превью показывали удалённый текст.
+ */
+function forgetMessage(conversationId, messageId, lastMessage) {
+  messages.value = messages.value.filter((m) => m.id !== messageId)
+
+  if (activeConversation.value?.id === conversationId && activeConversation.value.pinned_message_id === messageId) {
+    activeConversation.value = { ...activeConversation.value, pinned_message_id: null, pinned_message: null }
+  }
+
+  const conversation = conversations.value.find((c) => c.id === conversationId)
+
+  if (conversation && conversation.last_message?.id === messageId) {
+    conversation.last_message = lastMessage !== undefined
+        ? lastMessage
+        : (conversationId === activeConversation.value?.id ? messages.value[messages.value.length - 1] ?? null : null)
   }
 }
 
@@ -470,19 +1062,34 @@ async function removeMessage(message) {
 // ============================================
 
 async function scrollToBottom(smooth = false) {
+  // Дальше лента держит низ, пока игрок сам не полистает
+  anchor = 'bottom'
+
   await nextTick()
-  await nextTick()
 
-  if (!messagesEl.value) return
+  const el = messagesEl.value
 
-  requestAnimationFrame(() => {
-    if (!messagesEl.value) return
+  if (!el) return
 
-    messagesEl.value.scrollTo({
-      top: messagesEl.value.scrollHeight,
-      behavior: smooth ? 'smooth' : 'auto',
-    })
-  })
+  if (smooth) smoothToBottom()
+  else applyAnchor()
+}
+
+/**
+ * Плавно вниз и доводка после анимации: пока лента едет, сообщение
+ * успевает дорисоваться (галочки, карточка), и плавная прокрутка
+ * останавливалась чуть выше низа.
+ */
+function smoothToBottom() {
+  const el = messagesEl.value
+
+  if (!el) return
+
+  el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+
+  setTimeout(() => {
+    if (anchor === 'bottom') applyAnchor()
+  }, 450)
 }
 
 /**
@@ -495,44 +1102,70 @@ async function scrollToBottom(smooth = false) {
  * @returns {Promise<boolean>} нашлось ли сообщение
  */
 async function ensureMessageLoaded(messageId) {
-  /* Уже в ленте — ничего делать не нужно */
-  const inList = () => messages.value.some((m) => m.id === messageId)
-
-  if (inList()) return true
-
-  /*
-   * Ограничение на число шагов: история может быть очень длинной, а
-   * бесконечная догрузка подвесила бы страницу.
-   */
-  const maxSteps = 20
-  let steps = 0
-
-  while (!inList() && hasMoreHistory.value && steps < maxSteps) {
-    const before = messages.value.length
-
-    await loadOlder()
-
-    steps++
-
-    /* История не выросла — дальше идти незачем */
-    if (messages.value.length === before) break
+  const conversationId = activeConversation.value?.id
+  let request = openRequest
+  const previousContext = contextMode.value
+  if (!conversationId) return false
+  releaseAnchor()
+  let index = messages.value.findIndex(m => m.id === messageId)
+  if (index < 0) {
+    request = ++openRequest
+    contextMode.value = true
+    loadingOlder.value = false
+    try {
+      const data = await chatApi.show(conversationId, { aroundId: messageId, markRead: false, messagesOnly: true })
+      if (request !== openRequest || activeConversation.value?.id !== conversationId) return false
+      contextMode.value = true
+      messages.value = data.messages ?? []
+      oldestId.value = data.oldest_id
+      hasMoreHistory.value = Boolean(data.has_more)
+      hasMoreAfter.value = Boolean(data.has_more_after)
+      firstUnreadId.value = null
+      index = messages.value.findIndex(m => m.id === messageId)
+    } catch (e) {
+      if (request === openRequest) {
+        contextMode.value = previousContext
+        error.value = e.message || 'Сообщение недоступно'
+      }
+      return false
+    }
   }
+  if (index < 0) return false
+  renderLimit.value = Math.max(RENDER_WINDOW, messages.value.length - index)
+  await nextTick()
+  return true
+}
 
-  return inList()
+async function loadNewer() {
+  if (!hasMoreAfter.value || loadingNewer.value) return
+  const id = activeConversation.value?.id
+  const request = openRequest
+  loadingNewer.value = true
+  try {
+    const data = await chatApi.show(id, { afterId: messages.value.at(-1)?.id, limit: 40, markRead: false, messagesOnly: true })
+    if (request !== openRequest) return
+    messages.value = mergeMessages(messages.value, data.messages ?? []).list
+    hasMoreAfter.value = Boolean(data.has_more)
+    renderLimit.value += (data.messages ?? []).length
+  } catch (e) { if (request === openRequest) error.value = e.message }
+  finally { loadingNewer.value = false }
 }
 
 async function scrollToMessage(id) {
+  // Переход к сообщению — игрок смотрит его, низ больше не держим
+  releaseAnchor()
+
   await nextTick()
 
-  const el = document.querySelector(
-      `[data-message-id="${id}"]`,
-  )
+  const feed = messagesEl.value
+  const el = feed?.querySelector(`[data-message-id="${id}"]`)
 
   if (!el) return
 
-  el.scrollIntoView({
+  // Прокручиваем только ленту: scrollIntoView двигал ещё и саму страницу
+  feed.scrollTo({
+    top: Math.max(0, feed.scrollTop + el.getBoundingClientRect().top - feed.getBoundingClientRect().top - (feed.clientHeight - el.offsetHeight) / 2),
     behavior: 'smooth',
-    block: 'center',
   })
 
   el.classList.add('msg--highlight')
@@ -543,8 +1176,14 @@ async function scrollToMessage(id) {
 }
 
 function closeChat() {
+  ++openRequest
+  loadingChat.value = false
+  switchDraft(null)
+
   activeConversation.value = null
   messages.value = []
+  firstUnreadId.value = null
+  showGift.value = false
 
   clearReply()
   closeForward()
@@ -565,9 +1204,18 @@ function closeChat() {
  * при удалении строк и поле не сжимается обратно. Растёт до предела,
  * заданного в CSS (max-height), дальше включается прокрутка.
  */
+function onComposerEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  sendMessage()
+}
+
 function onBodyInput() {
   autoGrow()
   notifyTyping()
+
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(saveDraftNow, 400)
 }
 
 function autoGrow() {
@@ -583,9 +1231,102 @@ function autoGrow() {
 // ОТВЕТ
 // ============================================
 
+/* ---------- Фильтры и избранные диалоги ---------- */
+
+const CONV_FILTERS = [
+  { id: 'all', label: 'Все' },
+  { id: 'unread', label: 'Непрочитанные' },
+  { id: 'direct', label: 'Личные' },
+  { id: 'clan', label: 'Кланы' },
+  { id: 'favorites', label: '★' },
+]
+
+const convFilter = ref('all')
+
+// Избранное — удобство одного зрителя, хранится в браузере
+function readFavorites() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem('apex:chat-favorites') || '[]'))
+  } catch {
+    return new Set()
+  }
+}
+
+const favorites = ref(readFavorites())
+
+function toggleFavorite(id) {
+  const next = new Set(favorites.value)
+  next.has(id) ? next.delete(id) : next.add(id)
+  favorites.value = next
+  try {
+    localStorage.setItem('apex:chat-favorites', JSON.stringify([...next]))
+  } catch {
+    // не запомним — не страшно
+  }
+}
+
+const unreadTotal = computed(() => conversations.value.reduce((sum, c) => sum + (c.unread_count || 0), 0))
+
+const filteredConversations = computed(() => {
+  const list = conversations.value.filter((c) => {
+    if (convFilter.value === 'unread') return c.unread_count > 0
+    if (convFilter.value === 'direct') return c.type === 'direct'
+    if (convFilter.value === 'clan') return c.type === 'clan_message'
+    if (convFilter.value === 'favorites') return favorites.value.has(c.id)
+    return true
+  })
+
+  // Избранные — наверху, остальной порядок как пришёл (свежие сверху)
+  return [...list].sort((a, b) => Number(favorites.value.has(b.id)) - Number(favorites.value.has(a.id)))
+})
+
+/* ---------- Реакции и закреп ---------- */
+
+const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '💀', '👑']
+const reactPickerId = ref(null)
+
+async function toggleReaction(message, emoji) {
+  if (!message?.id) return
+
+  try {
+    const res = await chatApi.react(message.id, emoji)
+
+    // Объект из меню действий может быть копией — обновляем ленту по id
+    setReactions(message.id, res.reactions ?? [])
+  } catch (e) {
+    error.value = e.message || 'Не удалось поставить реакцию.'
+  }
+}
+
+function setReactions(messageId, reactions) {
+  const target = messages.value.find((m) => m.id === messageId)
+
+  if (target) target.reactions = withMine(reactions, auth.user?.id)
+}
+
+async function setPin(messageId) {
+  if (!activeConversation.value) return
+
+  try {
+    const res = await chatApi.pin(activeConversation.value.id, messageId)
+    activeConversation.value = { ...activeConversation.value, ...res.conversation }
+  } catch (e) {
+    error.value = e.message || 'Не удалось закрепить.'
+  }
+}
+
+function togglePin(message) {
+  setPin(activeConversation.value?.pinned_message_id === message.id ? null : message.id)
+}
+
+function unpin() {
+  setPin(null)
+}
+
 const replyTo = ref(null)
 
 function setReply(message) {
+  cancelEdit()
   replyTo.value = message
 
   nextTick(() => {
@@ -844,6 +1585,36 @@ function actionReply() {
   closeActionSheet()
 }
 
+/** Жалоба на чужое сообщение — модераторам в админку. */
+function reportMessage(message) {
+  if (!message) return
+  openReport({ type: 'message', id: message.id, name: `Сообщение от ${message.user?.username ?? 'игрока'}` })
+}
+
+function actionReport() {
+  const message = actionSheetMessage.value
+  closeActionSheet()
+  reportMessage(message)
+}
+
+/*
+ * На телефоне нет наведения, и кнопок «изменить» и «удалить» не было
+ * видно вовсе: своё сообщение нельзя было ни поправить, ни удалить.
+ */
+function actionEdit() {
+  const message = actionSheetMessage.value
+
+  closeActionSheet()
+  startEdit(message)
+}
+
+function actionDelete() {
+  const message = actionSheetMessage.value
+
+  closeActionSheet()
+  removeMessage(message)
+}
+
 function actionForward() {
   if (!actionSheetMessage.value) return
 
@@ -872,90 +1643,28 @@ const searchResults = ref({
 const searchMode = ref('people')
 
 /** Идёт ли поиск по сообщениям. */
-const messageSearchLoading = ref(false)
 const searchLoading = ref(false)
 
-const searchWrapEl = ref(null)
-const dropdownPos = ref({
-  top: 0,
-  right: 0,
-})
-
+const searchInputEl = ref(null)
 let searchTimer = null
-
-function computeDropdownPosition() {
-  if (!searchWrapEl.value) return
-
-  const rect =
-      searchWrapEl.value.getBoundingClientRect()
-
-  dropdownPos.value = {
-    top: rect.bottom + 8,
-    right:
-        window.innerWidth -
-        rect.right -
-        8,
-  }
-}
+let searchRequest = 0
 
 async function runSearch(query) {
+  const request = ++searchRequest
+  const mode = searchMode.value
+  const conversationId = activeConversation.value?.id
+  if (!searchOpen.value) return
   searchLoading.value = true
-
   try {
-    if (searchMode.value === 'messages') {
-      await runMessageSearch(query)
-      searchResults.value = { ...searchResults.value, users: [], clans: [] }
-
-      return
-    }
-
-    searchResults.value.messages = []
-
-    const data = await chatApi.search(query)
-
-    searchResults.value = {
-      users: data.users ?? [],
-      clans: data.clans ?? [],
-      messages: [],
-    }
+    const data = mode === 'messages'
+      ? (query.trim().length >= 2 && conversationId ? await chatApi.searchMessages(conversationId, query) : { messages: [] })
+      : await chatApi.search(query)
+    if (request !== searchRequest || !searchOpen.value || mode !== searchMode.value || (mode === 'messages' && activeConversation.value?.id !== conversationId)) return
+    searchResults.value = { users: data.users ?? [], clans: data.clans ?? [], messages: data.messages ?? [] }
   } catch {
-    searchResults.value = {
-      users: [],
-      clans: [],
-      messages: [],
-    }
+    if (request === searchRequest) searchResults.value = { users: [], clans: [], messages: [] }
   } finally {
-    searchLoading.value = false
-  }
-}
-
-/** Переключение режима поиска. */
-function setSearchMode(mode) {
-  if (searchMode.value === mode) return
-
-  searchMode.value = mode
-
-  runSearch(searchQuery.value)
-}
-
-/** Ищет по тексту сообщений в текущем диалоге. */
-async function runMessageSearch(query) {
-  if (!activeConversation.value || query.trim().length < 2) {
-    searchResults.value.messages = []
-
-    return
-  }
-
-  messageSearchLoading.value = true
-
-  try {
-    const data = await chatApi.searchMessages(activeConversation.value.id, query)
-
-    searchResults.value.messages = data.messages ?? []
-  } catch {
-    searchResults.value.messages = []
-  } finally {
-    messageSearchLoading.value = false
+    if (request === searchRequest) searchLoading.value = false
   }
 }
 
@@ -968,19 +1677,16 @@ async function runMessageSearch(query) {
 async function openFoundMessage(message) {
   searchOpen.value = false
 
-  await ensureMessageLoaded(message.id)
-  await scrollToMessage(message.id)
+  if (await ensureMessageLoaded(message.id)) await scrollToMessage(message.id)
 }
 
-function toggleSearch() {
-  searchOpen.value = !searchOpen.value
-
-  if (searchOpen.value) {
-    computeDropdownPosition()
-    runSearch('')
-  } else {
-    resetSearch()
-  }
+function openSearch(mode) {
+  if (searchOpen.value && searchMode.value === mode) { closeSearch(); return }
+  resetSearch()
+  searchMode.value = mode
+  searchOpen.value = true
+  runSearch('')
+  nextTick(() => searchInputEl.value?.focus())
 }
 
 function closeSearch() {
@@ -989,6 +1695,7 @@ function closeSearch() {
 }
 
 function resetSearch() {
+  ++searchRequest
   clearTimeout(searchTimer)
 
   searchQuery.value = ''
@@ -997,6 +1704,7 @@ function resetSearch() {
   searchResults.value = {
     users: [],
     clans: [],
+    messages: [],
   }
 
   searchLoading.value = false
@@ -1004,6 +1712,8 @@ function resetSearch() {
 
 watch(searchQuery, q => {
   clearTimeout(searchTimer)
+  ++searchRequest
+  if (!searchOpen.value) return
 
   const query = q.trim()
 
@@ -1012,7 +1722,11 @@ watch(searchQuery, q => {
     return
   }
 
-  if (query.length < 2) return
+  if (query.length < 2) {
+    searchResults.value = { users: [], clans: [], messages: [] }
+    searchLoading.value = false
+    return
+  }
 
   searchTimer = setTimeout(
       () => runSearch(query),
@@ -1067,6 +1781,9 @@ watch(
       if (id) {
         openConversation(Number(id))
       } else {
+        ++openRequest
+        loadingChat.value = false
+        switchDraft(null)
         activeConversation.value = null
         messages.value = []
       }
@@ -1074,36 +1791,28 @@ watch(
     { immediate: true },
 )
 
+watch(() => route.query.share, takeShare, { immediate: true })
+
+/*
+ * Пришло новое сообщение: если игрок внизу — показываем его. Открытие
+ * диалога (список был пуст) здесь не обрабатываем: ленту ставит
+ * openConversation сразу, без анимации с самого верха.
+ */
 watch(
     () => messages.value.length,
     async (newLen, oldLen) => {
-      if (
-          newLen === 0 ||
-          newLen <= oldLen
-      ) {
-        return
-      }
+      if (!newLen || newLen <= oldLen || !oldLen) return
 
-      const el = messagesEl.value
-      if (!el) return
+      // Догрузка старых сверху — не новое сообщение
+      if (loadingOlder.value || loadingChat.value || contextMode.value) return
 
-      const wasNearBottom =
-          el.scrollHeight -
-          el.scrollTop -
-          el.clientHeight < 150
+      if (anchor !== 'bottom' && !isNearBottom()) return
+
+      anchor = 'bottom'
 
       await nextTick()
 
-      if (wasNearBottom) {
-        requestAnimationFrame(() => {
-          if (!messagesEl.value) return
-
-          messagesEl.value.scrollTo({
-            top: messagesEl.value.scrollHeight,
-            behavior: 'smooth',
-          })
-        })
-      }
+      smoothToBottom()
     },
 )
 
@@ -1152,35 +1861,112 @@ watch(latestMessage, async message => {
 
   if (!message) return
 
+  const mine = message.user?.id === auth.user?.id
+
+  // Подарили монеты — баланс в шапке растёт сразу
+  if (!mine && message.kind === 'gift' && auth.user) {
+    auth.user.apex_coins = (auth.user.apex_coins ?? 0) + Number(message.meta?.received || 0)
+  }
+
   if (
       activeConversation.value &&
       message.conversation_id ===
       activeConversation.value.id
   ) {
-    messages.value.push(message)
+    if (contextMode.value) {
+      bumpConversation(message.conversation_id, message)
+      if (!mine) noteArrivals(1)
+      return
+    }
+    // Опрос мог принести его раньше сокета
+    const { list, added } = mergeMessages(messages.value, message)
 
-    chatApi
-        .show(message.conversation_id)
-        .catch(() => {})
+    if (added.length && !mine) noteArrivals(1)
+
+    messages.value = list
+    bumpConversation(message.conversation_id, message)
+
+    /*
+     * Раньше здесь заново грузилась вся история (40 сообщений) только
+     * ради отметки прочтения — и в фоновой вкладке тоже.
+     */
+    if (!mine) markActiveRead()
+
+    // Служебная отметка беседы: состав или название могли измениться
+    if (message.kind === 'system') refreshActiveConversation()
+  } else if (bumpConversation(message.conversation_id, message)) {
+    if (!mine) {
+      const conversation = conversations.value[0]
+
+      conversation.unread_count = (conversation.unread_count || 0) + 1
+      setChatUnread(chatUnread.value + 1)
+    }
   } else {
-    const idx = conversations.value.findIndex(
-        c => c.id === message.conversation_id,
-    )
+    // Новый диалог или беседа, куда позвали
+    loadConversations()
 
-    if (idx !== -1) {
-      conversations.value[idx].unread_count =
-          (conversations.value[idx].unread_count || 0) + 1
+    if (!mine) setChatUnread(chatUnread.value + 1)
+  }
+})
 
-      conversations.value[idx].last_message = message
-      conversations.value[idx].last_message_at =
-          message.created_at
+/** Данные открытого диалога без истории: состав, название, закреп. */
+async function refreshActiveConversation() {
+  const id = activeConversation.value?.id
 
-      const [conversation] =
-          conversations.value.splice(idx, 1)
+  if (!id) return
 
-      conversations.value.unshift(conversation)
-    } else {
-      loadConversations()
+  try {
+    const data = await chatApi.show(id, { limit: 1, markRead: false })
+
+    if (activeConversation.value?.id === id) applyConversation(data.conversation)
+  } catch {
+    // не страшно: обновится при следующем открытии
+  }
+}
+
+/*
+ * Изменения в диалогах от собеседников и других вкладок: правка,
+ * удаление, реакции, закреп, состав беседы.
+ */
+watch(latestChange, (change) => {
+  if (!change) return
+
+  const id = change.conversation_id
+  const isActive = activeConversation.value?.id === id
+
+  switch (change.kind) {
+    case 'message.updated':
+      if (change.message) replaceMessage(change.message)
+      break
+
+    case 'message.deleted':
+      forgetMessage(id, change.message_id, change.last_message ?? null)
+      break
+
+    case 'reactions':
+      if (isActive) setReactions(change.message_id, change.reactions)
+      break
+
+    case 'pinned':
+      if (isActive) {
+        activeConversation.value = {
+          ...activeConversation.value,
+          pinned_message_id: change.pinned_message_id,
+          pinned_message: change.pinned_message,
+        }
+      }
+      break
+
+    case 'conversation': {
+      const conversation = change.conversation
+
+      // Меня исключили — беседа пропадает из списка
+      if (conversation && !(conversation.users || []).some((u) => u.id === auth.user?.id)) {
+        dropConversation(id)
+      } else if (conversation) {
+        applyConversation(conversation)
+      }
+      break
     }
   }
 })
@@ -1190,55 +1976,96 @@ watch(latestMessage, async message => {
 // ============================================
 
 function onClickOutsideSearch(e) {
-  if (!searchOpen.value) return
-  if (e.target.closest('.search-dropdown')) return
-  if (e.target.closest('.conversations__search-wrap')) return
+  if (!e.target.closest('.chat__form')) composerExtras.value = false
+  if (showGift.value && !e.target.closest('.chat-gift')) showGift.value = false
 
-  closeSearch()
 }
 
-function onResizeOrScroll() {
-  if (searchOpen.value) {
-    computeDropdownPosition()
-  }
+/*
+ * Высота страницы: над чатом бывают объявление и полоса события, их
+ * высота заранее неизвестна. Меряем, где страница начинается, иначе
+ * поле ввода уезжает за нижний край экрана.
+ */
+const pageEl = ref(null)
+const pageTop = ref(0)
+
+function measurePageTop() {
+  if (!pageEl.value) return
+  pageTop.value = Math.max(0, Math.round(pageEl.value.getBoundingClientRect().top + window.scrollY))
+}
+
+let topObserver = null
+
+/*
+ * Клавиатура на телефоне (особенно iPhone): Safari не уменьшает
+ * страницу, а только видимую область и прокручивает страницу — поле
+ * ввода повисало посередине с пустотой снизу. Пока клавиатура открыта,
+ * чат ровно накрывает видимую область (visualViewport).
+ */
+const keyboard = ref({ open: false, top: 0, height: 0 })
+
+function onViewportChange() {
+  const vv = window.visualViewport
+  if (!vv) return
+
+  const phone = window.matchMedia('(max-width: 900px)').matches
+  const open = phone && window.innerHeight - vv.height > 120
+
+  const wasOpen = keyboard.value.open
+  keyboard.value = { open, top: Math.round(vv.offsetTop), height: Math.round(vv.height) }
+
+  if (open && !wasOpen) nextTick(() => scrollToBottom())
 }
 
 onMounted(() => {
+  window.visualViewport?.addEventListener('resize', onViewportChange)
+  window.visualViewport?.addEventListener('scroll', onViewportChange)
+  document.addEventListener('visibilitychange', onVisibility)
+  listTimer = setInterval(refreshListIfOffline, 20000)
+})
+
+onUnmounted(() => {
+  ++openRequest
+  window.visualViewport?.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('scroll', onViewportChange)
+  document.removeEventListener('visibilitychange', onVisibility)
+
+  // Ушли со страницы посреди фразы — черновик сохраняем сразу
+  saveDraftNow()
+  clearTimeout(markTimer)
+  clearInterval(listTimer)
+  feedObserver?.disconnect()
+})
+
+onMounted(() => {
   loadConversations()
+
+  nextTick(measurePageTop)
+  window.addEventListener('resize', measurePageTop)
+  // Объявление закрыли или подгрузилась полоса события — пересчитываем
+  if (typeof ResizeObserver !== 'undefined') {
+    topObserver = new ResizeObserver(measurePageTop)
+    topObserver.observe(document.body)
+  }
 
   document.addEventListener(
       'click',
       onClickOutsideSearch,
   )
 
-  window.addEventListener(
-      'resize',
-      onResizeOrScroll,
-  )
 
-  window.addEventListener(
-      'scroll',
-      onResizeOrScroll,
-      true,
-  )
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', measurePageTop)
+  topObserver?.disconnect()
+
   document.removeEventListener(
       'click',
       onClickOutsideSearch,
   )
 
-  window.removeEventListener(
-      'resize',
-      onResizeOrScroll,
-  )
 
-  window.removeEventListener(
-      'scroll',
-      onResizeOrScroll,
-      true,
-  )
 
   clearTimeout(searchTimer)
   clearTimeout(forwardTimer)
@@ -1248,10 +2075,17 @@ onUnmounted(() => {
 
 <template>
   <div
+      ref="pageEl"
       class="messages-page"
       :class="{
       'messages-page--chat-open': showChatOnMobile,
+      'messages-page--kb': keyboard.open,
     }"
+      :style="{
+        '--messages-top': `${pageTop}px`,
+        '--kb-top': `${keyboard.top}px`,
+        '--kb-height': `${keyboard.height}px`,
+      }"
   >
     <!-- ==========================================
          СПИСОК ДИАЛОГОВ
@@ -1265,59 +2099,39 @@ onUnmounted(() => {
           <div>
             <h1>Сообщения</h1>
             <span class="conversations__subtitle">
-              Твои диалоги
+              Личные и групповые чаты
             </span>
           </div>
         </div>
 
         <div
-            ref="searchWrapEl"
-            class="conversations__search-wrap"
+            class="conversations__actions"
         >
+          <!-- Новая групповая беседа с друзьями -->
           <button
               class="conversations__new"
-              :class="{
-              'conversations__new--active':
-                searchOpen,
-            }"
               type="button"
-              :title="
-              searchOpen
-                ? 'Закрыть'
-                : 'Найти игрока или клан'
-            "
-              @click.stop="toggleSearch"
+              title="Новая беседа"
+              aria-label="Новая беседа"
+              @click.stop="groupModal = 'create'"
           >
-            <svg
-                v-if="!searchOpen"
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-
-            <svg
-                v-else
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-              <path d="M18 6 6 18M6 6l12 12" />
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M19 8v6M22 11h-6" />
             </svg>
           </button>
+
+
         </div>
       </header>
+
+      <div v-show="!(searchOpen && searchMode === 'people')" class="conversations__search-wrap conversations__find">
+        <button type="button" class="conversations__find-button" :aria-expanded="searchOpen && searchMode === 'people'" aria-label="Найти игрока или клан" @click.stop="openSearch('people')">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <span>Найти игрока или клан</span>
+        </button>
+      </div>
 
       <div
           v-if="loadingList"
@@ -1351,18 +2165,57 @@ onUnmounted(() => {
         <strong>Пока тихо</strong>
         <span>
           Найди игрока или клан<br>
-          через кнопку «+».
+          через поиск выше.
         </span>
       </div>
 
+      <!-- Ссылкой поделились со страницы игрока, клана или лота -->
+      <div v-if="shareText" class="conv-share">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 17l5-5-5-5" /><path d="M4 18v-2a4 4 0 0 1 4-4h12" /></svg>
+        <span>Выбери диалог — ссылка встанет в поле ввода.</span>
+        <button type="button" aria-label="Отменить" @click="shareText = ''">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div id="chat-people-search" v-show="searchOpen && searchMode === 'people'" class="chat-search-slot chat-search-slot--people"></div>
+
+      <!-- Фильтры списка -->
+      <div v-if="!loadingList && conversations.length && !(searchOpen && searchMode === 'people')" class="conv-filters">
+        <button
+            v-for="f in CONV_FILTERS"
+            :key="f.id"
+            type="button"
+            class="conv-filters__btn"
+            :class="{ 'is-on': convFilter === f.id }"
+            @click="convFilter = f.id"
+        >
+          {{ f.label }}
+          <b v-if="f.id === 'unread' && unreadTotal">{{ unreadTotal }}</b>
+        </button>
+      </div>
+
+      <p v-if="!loadingList && conversations.length && !filteredConversations.length" class="conv-filters__empty">
+        {{ convFilter === 'favorites' ? 'Отметь диалог звёздочкой — он будет здесь.' : 'Здесь пусто.' }}
+      </p>
+
       <ul
-          v-else
+          v-if="!loadingList && conversations.length && !(searchOpen && searchMode === 'people')"
           class="conversations__list scroll-thin"
       >
         <li
-            v-for="c in conversations"
+            v-for="c in filteredConversations"
             :key="c.id"
+            class="conv-item"
         >
+          <!-- Избранное: наверху списка и во вкладке «★» -->
+          <button
+              type="button"
+              class="conv-star"
+              :class="{ 'is-on': favorites.has(c.id) }"
+              :title="favorites.has(c.id) ? 'Убрать из избранного' : 'В избранное'"
+              @click.stop.prevent="toggleFavorite(c.id)"
+          >★</button>
           <RouterLink
               :to="`/messages/${c.id}`"
               class="conv"
@@ -1405,6 +2258,11 @@ onUnmounted(() => {
 
                 <!-- У клана нет статуса одного игрока: точку не показываем -->
               </template>
+
+              <!-- Беседа: первая буква названия на плашке -->
+              <div v-else-if="c.type === 'group'" class="conv__group">
+                {{ (c.title || 'Б').charAt(0).toUpperCase() }}
+              </div>
 
               <template v-else>
                 <template
@@ -1452,6 +2310,11 @@ onUnmounted(() => {
                   </span>
                 </template>
 
+                <template v-else-if="c.type === 'group'">
+                  <span class="conv__group-title">{{ c.title }}</span>
+                  <span class="conv__tag">{{ (c.users || []).length }}</span>
+                </template>
+
                 <template v-else>
                   <template
                       v-for="u in (c.users || []).filter(
@@ -1468,12 +2331,18 @@ onUnmounted(() => {
               </div>
 
               <div class="conv__preview">
-                <template v-if="c.last_message">
-                  <span class="conv__preview-author">
-                    {{ c.last_message.user?.username }}:
+                <!-- Недописанное сообщение важнее последнего -->
+                <template v-if="draftOf(c)">
+                  <span class="conv__preview-draft">Черновик:</span>
+                  {{ draftOf(c) }}
+                </template>
+
+                <template v-else-if="c.last_message">
+                  <span v-if="c.last_message.kind !== 'system'" class="conv__preview-author">
+                    {{ c.last_message.user?.id === auth.user?.id ? 'Вы' : c.last_message.user?.username }}:
                   </span>
 
-                  {{ c.last_message.body }}
+                  {{ previewText(c.last_message) }}
                 </template>
 
                 <template v-else>
@@ -1487,17 +2356,7 @@ onUnmounted(() => {
                   v-if="c.last_message_at"
                   class="conv__time"
               >
-                {{
-                  new Date(
-                      c.last_message_at,
-                  ).toLocaleDateString(
-                      'ru-RU',
-                      {
-                        day: '2-digit',
-                        month: 'short',
-                      },
-                  )
-                }}
+                {{ conversationTime(c.last_message_at) }}
               </span>
 
               <span
@@ -1520,7 +2379,9 @@ onUnmounted(() => {
         class="chat"
         :class="{
         'chat--empty': !activeConversation,
+        'chat--dropping': dropActive,
       }"
+        v-on="dropHandlers"
     >
       <template v-if="!activeConversation">
         <div class="chat__empty">
@@ -1623,9 +2484,21 @@ onUnmounted(() => {
                 {{ activeConversation.clan?.name }}
               </div>
 
-              <div class="chat__head-sub">
-                Обращение от
-                {{ activeConversation.author?.username }}
+              <div class="chat__head-sub" :class="{ 'chat__head-sub--typing': typingPeer }">
+                <template v-if="typingPeer">{{ typingPeer.username }} печатает…</template>
+                <template v-else>Обращение от {{ activeConversation.author?.username }}</template>
+              </div>
+            </template>
+
+            <!-- Беседа: клик — участники и настройки -->
+            <template v-else-if="isGroup">
+              <div class="chat__head-name chat__head-name--link" title="Участники беседы" @click="groupModal = 'manage'">
+                {{ activeConversation.title }}
+              </div>
+
+              <div class="chat__head-sub" :class="{ 'chat__head-sub--typing': typingPeer }">
+                <template v-if="typingPeer">{{ typingPeer.username }} печатает…</template>
+                <template v-else>Беседа · {{ (activeConversation.users || []).length }} участн.</template>
               </div>
             </template>
 
@@ -1660,8 +2533,47 @@ onUnmounted(() => {
             </template>
           </div>
 
+          <button
+              v-if="isGroup"
+              type="button"
+              class="chat__head-btn"
+              title="Участники беседы"
+              @click="groupModal = 'manage'"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </button>
+
+          <button type="button" class="chat__head-btn" aria-label="Поиск по сообщениям" title="Поиск по сообщениям" :aria-expanded="searchOpen && searchMode === 'messages'" @click.stop="openSearch('messages')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          </button>
+          <button type="button" class="chat__head-btn" aria-label="Вложения диалога" title="Фото, видео, голосовые и файлы" @click="mediaOpen = !mediaOpen">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m21 11-9 9a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
+          </button>
           <div class="chat__head-accent"></div>
         </header>
+
+        <div id="chat-message-search" v-show="searchOpen && searchMode === 'messages'" class="chat-search-slot chat-search-slot--messages"></div>
+
+        <ChatMediaPanel v-if="mediaOpen" :key="activeConversation.id" :conversation-id="activeConversation.id" @close="mediaOpen = false" @jump="id => { mediaOpen = false; goToMessage(id) }" />
+        <div v-if="contextMode" class="chat-context-bar"><span>Фрагмент истории</span><button type="button" @click="jumpToBottom">К последним сообщениям ↓</button></div>
+
+        <!-- Закреплённое сообщение: клик — перейти к нему -->
+        <div v-if="activeConversation?.pinned_message" class="chat__pinned">
+          <button type="button" class="chat__pinned-body" @click="goToMessage(activeConversation.pinned_message.id)">
+            <span class="chat__pinned-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5" /><path d="M9 10.8V4h6v6.8l3 3.2v2H6v-2z" /></svg></span>
+            <span class="chat__pinned-text">
+              <b>Закреплено{{ activeConversation.pinned_message.user ? ` · ${activeConversation.pinned_message.user.username}` : '' }}</b>
+              <span>{{ previewText(activeConversation.pinned_message) || 'Вложение' }}</span>
+            </span>
+          </button>
+          <button type="button" class="chat__pinned-close" title="Открепить" aria-label="Открепить" @click="unpin">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
 
         <!-- MESSAGES -->
 
@@ -1669,6 +2581,11 @@ onUnmounted(() => {
             ref="messagesEl"
             class="chat__messages scroll-thin"
             @scroll.passive="onMessagesScroll"
+            @load.capture="onMediaLoaded"
+            @wheel.passive="releaseAnchor"
+            @touchmove.passive="releaseAnchor"
+            @pointerdown.self="releaseAnchor"
+            @keydown="onFeedKey"
         >
           <div
               v-if="loadingChat"
@@ -1729,14 +2646,37 @@ onUnmounted(() => {
               }}
             </button>
 
-            <div
-                v-for="m in visibleMessages"
+            <template
+                v-for="(m, index) in visibleMessages"
                 :key="m.id"
+            >
+            <!-- Разделитель по дням, как в Telegram -->
+            <div
+                v-if="startsNewDay(m, visibleMessages[index - 1])"
+                class="msg-day"
+            >
+              <span>{{ dayLabel(m.created_at) }}</span>
+            </div>
+
+            <!-- С этого места — то, что пришло, пока диалог был закрыт -->
+            <div v-if="m.id === firstUnreadId" class="msg-unread">
+              <span>Новые сообщения</span>
+            </div>
+
+            <!-- Служебная отметка беседы: кто вошёл, вышел, переименовал -->
+            <div v-if="m.kind === 'system'" :data-message-id="m.id" class="msg-system">
+              <span>{{ m.body }}</span>
+            </div>
+
+            <div
+                v-else
                 :data-message-id="m.id"
                 class="msg"
                 :class="{
                 'msg--mine':
                   m.user?.id === auth.user?.id,
+                'msg--gift': m.kind === 'gift',
+                'msg--editing': editingId === m.id,
               }"
                 @touchstart.passive="
                 onMsgTouchStart($event, m)
@@ -1775,7 +2715,16 @@ onUnmounted(() => {
               </div>
 
               <div class="msg__body">
-                <div class="msg__bubble">
+                <!-- Оформление сообщений автора из магазина: видно собеседнику -->
+                <div
+                    class="msg__bubble"
+                    :class="[
+                      m.user?.chat_bubble && !parseSticker(m.body) && m.kind !== 'gift' ? ['bubble-fx', `bubble-fx--${m.user.chat_bubble}`] : null,
+                      { 'msg__bubble--sticker': parseSticker(m.body), 'msg__bubble--gift': m.kind === 'gift' },
+                    ]"
+                    title="Двойной клик — ❤️"
+                    @dblclick="toggleReaction(m, '❤️')"
+                >
                   <div
                       v-if="m.forwarded_from"
                       class="msg__forwarded"
@@ -1805,18 +2754,26 @@ onUnmounted(() => {
                   <div
                       v-if="m.reply_to"
                       class="msg__reply"
-                      @click="
-                      scrollToMessage(
-                        m.reply_to.id,
-                      )
-                    "
+                      @click="goToMessage(m.reply_to.id)"
                   >
                     <div class="msg__reply-author">
                       {{ m.reply_to.user?.username }}
                     </div>
 
                     <div class="msg__reply-body">
-                      {{ m.reply_to.body }}
+                      {{ previewText(m.reply_to) || 'Вложение' }}
+                    </div>
+                  </div>
+
+                  <!-- Подарок монет: посылка с суммой -->
+                  <div v-if="m.kind === 'gift'" class="msg__gift">
+                    <PixelSprite sprite="diamond" :size="30" anim="bounce" glow="rgba(251, 191, 36, .7)" />
+                    <div class="msg__gift-body">
+                      <span class="msg__gift-label">
+                        {{ m.user?.id === auth.user?.id ? 'Вы подарили' : 'Вам подарок' }}
+                      </span>
+                      <strong class="msg__gift-amount">{{ Number(m.meta?.amount || 0).toLocaleString('ru-RU') }} ApexCoin</strong>
+                      <span v-if="m.meta?.fee" class="msg__gift-fee">дошло {{ Number(m.meta.received).toLocaleString('ru-RU') }}, комиссия {{ m.meta.fee }}</span>
                     </div>
                   </div>
 
@@ -1828,13 +2785,14 @@ onUnmounted(() => {
                         v-for="file in m.attachments"
                         :key="file.id"
                     >
+                      <ChatVoicePlayer v-if="file.is_voice" :file="file" />
+
+                      <video v-else-if="file.is_video || (file.mime?.startsWith('video/') && !file.is_voice)" class="msg__video" :src="file.url" controls playsinline preload="metadata" :aria-label="file.name"></video>
                       <button
-                          v-if="file.is_image"
+                          v-else-if="file.is_image"
                           class="msg__image"
                           type="button"
-                          @click="
-                          previewImage = file
-                        "
+                          @click="openImage(m, file)"
                       >
                         <img
                             :src="file.url"
@@ -1877,44 +2835,17 @@ onUnmounted(() => {
                     </template>
                   </div>
 
-                  <div
-                      v-if="editingId === m.id"
-                      class="msg__edit"
-                  >
-                    <textarea
-                        v-model="editingBody"
-                        class="msg__edit-input"
-                        rows="3"
-                    />
+                  <div class="msg__content">
+                    <span v-if="parseSticker(m.body) || bodyWithoutCards(m)" class="msg__text">
+                      <!-- Стикер из магазина: картинка вместо текста-метки -->
+                      <ChatSticker v-if="parseSticker(m.body)" :sticker="parseSticker(m.body)" />
+                      <!-- Ссылки, ставшие карточками, в тексте не дублируем -->
+                      <LinkifiedText v-else :text="bodyWithoutCards(m)" />
+                    </span>
 
-                    <div class="msg__edit-actions">
-                      <button
-                          type="button"
-                          class="msg__edit-btn"
-                          @click="cancelEdit"
-                      >
-                        Отмена
-                      </button>
-
-                      <button
-                          type="button"
-                          class="
-                          msg__edit-btn
-                          msg__edit-btn--primary
-                        "
-                          @click="saveEdit(m)"
-                      >
-                        Сохранить
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                      v-else
-                      class="msg__content"
-                  >
-                    <span class="msg__text">
-                      {{ m.body }}
+                    <!-- Ссылки на игрока, питомца, клан или лот — живыми карточками -->
+                    <span v-if="m.cards?.length" class="msg__cards">
+                      <ChatLinkCard v-for="card in m.cards" :key="card.url" :card="card" />
                     </span>
 
                     <span
@@ -2000,9 +2931,55 @@ onUnmounted(() => {
                     </span>
                   </div>
                 </div>
+
+                <!-- Реакции: эмодзи со счётчиком, нажать — поставить или снять -->
+                <div v-if="m.reactions?.length" class="msg__reactions">
+                  <button
+                      v-for="r in m.reactions"
+                      :key="r.emoji"
+                      type="button"
+                      class="msg__reaction"
+                      :class="{ 'is-mine': r.mine }"
+                      @click="toggleReaction(m, r.emoji)"
+                  >{{ r.emoji }} <b>{{ r.count }}</b></button>
+                </div>
+
+                <!-- Выбор реакции -->
+                <div v-if="reactPickerId === m.id" class="msg__react-picker">
+                  <button
+                      v-for="emoji in REACTIONS"
+                      :key="emoji"
+                      type="button"
+                      @click="toggleReaction(m, emoji); reactPickerId = null"
+                  >{{ emoji }}</button>
+                </div>
               </div>
 
               <div class="msg__actions">
+                <button
+                    class="msg__action"
+                    type="button"
+                    title="Реакция"
+                    @click="reactPickerId = reactPickerId === m.id ? null : m.id"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8" />
+                    <path d="M9 9.5h.01M15 9.5h.01" />
+                  </svg>
+                </button>
+                <button
+                    class="msg__action"
+                    :class="{ 'msg__action--on': activeConversation?.pinned_message_id === m.id }"
+                    type="button"
+                    :title="activeConversation?.pinned_message_id === m.id ? 'Открепить' : 'Закрепить'"
+                    @click="togglePin(m)"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 17v5" />
+                    <path d="M9 10.8V4h6v6.8l3 3.2v2H6v-2z" />
+                  </svg>
+                </button>
                 <button
                     class="msg__action"
                     type="button"
@@ -2027,6 +3004,7 @@ onUnmounted(() => {
                 </button>
 
                 <button
+                    v-if="m.kind !== 'gift'"
                     class="msg__action"
                     type="button"
                     title="Переслать"
@@ -2049,6 +3027,20 @@ onUnmounted(() => {
                   </svg>
                 </button>
 
+                <!-- Пожаловаться: только на чужое сообщение -->
+                <button
+                    v-if="m.user?.id !== auth.user?.id"
+                    class="msg__action"
+                    type="button"
+                    title="Пожаловаться"
+                    @click="reportMessage(m)"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 22V4" />
+                    <path d="M4 4h12l-2 4 2 4H4" />
+                  </svg>
+                </button>
+
                 <template
                     v-if="
                     m.user?.id ===
@@ -2056,6 +3048,7 @@ onUnmounted(() => {
                   "
                 >
                   <button
+                      v-if="canEdit(m, auth.user?.id)"
                       class="msg__action"
                       type="button"
                       title="Изменить"
@@ -2105,6 +3098,7 @@ onUnmounted(() => {
                 </template>
               </div>
             </div>
+            </template>
           </template>
 
           <div
@@ -2138,47 +3132,43 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- IMAGE PREVIEW -->
+        <button v-if="hasMoreAfter" class="chat-context-next" type="button" :disabled="loadingNewer" @click="loadNewer">{{ loadingNewer ? 'Загрузка…' : 'Загрузить следующие сообщения ↓' }}</button>
 
-        <div
-            v-if="previewImage"
-            class="chat__image-preview"
-            @click.self="
-            previewImage = null
-          "
-        >
-          <div class="chat__image-preview-inner">
-            <img
-                :src="previewImage.url"
-                :alt="previewImage.name"
-            />
+        <!-- Картинки сообщения: листание, увеличение, Esc -->
+        <ImageLightbox
+            v-if="lightbox"
+            :images="lightbox.images"
+            :start="lightbox.start"
+            @close="lightbox = null"
+        />
 
-            <button
-                class="chat__image-preview-close"
-                type="button"
-                aria-label="Закрыть"
-                @click="
-                previewImage = null
-              "
-            >
-              <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+        <!-- Тащат файлы над диалогом -->
+        <div v-if="dropActive" class="chat__drop">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>
+          <strong>Отпусти, чтобы приложить</strong>
+          <span>до 10 файлов, каждый до 12 МБ</span>
         </div>
 
         <!-- FOOTER -->
 
         <footer class="chat__footer">
+          <div v-if="editingId" class="chat__edit-bar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 3 5 5-13 13H3v-5zM14 5l5 5"/></svg>
+            <div><strong>Редактирование сообщения</strong><span>Enter — сохранить · Esc — отменить</span></div>
+            <button type="button" aria-label="Отменить редактирование" @click="cancelEdit">✕</button>
+          </div>
+          <!-- Новые сообщения ниже, а лента прокручена вверх -->
+          <button
+              v-if="!atBottom && messages.length"
+              type="button"
+              class="chat__to-bottom"
+              :title="newBelow ? `Новых: ${newBelow}` : 'Вниз'"
+              @click="jumpToBottom"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7" /></svg>
+            <b v-if="newBelow">{{ newBelow > 99 ? '99+' : newBelow }}</b>
+          </button>
+
           <div
               v-if="replyTo"
               class="chat__reply-bar"
@@ -2207,7 +3197,7 @@ onUnmounted(() => {
               </div>
 
               <div class="chat__reply-bar-text">
-                {{ replyTo.body?.slice(0, 100) }}
+                {{ (previewText(replyTo) || 'Вложение').slice(0, 100) }}
               </div>
             </div>
 
@@ -2239,9 +3229,10 @@ onUnmounted(() => {
 
             <button
                 type="button"
+                aria-label="Скрыть"
                 @click="error = ''"
             >
-              ×
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
           </div>
 
@@ -2250,37 +3241,156 @@ onUnmounted(() => {
               class="chat__attach-row"
           >
             <ChatAttachmentsInput
+                :key="activeConversation.id"
+                ref="attachInput"
                 v-model="pendingAttachments"
                 :max="10"
+                inline
             />
           </div>
 
           <form
               class="chat__form"
+              :class="{ 'is-recording': voiceRecording }"
               @submit.prevent="sendMessage"
           >
+            <button
+                type="button"
+                class="chat__more"
+                aria-label="Вложения, стикеры и подарки"
+                :aria-expanded="composerExtras"
+                :disabled="loadingChat || !!editingId"
+                @click="composerExtras = !composerExtras"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <div v-if="composerExtras" class="chat__extras">
+            <!-- Скрепка: файлы до 12 МБ, до 10 штук -->
+            <button
+                v-if="activeConversation"
+                type="button"
+                class="chat__attach"
+                :class="{ 'is-busy': attachInput?.uploading }"
+                :disabled="pendingAttachments.length >= 10"
+                :title="pendingAttachments.length >= 10 ? 'Не больше 10 файлов' : 'Прикрепить файлы (до 12 МБ)'"
+                @click="attachInput?.open()"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+              <span v-if="pendingAttachments.length" class="chat__attach-count">{{ pendingAttachments.length }}</span>
+            </button>
+
+            <!-- Стикеры: свои наборы из магазина -->
+            <div class="sticker-picker">
+              <button
+                  type="button"
+                  class="sticker-picker__toggle"
+                  :class="{ 'is-open': stickerPanel }"
+                  title="Стикеры"
+                  @click="toggleStickers"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" />
+                  <path d="M15 3v6h6" />
+                  <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                  <path d="M9 9h.01M12 9h.01" />
+                </svg>
+              </button>
+
+              <div v-if="stickerPanel" class="sticker-picker__panel">
+                <div v-if="stickersLoading" class="sticker-picker__empty">Загружаем…</div>
+
+                <div v-else-if="!stickerPacks.length" class="sticker-picker__empty">
+                  Стикеров пока нет.
+                  <RouterLink to="/shop?type=sticker_pack">Купить в магазине →</RouterLink>
+                </div>
+
+                <template v-else>
+                  <div v-for="pack in stickerPacks" :key="pack.id" class="sticker-picker__pack">
+                    <span class="sticker-picker__title">{{ pack.name.replace(/^Стикеры\s+/, '').replace(/[«»]/g, '') }}</span>
+                    <div class="sticker-picker__grid">
+                      <button
+                          v-for="id in pack.stickers"
+                          :key="id"
+                          type="button"
+                          class="sticker-picker__item"
+                          :disabled="sending"
+                          @click="sendSticker(pack.id, id)"
+                      >
+                        <ChatSticker v-if="STICKER_PACKS[pack.id]?.[id]" :sticker="STICKER_PACKS[pack.id][id]" :size="40" />
+                      </button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <!-- Подарок монет: только в личном диалоге -->
+            <div v-if="directPartner" class="chat-gift">
+              <button
+                  type="button"
+                  class="chat__attach chat-gift__toggle"
+                  :class="{ 'is-open': showGift }"
+                  title="Подарить ApexCoin"
+                  @click.stop="showGift = !showGift"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 12v9H4v-9" />
+                  <path d="M2 7h20v5H2z" />
+                  <path d="M12 21V7" />
+                  <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+                </svg>
+              </button>
+
+              <ChatGiftPanel
+                  v-if="showGift"
+                  class="chat-gift__panel"
+                  :conversation-id="activeConversation.id"
+                  :partner="directPartner"
+                  @sent="onGiftSent"
+                  @close="showGift = false"
+              />
+            </div>
+
+            </div>
+
             <textarea
                 ref="inputEl"
-                v-model="body"
+                v-model="composerText"
                 class="chat__input"
+                :disabled="loadingChat || (savingEdit && !!editingId)"
+                aria-label="Сообщение"
                 placeholder="Написать сообщение..."
-                maxlength="2000"
+                maxlength="5000"
                 rows="1"
                 @input="onBodyInput"
-                @keydown.enter.exact.prevent="
-                sendMessage
-              "
+                @paste="onPaste"
+                @keydown.enter.exact="onComposerEnter"
+                @keydown.esc.prevent="cancelEdit"
+            />
+
+            <!-- Поле пустое — вместо отправки микрофон, как в мессенджерах -->
+            <ChatVoiceRecorder
+                :key="activeConversation.id"
+                v-if="!editingId && !body.trim() && !pendingAttachments.length"
+                :disabled="loadingChat || voiceSending || sending"
+                @recorded="sendVoice"
+                @error="(message) => (error = message)"
+                @state="(on) => (voiceRecording = on)"
             />
 
             <button
+                v-else
                 class="chat__send"
                 type="submit"
                 :disabled="
-                sending ||
-                (!body.trim() &&
-                  !pendingAttachments.length)
+                sending || loadingChat || (savingEdit && !!editingId) || attachInput?.uploading ||
+                (!composerText.trim() &&
+                  (editingId || !pendingAttachments.length))
               "
-                :title="
+                :aria-label="editingId ? 'Сохранить изменения' : 'Отправить'"
+                :title="editingId ? 'Сохранить изменения' :
                 pendingAttachments.length &&
                 !body.trim()
                   ? 'Отправить файлы'
@@ -2297,8 +3407,10 @@ onUnmounted(() => {
                   stroke-linecap="round"
                   stroke-linejoin="round"
               >
-                <path d="M22 2 11 13" />
+                <path v-if="editingId" d="m5 12 4 4L19 6" />
+                <path v-else d="M22 2 11 13" />
                 <path
+                    v-if="!editingId"
                     d="M22 2l-7 20-4-9-9-4 20-7z"
                 />
               </svg>
@@ -2312,15 +3424,11 @@ onUnmounted(() => {
          SEARCH
          ========================================== -->
 
-    <Teleport to="body">
+    <Teleport defer :to="searchMode === 'messages' && activeConversation ? '#chat-message-search' : '#chat-people-search'">
       <Transition name="search-fade">
         <div
             v-if="searchOpen"
-            class="search-dropdown"
-            :style="{
-            top: dropdownPos.top + 'px',
-            right: dropdownPos.right + 'px',
-          }"
+            class="search-dropdown search-dropdown--inline"
             @click.stop
         >
           <div class="search-dropdown__head">
@@ -2348,38 +3456,17 @@ onUnmounted(() => {
                         ? 'Поиск в этом диалоге...'
                         : 'Игрок или клан...'
                   "
-                  autofocus
+                  ref="searchInputEl"
+                  @keydown.esc.prevent="closeSearch"
               />
             </div>
 
-            <!-- Режим поиска: по людям или по сообщениям текущего диалога -->
-            <div
-                v-if="activeConversation"
-                class="search-tabs"
-            >
-              <button
-                  type="button"
-                  class="search-tab"
-                  :class="{ 'search-tab--active': searchMode === 'people' }"
-                  @click="setSearchMode('people')"
-              >
-                Люди
-              </button>
-
-              <button
-                  type="button"
-                  class="search-tab"
-                  :class="{ 'search-tab--active': searchMode === 'messages' }"
-                  @click="setSearchMode('messages')"
-              >
-                Сообщения
-              </button>
-            </div>
+            <button type="button" class="search-panel-close" aria-label="Закрыть поиск" @click="closeSearch">✕</button>
           </div>
 
           <div class="search-body scroll-thin">
             <div
-                v-if="searchLoading || messageSearchLoading"
+                v-if="searchLoading"
                 class="search-hint"
             >
               Поиск...
@@ -2439,15 +3526,15 @@ onUnmounted(() => {
                     </div>
 
                     <div class="search-item__sub">
-                      Тир
+                      {{ bridgeRankOf(u) ? 'Звание' : 'Тир' }}
                       <b
                           :style="{
                           color:
-                            tierColors[u.tier] ||
-                            '#6b7280',
+                            rankColor(u, '#6b7280'),
+                            
                         }"
                       >
-                        {{ u.tier ?? '—' }}
+                        {{ rankLabel(u) }}
                       </b>
                     </div>
                   </div>
@@ -2584,7 +3671,7 @@ onUnmounted(() => {
               <div
                   v-if="
                   searchMode === 'messages'
-                    ? (messageSearchLoading
+                    ? (searchLoading
                         ? false
                         : !searchResults.messages.length)
                     : (!searchResults.users.length &&
@@ -2778,15 +3865,15 @@ onUnmounted(() => {
                           forward-modal__item-sub
                         "
                       >
-                        Тир
+                        {{ bridgeRankOf(u) ? 'Звание' : 'Тир' }}
                         <b
                             :style="{
                             color:
-                              tierColors[u.tier] ||
-                              '#6b7280',
+                              rankColor(u, '#6b7280'),
+                              
                           }"
                         >
-                          {{ u.tier ?? '—' }}
+                          {{ rankLabel(u) }}
                         </b>
                       </div>
                     </div>
@@ -2904,6 +3991,27 @@ onUnmounted(() => {
           <div class="action-sheet">
             <div class="action-sheet__handle"></div>
 
+            <!-- Реакция одним касанием -->
+            <div v-if="actionSheetMessage" class="action-sheet__reactions">
+              <button
+                  v-for="emoji in REACTIONS"
+                  :key="emoji"
+                  type="button"
+                  :class="{ 'is-mine': actionSheetMessage.reactions?.some((r) => r.emoji === emoji && r.mine) }"
+                  @click="toggleReaction(actionSheetMessage, emoji); closeActionSheet()"
+              >{{ emoji }}</button>
+            </div>
+
+            <button
+                v-if="actionSheetMessage"
+                type="button"
+                class="action-sheet__item"
+                @click="togglePin(actionSheetMessage); closeActionSheet()"
+            >
+              <span class="action-sheet__icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5" /><path d="M9 10.8V4h6v6.8l3 3.2v2H6v-2z" /></svg></span>
+              {{ activeConversation?.pinned_message_id === actionSheetMessage.id ? 'Открепить' : 'Закрепить' }}
+            </button>
+
             <div
                 v-if="actionSheetMessage"
                 class="action-sheet__preview"
@@ -2921,12 +4029,7 @@ onUnmounted(() => {
                   action-sheet__preview-body
                 "
               >
-                {{
-                  actionSheetMessage.body?.slice(
-                      0,
-                      120,
-                  )
-                }}
+                {{ previewText(actionSheetMessage).slice(0, 120) }}
               </div>
             </div>
 
@@ -2957,6 +4060,20 @@ onUnmounted(() => {
             </button>
 
             <button
+                v-if="canEdit(actionSheetMessage, auth.user?.id)"
+                class="action-sheet__item"
+                type="button"
+                @click="actionEdit"
+            >
+              <span class="action-sheet__icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+              </span>
+
+              Изменить
+            </button>
+
+            <button
+                v-if="actionSheetMessage?.kind !== 'gift'"
                 class="action-sheet__item"
                 type="button"
                 @click="actionForward"
@@ -2983,6 +4100,35 @@ onUnmounted(() => {
             </button>
 
             <button
+                v-if="actionSheetMessage && actionSheetMessage.user?.id !== auth.user?.id"
+                class="action-sheet__item"
+                type="button"
+                @click="actionReport"
+            >
+              <span class="action-sheet__icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 22V4" />
+                  <path d="M4 4h12l-2 4 2 4H4" />
+                </svg>
+              </span>
+
+              Пожаловаться
+            </button>
+
+            <button
+                v-if="actionSheetMessage && actionSheetMessage.user?.id === auth.user?.id"
+                class="action-sheet__item action-sheet__item--danger"
+                type="button"
+                @click="actionDelete"
+            >
+              <span class="action-sheet__icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 16h10l1-16" /></svg>
+              </span>
+
+              Удалить
+            </button>
+
+            <button
                 class="
                 action-sheet__item
                 action-sheet__item--cancel
@@ -2996,6 +4142,17 @@ onUnmounted(() => {
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Беседа: создать новую или управлять открытой -->
+    <ChatGroupModal
+        v-if="groupModal"
+        :conversation="groupModal === 'manage' ? activeConversation : null"
+        :me-id="auth.user?.id"
+        @close="groupModal = null"
+        @created="onGroupCreated"
+        @updated="onGroupUpdated"
+        @left="onGroupLeft"
+    />
   </div>
 </template>
 

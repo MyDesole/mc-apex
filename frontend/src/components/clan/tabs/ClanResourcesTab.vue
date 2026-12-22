@@ -1,4 +1,6 @@
 <script setup>
+import { notifyError } from '@/utils/toast.js'
+import PageLoader from '@/components/core/PageLoader.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref } from 'vue'
 import { myClanApi } from '@/services/clan/myClan.js'
@@ -50,6 +52,7 @@ async function load() {
     resources.value = data.data ?? []
   } catch (e) {
     console.error(e)
+    notifyError(e, 'Не удалось загрузить материалы клана. Обновите страницу.')
     resources.value = []
   } finally {
     loading.value = false
@@ -199,7 +202,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Состояния -->
-    <div v-if="loading" class="empty">Загрузка...</div>
+    <PageLoader v-if="loading" compact />
     <div v-else-if="!resources.length" class="empty">Ресурсов нет</div>
 
     <!-- Галерея скриншотов -->

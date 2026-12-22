@@ -1,11 +1,18 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
+import { notifyError } from '@/utils/toast.js'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import PlayerCard from '@/components/players/PlayerCard.vue'
 import TierTestHistory from '@/components/tiers/TierTestHistory.vue'
 import ClanBadge from '@/components/clan/ClanBadge.vue'
+import PlayerShowcase from '@/components/players/PlayerShowcase.vue'
+import PlayerSeasons from '@/components/players/profile/PlayerSeasons.vue'
+import PlayerRatingBreakdown from '@/components/players/profile/PlayerRatingBreakdown.vue'
 import RankBadge from '@/components/players/RankBadge.vue'
 import ProfileCustomizeModal from '@/components/players/ProfileCustomizeModal.vue'
+import MinecraftLinkModal from '@/components/minecraft/MinecraftLinkModal.vue'
 import TierTestForm from '@/components/tiers/TierTestForm.vue'
 import BridgeTechniqueForm from '@/components/bridge/BridgeTechniqueForm.vue'
 import BridgeTechniqueHistory from '@/components/bridge/BridgeTechniqueHistory.vue'
@@ -15,7 +22,6 @@ import { tierTestsApi } from '@/services/tiers/tierTests.js'
 
 import {
   activeTierTest,
-  refreshActiveTierTest,
   clearActiveTierTest,
   addCreatedTierTest,
   refreshTierTests,
@@ -50,7 +56,7 @@ const bridge = ref({
   },
 })
 
-const profileMode = ref('pvp')
+const profileMode = ref(user.value?.profile_mode ?? 'pvp')
 const bridgeRank = ref(null)
 
 const isBridgeProfile = computed(() => {
@@ -78,6 +84,10 @@ async function onBridgeCreated() {
  */
 const bridgeOpen = ref(true)
 const tierTestsOpen = ref(false)
+const bridgeHistoryOpened = ref(false)
+watch(bridgeOpen, (open) => {
+  if (open) bridgeHistoryOpened.value = true
+})
 
 watch(isBridgeProfile, (bridge) => {
   bridgeOpen.value = bridge
@@ -95,6 +105,11 @@ async function loadRecommendations() {
     const data = await api.get(
         `/players/${auth.user.id}`,
     )
+
+    // Own and public pages use the same freshly loaded presentation data.
+    if (data.user?.id === auth.user?.id) auth.user = { ...auth.user, ...data.user }
+    if (data.rank) auth.rank = data.rank
+    if ('rating' in data) auth.rating = data.rating
 
     recommendations.value =
         data.recommendations ?? []
@@ -119,6 +134,7 @@ async function loadRecommendations() {
         'Не удалось загрузить профиль:',
         e,
     )
+    notifyError(e, 'Не удалось загрузить профиль. Обновите страницу.')
 
     recommendations.value = []
   }
@@ -129,6 +145,9 @@ async function loadRecommendations() {
 ========================================================= */
 
 const showCustomize = ref(false)
+
+// Профиль собран в конструкторе: витрина и факты стоят в его сетке
+const builderOn = ref(false)
 
 function onCustomizeUpdated() {
   showCustomize.value = false
@@ -145,20 +164,6 @@ const showTierTestForm = ref(false)
 const activeTest = activeTierTest
 
 const showActiveTestModal = ref(false)
-
-async function loadActiveTest() {
-  if (!auth.user?.id) return
-
-  try {
-    const data = await tierTestsApi.list()
-
-    refreshActiveTierTest(
-        data.my_tests,
-    )
-  } catch {
-    clearActiveTierTest()
-  }
-}
 
 function openTierTestForm() {
   if (activeTierTest.value) {
@@ -226,13 +231,38 @@ async function cancelActiveTest() {
    INIT
 ========================================================= */
 
+/* ---------- Привязка ника по ссылке из плагина ---------- */
+
+const route = useRoute()
+const router = useRouter()
+
+const linkNick = ref(null)
+
+function openLinkFromQuery() {
+  const nick = route.query.nick
+
+  if (!nick || typeof nick !== 'string') {
+    return
+  }
+
+  linkNick.value = nick
+
+  // Убираем параметр из адреса: перезагрузка страницы не должна
+  // открывать окно снова
+  const query = { ...route.query }
+  delete query.nick
+  router.replace({ path: route.path, query })
+}
+
 onMounted(async () => {
   if (!auth.initialized) {
     await auth.fetchMe()
   }
 
-  await loadRecommendations()
-  await loadActiveTest()
+  // Пришли по ссылке из плагина на сервере — сразу показываем окно привязки
+  openLinkFromQuery()
+
+  await Promise.all([loadRecommendations(), refreshTierTests()])
 })
 </script>
 
@@ -262,33 +292,17 @@ onMounted(async () => {
       </div>
 
       <header class="profile-header">
-        <div class="profile-header__eyebrow">
-          <span class="profile-header__dot" />
-
-          PLAYER PROFILE
-
-          <span class="profile-header__line" />
-
-          <span>
-            ID // {{ user.id }}
-          </span>
-        </div>
-
         <div class="profile-header__main">
           <div>
-            <h1>
-              Профиль игрока
-            </h1>
-
-            <p>
-              Статистика · прогресс · достижения
-            </p>
+            <h1>Мой профиль</h1>
+            <p>Тир, аспекты, ачивки и настройка оформления</p>
           </div>
 
-          <div class="profile-header__status">
-            <span class="profile-header__status-dot" />
-
-            ONLINE PROFILE
+          <div class="profile-header__actions">
+            <RouterLink :to="{ name: 'discord-settings' }" class="btn btn-secondary">Discord</RouterLink>
+            <RouterLink :to="{ name: 'user', params: { id: user.username }, query: { preview: '1' } }" class="btn btn-secondary">
+              Как видят другие
+            </RouterLink>
           </div>
         </div>
       </header>
@@ -306,97 +320,57 @@ onMounted(async () => {
             :bridge-techniques="bridge.techniques"
             @edit="showCustomize = true"
             @recommendations-updated="loadRecommendations"
-        />
-      </section>
-
-      <!--
-        В bridge-профиле PvP остаётся доступным,
-        но визуально вторичен.
-      -->
-      <section
-          class="competitive-section"
-          :class="{
-            'competitive-section--demoted': isBridgeProfile,
-          }"
-      >
-        <header class="section-header">
-          <div>
-            <span>
-              COMPETITIVE STATUS
-            </span>
-
-            <h2>
-              Клан и рейтинг
-            </h2>
-          </div>
-
-          <div class="section-header__mark">
-            <i />
-            STATUS
-          </div>
-        </header>
-
-        <div class="competitive-grid">
-          <article class="competitive-card">
-            <div class="competitive-card__top">
-              <div>
-                <span>
-                  01 / ALLIANCE
-                </span>
-
-                <h3>
-                  Клан
-                </h3>
-              </div>
-
-              <b>
-                CLAN
-              </b>
-            </div>
-
-            <ClanBadge
-                :clan-member="clanMember"
+            @builder="builderOn = $event"
+        >
+          <!-- Части страницы для конструктора профиля -->
+          <template #block="{ block }">
+            <PlayerShowcase
+                v-if="block.type === 'showcase'"
+                :user="user"
+                :rank="rank"
+                is-me
+                @link-minecraft="showCustomize = true"
             />
-          </article>
-
-          <article class="competitive-card">
-            <div class="competitive-card__top">
-              <div>
-                <span>
-                  02 / LEADERBOARD
-                </span>
-
-                <h3>
-                  {{ isBridgeProfile
-                    ? 'Место в бридже'
-                    : 'Рейтинг'
-                  }}
-                </h3>
-              </div>
-
-              <b>
-                {{ isBridgeProfile
-                  ? 'BRIDGE'
-                  : 'RANK'
-                }}
-              </b>
-            </div>
-
+            <ClanBadge v-else-if="block.type === 'clan'" :clan-member="clanMember" />
             <RankBadge
-                :position="
-                  isBridgeProfile
-                    ? bridge.rank.position
-                    : rank.position
-                "
-                :total="
-                  isBridgeProfile
-                    ? bridge.rank.total
-                    : rank.total
-                "
+                v-else-if="block.type === 'rank'"
+                :position="isBridgeProfile ? bridge.rank.position : rank.position"
+                :total="isBridgeProfile ? bridge.rank.total : rank.total"
             />
-          </article>
-        </div>
+            <PlayerRatingBreakdown v-else-if="block.type === 'rating'" :rating="auth.rating" title-class="block-title" />
+            <PlayerSeasons v-else-if="block.type === 'seasons'" :user-id="user.id" title-class="block-title" />
+          </template>
+        </PlayerCard>
       </section>
+
+      <!-- Minecraft-витрина и факты одним рядом, как на странице игрока -->
+      <div v-if="!builderOn && !Array.isArray(user.profile_blocks)" class="profile-row">
+        <PlayerShowcase
+            :user="user"
+            :rank="rank"
+            is-me
+            @link-minecraft="showCustomize = true"
+        />
+
+        <aside class="profile-facts">
+          <section class="fact">
+            <h3 class="fact__title">Клан</h3>
+            <ClanBadge :clan-member="clanMember" />
+          </section>
+
+          <section class="fact">
+            <h3 class="fact__title">{{ isBridgeProfile ? 'Место в бридже' : 'Место в топе' }}</h3>
+            <RankBadge
+                :position="isBridgeProfile ? bridge.rank.position : rank.position"
+                :total="isBridgeProfile ? bridge.rank.total : rank.total"
+            />
+          </section>
+
+          <PlayerRatingBreakdown :rating="auth.rating" title-class="fact__title" />
+
+          <PlayerSeasons :user-id="user.id" title-class="fact__title" />
+        </aside>
+      </div>
 
       <!--
         Виды бриджа. Стоят там же, где раньше была запись на тир-тест:
@@ -413,9 +387,6 @@ onMounted(async () => {
 
         <header class="tests-section__header">
           <div>
-            <span class="tests-section__eyebrow">
-              BRIDGE MASTERY
-            </span>
 
             <h2>
               Виды бриджа
@@ -464,7 +435,7 @@ onMounted(async () => {
         </div>
 
         <div v-show="bridgeOpen">
-          <BridgeTechniqueHistory ref="bridgeHistory" />
+          <BridgeTechniqueHistory v-if="bridgeHistoryOpened || bridgeOpen" ref="bridgeHistory" />
         </div>
       </section>
 
@@ -480,9 +451,6 @@ onMounted(async () => {
 
         <header class="tests-section__header">
           <div>
-            <span class="tests-section__eyebrow">
-              NEXT ASCENT
-            </span>
 
             <h2>
               Тир-тесты
@@ -540,11 +508,6 @@ onMounted(async () => {
       <footer class="profile-footer">
         <span />
 
-        <div>
-          <i />
-          KEEP CLIMBING
-          <i />
-        </div>
 
         <span />
       </footer>
@@ -559,6 +522,7 @@ onMounted(async () => {
           v-model="showTierTestForm"
           :active-test="activeTest"
           @created="onTierTestCreated"
+          @bridge-created="onBridgeCreated"
       />
 
       <BridgeTechniqueForm
@@ -671,13 +635,21 @@ onMounted(async () => {
       </div>
 
       <span>
-        ASCENDING...
+        Загрузка…
       </span>
 
       <small>
         Загрузка профиля
       </small>
     </div>
+
+    <FeedList v-if="user" :user-id="user.id" heading="Мои публикации" />
+    <MinecraftLinkModal
+        v-if="linkNick"
+        :nick="linkNick"
+        @close="linkNick = null"
+        @claimed="linkNick = null"
+    />
   </main>
 </template>
 

@@ -1,0 +1,2 @@
+import java.io.*;import java.lang.instrument.Instrumentation;
+public class DisableKb {public static void agentmain(String directory,Instrumentation instrumentation)throws Exception {Class<?> cfg=Class.forName("com.windpvp.windspigot.config.WindSpigotConfig");cfg.getField("asyncKnockback").setBoolean(null,false);try(PrintWriter out=new PrintWriter(new File(directory,"disabled.txt"))){out.println("asyncKnockback="+cfg.getField("asyncKnockback").get(null));out.println("No restart. No combat thread created.");}}}

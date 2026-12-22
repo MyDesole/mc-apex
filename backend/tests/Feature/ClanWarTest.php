@@ -18,6 +18,13 @@ class ClanWarTest extends TestCase
     use ClanFixtures;
     use RefreshDatabase;
 
+    private function qualify(User $user): void
+    {
+        \App\Domains\Clan\Models\ClanMember::where('user_id', $user->id)->update(['joined_at' => now()->subDays(7)]);
+        \App\Domains\Tiers\Models\TierTest::create(['user_id' => $user->id, 'mode' => 'pvp',
+            'status' => 'completed', 'result_tier' => 'E', 'completed_at' => now()]);
+    }
+
     private function war(Clan $challenger, Clan $opponent, User $author, string $status = 'pending', array $attributes = []): ClanWar
     {
         return ClanWar::create(array_merge([
@@ -355,9 +362,10 @@ class ClanWarTest extends TestCase
         $this->assertSame(0, $theirClan->fresh()->wins);
         $this->assertSame(1, $theirClan->fresh()->losses);
 
-        // power = contribution + wins*100 - losses*50
-        $this->assertSame(100, $myClan->fresh()->power);
-        $this->assertSame(-50, $theirClan->fresh()->power);
+        // Сила — из очков игроков; в войне никто не записался, поэтому 0.
+        // Очки за участие и победу проверяет RatingPointsTest.
+        $this->assertSame(0, $myClan->fresh()->power);
+        $this->assertSame(0, $theirClan->fresh()->power);
     }
 
     public function test_opponent_reports_result_and_opponent_wins(): void
@@ -378,8 +386,8 @@ class ClanWarTest extends TestCase
         $this->assertSame($theirClan->id, $war->fresh()->winner_clan_id);
         $this->assertSame(1, $theirClan->fresh()->wins);
         $this->assertSame(1, $myClan->fresh()->losses);
-        $this->assertSame(-50, $myClan->fresh()->power);
-        $this->assertSame(100, $theirClan->fresh()->power);
+        $this->assertSame(0, $myClan->fresh()->power);
+        $this->assertSame(0, $theirClan->fresh()->power);
     }
 
     /**
@@ -508,6 +516,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")
             ->assertOk()
@@ -529,6 +538,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertOk();
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertStatus(422);
@@ -591,6 +601,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $this->actingAs($member)->postJson("/api/wars/{$war->id}/join")->assertOk();
         $this->assertDatabaseCount('clan_war_participants', 1);
@@ -633,6 +644,7 @@ class ClanWarTest extends TestCase
 
         $member = $this->user();
         $this->member($myClan, $member);
+        $this->qualify($member);
 
         $response = $this->actingAs($member)->getJson("/api/wars/{$war->id}")->assertOk();
 

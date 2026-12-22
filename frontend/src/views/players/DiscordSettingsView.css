@@ -1,0 +1,63 @@
+.discord-settings {
+  width: min(100% - 32px, 480px);
+  margin: clamp(24px, 8vh, 80px) auto;
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text);
+}
+
+.discord-settings h1 {
+  margin: 12px 0 20px;
+  font-size: clamp(22px, 5vw, 30px);
+  line-height: 1.15;
+}
+
+.discord-settings p {
+  margin: 0 0 16px;
+  color: var(--text-dim);
+}
+
+.discord-settings strong {
+  overflow-wrap: anywhere;
+}
+
+.discord-settings__back {
+  color: var(--accent-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.discord-settings label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.discord-settings input {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.discord-settings :is(a, input, button):focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 3px;
+}
+
+.discord-settings [role='alert'],
+.discord-settings [role='status'] {
+  margin-top: 16px;
+}
+
+.discord-settings .discord-settings__error {
+  color: var(--danger, #f5a6ac);
+}

@@ -2,14 +2,15 @@
 
 namespace App\Domains\Auth\Controllers\Api;
 
-use App\Http\Controllers\Controller;
+use App\Domains\Auth\Mail\EmailVerificationCode;
 use App\Domains\Auth\Requests\Auth\LoginRequest;
 use App\Domains\Auth\Requests\Auth\RegisterRequest;
 use App\Domains\Auth\Requests\Auth\SendVerificationCodeRequest;
 use App\Domains\Auth\Requests\Auth\VerifyCodeRequest;
-use App\Domains\Auth\Mail\EmailVerificationCode;
 use App\Domains\Auth\Services\AuthService;
 use App\Domains\Auth\Services\EmailVerificationService;
+use App\Domains\Core\Services\LaunchAnnouncements;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,8 +25,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly AuthService $auth,
         private readonly EmailVerificationService $verification,
-    ) {
-    }
+    ) {}
 
     public function login(LoginRequest $request): JsonResponse
     {
@@ -36,6 +36,7 @@ class AuthController extends Controller
         );
 
         $request->session()->regenerate();
+        app(LaunchAnnouncements::class)->registerLogin($user, LaunchAnnouncements::identity($request));
 
         return response()->json([
             'message' => 'Вход выполнен успешно.',
@@ -57,6 +58,11 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
+        if ($request->query('view') === 'identity') {
+            return response()->json(['user' => ['id' => $request->user()->getKey()]])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
         return response()->json(
             $this->auth->me($request->user())
         );
@@ -74,7 +80,7 @@ class AuthController extends Controller
         Mail::to($email)->send(new EmailVerificationCode($code));
 
         return response()->json([
-            'message' => 'Код отправлен на ' . $email,
+            'message' => 'Код отправлен на '.$email,
             'email' => $email,
         ]);
     }
@@ -111,6 +117,7 @@ class AuthController extends Controller
         $this->auth->loginAfterRegister($user);
 
         $request->session()->regenerate();
+        app(LaunchAnnouncements::class)->registerLogin($user, LaunchAnnouncements::identity($request));
 
         return response()->json([
             'message' => 'Аккаунт создан. Добро пожаловать!',

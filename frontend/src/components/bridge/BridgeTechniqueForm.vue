@@ -11,6 +11,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { bridgeApi } from '@/services/bridge/bridge.js'
+import BridgeRankingHint from './BridgeRankingHint.vue'
 import BridgeVideoUploader from '@/components/bridge/BridgeVideoUploader.vue'
 
 const props = defineProps({
@@ -41,7 +42,10 @@ const catalog = ref([])
  */
 const available = computed(() =>
     catalog.value.filter(
-        row => !row.submission || row.submission.status === 'rejected',
+        row => !row.submission
+            || row.submission.status === 'rejected'
+            // Пересдача: подтверждённый вид можно переснять, пока её не ждёт тестер
+            || (row.submission.is_confirmed && !row.submission.retake_pending),
     ),
 )
 
@@ -205,6 +209,7 @@ watch(
         </header>
 
         <div class="bridge-modal__body">
+          <BridgeRankingHint />
           <!-- Ошибка -->
           <div
               v-if="error"
@@ -289,7 +294,7 @@ watch(
                       @click="selectTechnique(row.technique.id)"
                   >
                     <span>
-                      {{ row.technique.label }}
+                      {{ row.technique.label }}{{ row.submission?.is_confirmed ? ' (пересдача)' : '' }}
                     </span>
 
                     <svg

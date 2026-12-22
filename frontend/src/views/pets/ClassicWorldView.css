@@ -1,0 +1,267 @@
+/* Карта-мир: деревня на холмах. Постройки стоят на земле и собраны из CSS-блоков в пиксельном стиле. */
+.world { position: fixed; z-index: 10; inset: var(--header-height, 64px) 0 0 0; overflow: hidden; image-rendering: pixelated; }
+.world__scene {
+  position: relative; height: 100%; overflow: clip; border: 0; box-shadow: inset 0 4px 0 #1b0f06;
+  background: linear-gradient(#6ec1ff 0, #bfe6ff 36%, #4f9a3c 36%); transition: filter 0.25s;
+}
+.world__scene.is-dim { filter: brightness(0.5); pointer-events: none; }
+.world__scene.is-entering { filter: brightness(1.15); pointer-events: none; }
+
+/* Небо */
+.w-sky { position: absolute; inset: 0 0 64% 0; }
+.w-sun { position: absolute; top: 24px; right: 70px; width: 56px; height: 56px; background: #ffe45c; box-shadow: 0 0 0 8px rgba(255, 228, 92, 0.35), 0 0 0 18px rgba(255, 228, 92, 0.16); }
+.w-cloud { position: absolute; width: 110px; height: 26px; background: #fff; box-shadow: 18px -14px 0 #fff, 50px -14px 0 #fff, 70px 0 0 #fff; opacity: 0.93; animation: w-drift 80s linear infinite; }
+.w-cloud--a { top: 70px; left: -160px; }
+.w-cloud--b { top: 36px; left: -420px; transform: scale(0.7); animation-duration: 120s; animation-delay: -50s; }
+.w-cloud--c { top: 110px; left: -700px; transform: scale(0.5); animation-duration: 150s; animation-delay: -90s; }
+@keyframes w-drift { to { transform: translateX(1700px); } }
+
+/* Холмы и земля */
+.w-hills { position: absolute; left: 0; right: 0; top: 22%; height: 15%; }
+.w-hills i { position: absolute; bottom: 0; background: #3d7f2e; clip-path: polygon(0 100%, 12% 40%, 28% 12%, 45% 40%, 60% 100%); }
+.w-hills i:nth-child(1) { left: 2%; width: 34%; height: 100%; }
+.w-hills i:nth-child(2) { left: 30%; width: 40%; height: 85%; background: #3a7a2b; }
+.w-hills i:nth-child(3) { left: 62%; width: 40%; height: 100%; background: #356f27; }
+.w-ground { position: absolute; inset: 36% 0 0 0; background: repeating-conic-gradient(#4f9a3c 0 25%, #468c35 0 50%) 0 0 / 36px 36px; }
+/* Дорожка между рядами домов и тропа вниз */
+.w-path { position: absolute; background: repeating-conic-gradient(#c9a66b 0 25%, #bd9a5e 0 50%) 0 0 / 18px 18px; }
+.w-path--a { left: 3%; right: 3%; top: 69%; height: 34px; }
+.w-path--b { left: 49%; width: 34px; top: 38%; bottom: 0; }
+
+/* HUD */
+.w-hud { position: absolute; z-index: 5; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.w-title { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px; color: #fff; background: #7c4a21; border: 4px solid #4a2a10; box-shadow: inset 0 4px 0 #a8672f, 4px 4px 0 rgba(0, 0, 0, 0.35); }
+.w-title h1 { margin: 0; font-size: 19px; text-shadow: 2px 2px 0 #4a2a10; }
+.w-wallet { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.w-chip { padding: 6px 12px; font-size: 13px; font-weight: 800; color: #fff; text-decoration: none; background: rgba(20, 12, 6, 0.8); border: 3px solid #4a2a10; }
+.w-chip--ruble { color: #ffd45c; }
+.w-error { position: absolute; z-index: 5; top: 60px; left: 12px; margin: 0; padding: 6px 12px; font-size: 13px; background: rgba(90, 20, 20, 0.9); }
+
+/* Постройки: низ элемента (табличка) стоит на точке земли x/y */
+.bld {
+  position: absolute; z-index: 3; width: 132px; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  translate: -50% -100%; background: none; border: 0; cursor: pointer; color: #fff; font: inherit; transition: transform 0.12s steps(3);
+  --roof: #8b2b2b; --wall: #b13a3a; --door: #3a1a0a; --deco: transparent;
+}
+.bld:hover { transform: translateY(-4px); }
+.bld:hover .bld__name { background: #a8672f; }
+.bld:hover .bld__door { background: #ffd45c; }
+.bld__art { position: relative; display: block; width: 104px; height: 84px; }
+/* Тень на земле: дом не висит в воздухе */
+.bld__art::after { content: ""; position: absolute; left: -10px; right: -18px; bottom: -7px; height: 12px; background: rgba(0, 0, 0, 0.32); border-radius: 50%; z-index: -1; }
+.bld__roof { position: absolute; left: -6px; right: -6px; top: 0; height: 36px; background: var(--roof); border: 4px solid rgba(0, 0, 0, 0.45); clip-path: polygon(8% 100%, 0 100%, 14% 0, 86% 0, 100% 100%, 92% 100%); }
+.bld__wall { position: absolute; left: 0; right: 0; top: 30px; bottom: 0; background: repeating-linear-gradient(90deg, var(--wall) 0 18px, rgba(0, 0, 0, 0.18) 18px 21px); border: 4px solid rgba(0, 0, 0, 0.45); }
+.bld__door { position: absolute; left: 50%; bottom: 0; width: 26px; height: 34px; margin-left: -13px; background: var(--door); border: 3px solid rgba(0, 0, 0, 0.5); border-bottom: 0; transition: background 0.1s; }
+.bld__deco { position: absolute; right: 8px; top: 40px; width: 14px; height: 14px; background: var(--deco); border: 3px solid rgba(0, 0, 0, 0.4); }
+.bld__name { padding: 2px 8px; font-size: 12px; font-weight: 800; white-space: nowrap; background: #7c4a21; border: 3px solid #4a2a10; box-shadow: inset 0 3px 0 #a8672f; text-shadow: 1px 1px 0 #4a2a10; }
+.bld__badge {
+  position: absolute; top: -8px; right: 6px; min-width: 24px; padding: 2px 6px; font-size: 12px; text-align: center; color: #fff; background: #e23b3b; border: 3px solid #fff;
+  animation: w-pop 1.1s steps(2) infinite;
+}
+@keyframes w-pop { 50% { transform: translateY(-3px); } }
+.bld.is-locked .bld__art { filter: grayscale(0.7) brightness(0.8); }
+/* Вход: дверь распахивается и светится, здание надвигается */
+.bld.is-entering .bld__art { animation: w-zoom 0.42s steps(6) forwards; }
+.bld.is-entering .bld__door { background: #ffe9a8; box-shadow: 0 0 18px 8px rgba(255, 233, 168, 0.85); animation: w-door 0.42s steps(4) forwards; }
+@keyframes w-zoom { to { transform: scale(1.5); } }
+@keyframes w-door { from { width: 26px; margin-left: -13px; } to { width: 6px; margin-left: -3px; } }
+
+/* Облик построек */
+.bld--house { --roof: #2b5fb1; --wall: #d9c9a0; --door: #6b3b14; --deco: #8fd3ff; }
+.bld--forge { --roof: #4b4b55; --wall: #6e6e78; --door: #1a1a1a; --deco: #ff7a1a; }
+.bld--forge .bld__roof { clip-path: polygon(0 100%, 0 20%, 100% 20%, 100% 100%); height: 28px; }
+.bld--barn { --roof: #8b2b2b; --wall: #b13a3a; --door: #3a1a0a; --deco: #e8dcc0; }
+.bld--gate { --roof: #a8672f; --wall: #7c4a21; --door: #ffd45c; --deco: #4ade80; }
+.bld--gate .bld__roof { clip-path: polygon(0 100%, 0 0, 20% 0, 20% 60%, 80% 60%, 80% 0, 100% 0, 100% 100%); background: #ffd45c; }
+.bld--mine { --roof: #5a5a63; --wall: #6a6a72; --door: #0d0d12; --deco: #ffd45c; }
+.bld--mine .bld__roof { clip-path: polygon(0 100%, 18% 20%, 40% 0, 62% 14%, 84% 6%, 100% 100%); height: 44px; background: #5a5a63; }
+.bld--dungeon { --roof: #3b3340; --wall: #4d4552; --door: #08060a; --deco: #ff7a1a; }
+.bld--dungeon .bld__roof { clip-path: polygon(0 100%, 0 30%, 12% 30%, 12% 0, 30% 0, 30% 30%, 70% 30%, 70% 0, 88% 0, 88% 30%, 100% 30%, 100% 100%); }
+.bld--board { --roof: #6b4a1c; --wall: #8a5a2a; --door: #e8dcc0; --deco: #e23b3b; }
+.bld--board .bld__roof { clip-path: polygon(0 100%, 4% 20%, 96% 20%, 100% 100%); height: 26px; }
+.bld--board .bld__door { width: 46px; height: 30px; margin-left: -23px; bottom: 14px; border-bottom: 3px solid rgba(0, 0, 0, 0.5); background: repeating-linear-gradient(#e8dcc0 0 5px, #cdbf9a 5px 7px); }
+.bld--academy { --roof: #2b4a8a; --wall: #d9c9a0; --door: #4a2a6a; --deco: #c084fc; }
+.bld--academy .bld__roof { clip-path: polygon(0 100%, 50% 0, 100% 100%); height: 42px; }
+.bld--academy .bld__art::before { content: ""; position: absolute; left: 50%; top: -14px; width: 8px; height: 8px; margin-left: -4px; background: #c084fc; box-shadow: 0 0 12px 4px rgba(192, 132, 252, 0.8); animation: w-glint 1.6s steps(2) infinite; }
+.bld--rift { --roof: #3a1d6b; --wall: #2a1650; --door: #a855f7; --deco: #c4b5fd; }
+.bld--rift .bld__roof { clip-path: polygon(0 100%, 10% 20%, 28% 60%, 50% 0, 72% 60%, 90% 20%, 100% 100%); height: 38px; }
+.bld--lavka { --roof: #b8860b; --wall: #7a4a1f; --door: #3a1a0a; --deco: #ffd45c; }
+.bld--lavka .bld__roof { background: repeating-linear-gradient(90deg, #b8860b 0 16px, #ffd45c 16px 32px); clip-path: polygon(0 100%, 6% 0, 94% 0, 100% 100%); height: 28px; }
+.bld--arena { --roof: #c9a66b; --wall: #d9bd85; --door: #3a1a0a; --deco: #e23b3b; }
+.bld--arena .bld__roof { clip-path: polygon(0 100%, 6% 30%, 94% 30%, 100% 100%); height: 34px; }
+.bld--camp { --roof: #2f8f5b; --wall: #3aa56a; --door: #1f4d33; --deco: #ffd45c; }
+.bld--camp .bld__roof { clip-path: polygon(50% 0, 100% 100%, 0 100%); height: 56px; }
+.bld--camp .bld__wall { top: 52px; }
+.bld--stall { --roof: #e23b3b; --wall: #a8672f; --door: #4a2a10; --deco: #fff; }
+.bld--stall .bld__roof { background: repeating-linear-gradient(90deg, #e23b3b 0 16px, #fff 16px 32px); clip-path: polygon(0 100%, 6% 0, 94% 0, 100% 100%); height: 28px; }
+.bld--market { --roof: #2f8f5b; --wall: #8a5a2a; --door: #4a2a10; --deco: #ffd45c; }
+.bld--market .bld__roof { background: repeating-linear-gradient(90deg, #2f8f5b 0 16px, #ffd45c 16px 32px); clip-path: polygon(0 100%, 6% 0, 94% 0, 100% 100%); height: 28px; }
+.bld--chest { --roof: #a8672f; --wall: #7c4a21; --door: #ffd45c; --deco: #ffd45c; }
+.bld--chest .bld__art { width: 70px; height: 56px; }
+.bld--chest .bld__roof { clip-path: polygon(8% 100%, 0 100%, 6% 0, 94% 0, 100% 100%, 92% 100%); height: 24px; }
+.bld--chest .bld__wall { top: 20px; }
+.bld--chest .bld__door { width: 14px; height: 16px; margin-left: -7px; bottom: 14px; border-bottom: 3px solid rgba(0, 0, 0, 0.5); }
+.bld--chest .bld__deco { display: none; }
+.bld--museum { --roof: #7e5bb5; --wall: #e6dcc6; --door: #3a2a5a; --deco: #c084fc; }
+.bld--museum .bld__roof { clip-path: polygon(0 100%, 50% 0, 100% 100%); height: 38px; }
+.bld--hall { --roof: #b8860b; --wall: #8f6a2a; --door: #2a1a08; --deco: #ffd45c; }
+.bld--hall .bld__roof { clip-path: polygon(0 100%, 0 40%, 25% 40%, 25% 0, 75% 0, 75% 40%, 100% 40%, 100% 100%); }
+.bld--store { --roof: #3b6e3b; --wall: #a8844a; --door: #4a2a10; --deco: #fff; }
+.bld--store .bld__roof { clip-path: polygon(0 100%, 4% 20%, 96% 20%, 100% 100%); height: 30px; }
+
+/* Декор: всё стоит основанием на точке x/y, под зданиями по глубине */
+.w-decor { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.w-decor > i { position: absolute; display: block; translate: -50% -100%; }
+.w-tree { width: 40px; height: 64px; scale: var(--s); transform-origin: 50% 100%; animation: w-sway 4s steps(2) infinite; }
+.w-tree::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 10px; height: 22px; margin-left: -5px; background: #6b3f1b; box-shadow: inset -3px 0 0 #4a2a10; }
+.w-tree::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 46px; background: #2f7a2b; box-shadow: inset 6px 6px 0 #3f9a38, inset -6px -6px 0 #256322; clip-path: polygon(20% 100%, 0 70%, 8% 40%, 24% 20%, 40% 0, 60% 0, 76% 20%, 92% 40%, 100% 70%, 80% 100%); }
+.w-tree b { position: absolute; left: 50%; bottom: -3px; width: 36px; height: 8px; margin-left: -18px; background: rgba(0, 0, 0, 0.25); border-radius: 50%; z-index: -1; }
+@keyframes w-sway { 50% { rotate: 1.5deg; } }
+.w-bush { width: 30px; height: 18px; background: #3f9a38; box-shadow: inset 4px 4px 0 #56b84c, inset -4px -4px 0 #2b7527; clip-path: polygon(0 100%, 6% 40%, 30% 10%, 55% 0, 80% 20%, 100% 55%, 100% 100%); }
+.w-flower { width: 8px; height: 8px; background: #ffd45c; box-shadow: 0 0 0 2px #fff0; animation: w-bob 3s steps(2) infinite; }
+.w-flower--1 { background: #ff6b9a; }
+.w-flower--2 { background: #fff; }
+.w-flower--3 { background: #8fd3ff; }
+@keyframes w-bob { 50% { translate: -50% calc(-100% - 2px); } }
+.w-lamp { width: 6px; height: 40px; background: #3a2a1a; }
+.w-lamp::before { content: ""; position: absolute; left: -5px; top: -10px; width: 16px; height: 12px; background: #fff3b0; border: 3px solid #3a2a1a; }
+.is-night .w-lamp::before { box-shadow: 0 0 22px 12px rgba(255, 220, 120, 0.6); }
+/* Река внизу с мостиком; вода переливается */
+.w-river { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: repeating-linear-gradient(90deg, #3d8bd9 0 24px, #5aa5ec 24px 48px); animation: w-flow 3s linear infinite; border-top: 4px solid #2b6bb0; }
+@keyframes w-flow { to { background-position-x: 48px; } }
+.w-bridge { position: absolute; left: 49%; top: -22px; width: 72px; height: 44px; background: repeating-linear-gradient(90deg, #a8672f 0 12px, #8a5222 12px 14px); border: 4px solid #4a2a10; }
+.w-fly { width: 10px; height: 8px; background: #ff9ad5; clip-path: polygon(0 20%, 40% 50%, 0 90%, 50% 70%, 100% 90%, 60% 50%, 100% 20%, 50% 40%); animation: w-flutter 6s ease-in-out infinite alternate; }
+@keyframes w-flutter { 25% { translate: 40px -30px; } 50% { translate: 90px 10px; } 75% { translate: 140px -24px; } 100% { translate: 200px 0; } }
+.w-bird { position: absolute; width: 16px; height: 6px; border-top: 3px solid #2a2a35; border-radius: 50% 50% 0 0; animation: w-fly-by 40s linear infinite; }
+@keyframes w-fly-by { from { translate: -10vw 0; } to { translate: 110vw 30px; } }
+/* Ночь, закат и звёзды */
+.w-star, .w-moon { display: none; }
+.w-dark { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: transparent; transition: background 2s; }
+.is-dusk .w-dark { background: rgba(255, 120, 60, 0.16); }
+.is-night .w-dark { background: rgba(10, 16, 56, 0.5); }
+.is-night.world__scene { background: linear-gradient(#0b1030 0, #26306b 36%, #2f6a2a 36%); }
+.is-night .w-star { display: block; position: absolute; width: 3px; height: 3px; background: #fff; animation: w-twinkle 2.5s steps(2) infinite; }
+@keyframes w-twinkle { 50% { opacity: 0.2; } }
+.w-moon { position: absolute; top: 24px; right: 70px; width: 48px; height: 48px; background: #f3efd8; box-shadow: inset -12px 0 0 #cfc9a6, 0 0 0 10px rgba(243, 239, 216, 0.15); border-radius: 50%; }
+.is-night .w-moon { display: block; }
+.is-night .w-cloud { opacity: 0.25; }
+.is-night .bld__deco { box-shadow: 0 0 18px 10px rgba(255, 210, 100, 0.65); }
+/* Живые детали построек */
+.bld--forge .bld__art::before, .bld--mine .bld__art::before { content: ""; position: absolute; left: 70%; top: -8px; width: 12px; height: 12px; background: rgba(230, 230, 235, 0.8); animation: w-smoke 3s linear infinite; }
+@keyframes w-smoke { from { translate: 0 0; opacity: 0.9; } to { translate: 14px -46px; scale: 2.2; opacity: 0; } }
+.bld--rift .bld__art::before { content: ""; position: absolute; left: 50%; bottom: 60px; width: 22px; height: 220px; margin-left: -11px; background: linear-gradient(transparent, rgba(168, 85, 247, 0.65)); box-shadow: 0 0 24px 10px rgba(168, 85, 247, 0.4); animation: w-beam 1.6s steps(3) infinite; pointer-events: none; z-index: -1; }
+@keyframes w-beam { 50% { opacity: 0.55; width: 14px; margin-left: -7px; } }
+.bld--rift .bld__door { animation: w-portal 1.2s steps(2) infinite; }
+@keyframes w-portal { 50% { background: #d8b4fe; } }
+.bld--dungeon .bld__deco, .bld--forge .bld__deco { animation: w-flick 0.5s steps(2) infinite; }
+@keyframes w-flick { 50% { opacity: 0.55; } }
+.bld--lavka .bld__deco, .bld--market .bld__deco, .bld--hall .bld__deco { animation: w-glint 2.2s steps(2) infinite; }
+@keyframes w-glint { 50% { background: #fff; } }
+.bld--arena .bld__art::before { content: ""; position: absolute; left: 6px; top: -22px; width: 18px; height: 14px; background: #e23b3b; box-shadow: 56px 0 0 #e23b3b; animation: w-flag 0.8s steps(2) infinite; }
+@keyframes w-flag { 50% { height: 10px; } }
+
+/* Вторая локация: Цитадель. Тот же каркас сцены, другой облик */
+.world__scene { animation: w-in 0.4s steps(5); }
+@keyframes w-in { from { opacity: 0.2; } }
+.w-loc { margin-left: 4px; padding: 2px 8px; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #ffe9a8; background: rgba(0, 0, 0, 0.35); border: 2px solid #4a2a10; }
+.world__scene--citadel { background: linear-gradient(#1a0a24 0, #4a1f3a 36%, #2c2630 36%); }
+.world__scene--citadel .w-cloud { background: #6b3a5a; box-shadow: 18px -14px 0 #6b3a5a, 50px -14px 0 #6b3a5a, 70px 0 0 #6b3a5a; opacity: 0.6; }
+.world__scene--citadel .w-star { display: block; position: absolute; width: 3px; height: 3px; background: #ffd9b0; animation: w-twinkle 2.5s steps(2) infinite; }
+.world__scene--citadel .w-moon { display: block; background: #ffb48a; box-shadow: inset -12px 0 0 #e8845a, 0 0 0 10px rgba(255, 140, 90, 0.18); }
+.world__scene--citadel .w-hills i { background: #2a1830; clip-path: polygon(0 100%, 14% 30%, 24% 55%, 38% 6%, 52% 55%, 60% 100%); }
+.world__scene--citadel .w-hills i:nth-child(2) { background: #351d3c; }
+.world__scene--citadel .w-hills i:nth-child(3) { background: #24132a; }
+.world__scene--citadel .w-ground { background: repeating-conic-gradient(#3a343f 0 25%, #302a35 0 50%) 0 0 / 36px 36px; }
+.world__scene--citadel .w-path { background: repeating-conic-gradient(#5a5260 0 25%, #4d4553 0 50%) 0 0 / 18px 18px; }
+.world__scene--citadel .w-dark { background: rgba(60, 10, 30, 0.22); }
+.world__scene--citadel .w-sky { z-index: 0; }
+.w-pillar { width: 26px; height: 90px; background: repeating-linear-gradient(#5f5868 0 12px, #4d4553 12px 14px); border: 3px solid #2a2230; box-shadow: inset 4px 0 0 #7a7186; }
+.w-pillar::before { content: ""; position: absolute; left: -7px; right: -7px; top: -8px; height: 10px; background: #6f677a; border: 3px solid #2a2230; }
+.w-banner { width: 22px; height: 54px; background: #8b1f3a; border: 3px solid #4a0f1f; clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); animation: w-flag 1.2s steps(2) infinite; }
+.w-torchpost { width: 6px; height: 36px; background: #3a2a1a; }
+.w-torchpost::before { content: ""; position: absolute; left: -6px; top: -16px; width: 18px; height: 18px; background: #ff9a2a; box-shadow: 0 0 22px 8px rgba(255, 140, 40, 0.65); animation: w-flick 0.5s steps(2) infinite; }
+.w-ember { width: 4px; height: 4px; background: #ff7a3a; box-shadow: 0 0 8px 2px rgba(255, 120, 50, 0.7); animation: w-ember 5s linear infinite; }
+@keyframes w-ember { from { opacity: 0.9; translate: 0 0; } to { opacity: 0; translate: 20px -90px; } }
+.w-lava { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: repeating-linear-gradient(90deg, #e8501a 0 24px, #ff8a2a 24px 48px); border-top: 4px solid #8a2a0a; animation: w-flow 2.4s linear infinite; box-shadow: 0 -16px 40px 6px rgba(255, 90, 20, 0.35); }
+.bld--castle { --roof: #3b3340; --wall: #5a5260; --door: #1a0a24; --deco: #ff7a1a; }
+.bld--castle .bld__art { width: 120px; height: 100px; }
+.bld--castle .bld__roof { clip-path: polygon(0 100%, 0 20%, 10% 20%, 10% 0, 24% 0, 24% 20%, 38% 20%, 38% 0, 52% 0, 52% 20%, 66% 20%, 66% 0, 80% 0, 80% 20%, 90% 20%, 90% 0, 100% 0, 100% 100%); height: 44px; }
+.bld--castle .bld__wall { top: 36px; }
+.bld--castle .bld__door { width: 36px; height: 52px; margin-left: -18px; border-radius: 18px 18px 0 0; background: radial-gradient(circle at 50% 70%, #a855f7, #1a0a24 70%); }
+.bld--castle .bld__deco { display: none; }
+.bld--signpost .bld__art { width: 60px; height: 70px; }
+.bld--signpost .bld__roof { left: 24px; right: auto; top: 0; width: 12px; height: 70px; background: #6b4a1c; clip-path: none; border: 3px solid #3a2810; }
+.bld--signpost .bld__wall { left: 0; right: auto; top: 8px; width: 60px; bottom: auto; height: 22px; background: #8a5a2a; border: 3px solid #4a2a10; }
+.bld--signpost .bld__door, .bld--signpost .bld__deco { display: none; }
+.bld--castle .bld__badge { display: none; }
+
+/* Питомцы на дорожке */
+@keyframes w-roam { to { translate: min(86vw, 1020px) 0; } }
+.w-legend { position: absolute; z-index: 5; left: 12px; bottom: 10px; margin: 0; padding: 5px 10px; font-size: 12px; color: #fff; background: rgba(0, 0, 0, 0.5); }
+
+/* Интерьер: стены, пол, декор. Дверь-створки разъезжаются при входе. */
+.room {
+  position: fixed; z-index: 60; inset: var(--header-height, 64px) 0 0 0; display: flex; flex-direction: column; overflow: hidden;
+  --wall-a: #6b4a2a; --wall-b: #5d3f23; --floor-a: #8a5a30; --floor-b: #7a4f29; --glow: #ffd45c;
+  background: repeating-linear-gradient(90deg, var(--wall-a) 0 40px, var(--wall-b) 40px 44px);
+}
+.room__top { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: rgba(0, 0, 0, 0.45); border-bottom: 4px solid #1b0f06; }
+.room__exit { padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 800; color: #fff; cursor: pointer; background: #8b2b2b; border: 3px solid #4a1414; box-shadow: 0 3px 0 #2a0c0c; }
+.room__exit:hover { filter: brightness(1.2); }
+.room__sign { padding: 4px 22px; font-size: 18px; font-weight: 800; color: #fff; text-shadow: 2px 2px 0 #4a2a10; background: #7c4a21; border: 4px solid #4a2a10; box-shadow: inset 0 4px 0 #a8672f; }
+.room__wallet { display: flex; gap: 8px; }
+.room__wall { position: relative; z-index: 1; flex: none; display: flex; justify-content: space-around; align-items: flex-start; height: 74px; padding: 10px 24px 0; background: linear-gradient(rgba(0, 0, 0, 0.25), transparent); }
+.room__wall i { display: block; width: 28px; height: 40px; background: var(--glow); border: 4px solid rgba(0, 0, 0, 0.55); box-shadow: 0 0 22px 4px rgba(255, 212, 92, 0.35); }
+.room__body { position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: rgba(12, 8, 4, 0.78); border-top: 4px solid #1b0f06; }
+.room__floor { flex: none; height: 28px; background: repeating-linear-gradient(90deg, var(--floor-a) 0 56px, var(--floor-b) 56px 60px); border-top: 4px solid #1b0f06; }
+
+/* Двери-створки: открываются сразу после входа */
+.room__doors { position: absolute; z-index: 9; inset: 0; display: flex; pointer-events: none; }
+.room__doors i { flex: 1; background: repeating-linear-gradient(90deg, #7c4a21 0 26px, #4a2a10 26px 30px); border: 6px solid #3a2210; animation: room-open 0.55s steps(8) 0.05s forwards; }
+.room__doors i:first-child { transform-origin: left; }
+.room__doors i:last-child { transform-origin: right; }
+@keyframes room-open { to { transform: scaleX(0); } }
+.room-enter-active { animation: room-fade 0.2s; }
+.room-leave-active { transition: opacity 0.2s; }
+.room-leave-to { opacity: 0; }
+@keyframes room-fade { from { opacity: 0; } }
+
+/* У каждого здания свои стены, пол и «окна» */
+.room--barn, .room--gate { --wall-a: #8a5a30; --wall-b: #744a26; --floor-a: #b8943c; --floor-b: #a4822f; --glow: #bfe6ff; }
+.room--barn .room__wall i, .room--gate .room__wall i { height: 34px; border-radius: 0; }
+.room--house, .room--store { --wall-a: #d6c6a0; --wall-b: #c4b48e; --floor-a: #8a5a30; --floor-b: #7a4f29; --glow: #8fd3ff; }
+.room--forge, .room--mine { --wall-a: #4a4a52; --wall-b: #3d3d44; --floor-a: #2f2f35; --floor-b: #26262b; --glow: #ff7a1a; }
+.room--forge .room__wall i, .room--mine .room__wall i { width: 12px; height: 34px; background: #ff7a1a; box-shadow: 0 0 26px 8px rgba(255, 122, 26, 0.5); animation: room-flame 0.8s steps(2) infinite; }
+.room--dungeon { --wall-a: #3b3340; --wall-b: #2e2833; --floor-a: #26212b; --floor-b: #1d1922; --glow: #ff7a1a; }
+.room--dungeon .room__wall i { width: 12px; height: 34px; background: #ff7a1a; box-shadow: 0 0 26px 8px rgba(255, 122, 26, 0.5); animation: room-flame 0.8s steps(2) infinite; }
+.room--board { --wall-a: #8a5a2a; --wall-b: #774b22; --floor-a: #b8943c; --floor-b: #a4822f; --glow: #ffd45c; }
+.room--academy { --wall-a: #3a3a6a; --wall-b: #2e2e58; --floor-a: #4a3a6a; --floor-b: #3d2f5a; --glow: #c084fc; }
+.room--rift { --wall-a: #2a1650; --wall-b: #1d0f3a; --floor-a: #1a1030; --floor-b: #140b26; --glow: #a855f7; }
+.room--rift .room__wall i { width: 12px; height: 34px; background: #a855f7; box-shadow: 0 0 26px 8px rgba(168, 85, 247, 0.55); animation: room-flame 0.8s steps(2) infinite; }
+.room--lavka { --wall-a: #7a4a1f; --wall-b: #6a3f19; --floor-a: #c9a66b; --floor-b: #bd9a5e; --glow: #ffd45c; }
+.room--arena { --wall-a: #c9a66b; --wall-b: #b8955a; --floor-a: #e3c88b; --floor-b: #d9bd7a; --glow: #e23b3b; }
+.room--arena .room__wall { height: 92px; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 22px, transparent 22px 44px), linear-gradient(rgba(0, 0, 0, 0.3), transparent); }
+.room--arena .room__wall i { width: 34px; height: 56px; background: var(--glow); clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); border: 0; box-shadow: none; }
+.room--camp { --wall-a: #3a8a5a; --wall-b: #2f7a4c; --floor-a: #6a9a3c; --floor-b: #5d8a33; --glow: #ffd45c; }
+.room--stall { --wall-a: #a8672f; --wall-b: #96592a; --floor-a: #c9a66b; --floor-b: #bd9a5e; --glow: #fff; }
+.room--chest { --wall-a: #5a3a1c; --wall-b: #4a2f16; --floor-a: #7c4a21; --floor-b: #6b3f1b; --glow: #ffd45c; }
+.room--museum { --wall-a: #e6dcc6; --wall-b: #d6caaa; --floor-a: #7e5bb5; --floor-b: #6d4ea1; --glow: #c084fc; }
+.room--hall { --wall-a: #8f6a2a; --wall-b: #7c5a22; --floor-a: #5a3a1c; --floor-b: #4a2f16; --glow: #ffd45c; }
+@keyframes room-flame { 50% { height: 40px; opacity: 0.85; } }
+
+@media (max-width: 760px) {
+  .world { inset: var(--header-height, 64px) 0 0 0; overflow-y: auto; }
+  .world__scene { height: auto; min-height: 100%; padding: 70px 10px 50px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 8px; background: linear-gradient(#6ec1ff 0, #bfe6ff 90px, #4f9a3c 90px); }
+  .bld { position: relative; left: auto !important; top: auto !important; translate: none; margin: 0 auto; }
+  .w-hills, .w-path { display: none; }
+  .w-legend { position: static; grid-column: 1 / -1; }
+  .room { inset: var(--header-height, 64px) 0 0 0; }
+  .room__wall { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-walker, .w-cloud, .bld__badge, .room--forge .room__wall i, .room--dungeon .room__wall i, .room--mine .room__wall i { animation: none; }
+  .room__doors i { animation-duration: 0.01s; }
+}
+
+@media (max-width:760px) { .w-wallet { display:none; } .w-hud { gap:8px; padding-inline:10px; } .room__wallet { display:none; } }
+

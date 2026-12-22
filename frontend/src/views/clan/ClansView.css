@@ -11,8 +11,9 @@
    *
    * Страница НЕ должна растягиваться на весь 1920px.
    */
-  width: min(100%, 1200px);
+  width: min(100% - 40px, 1200px);
   max-width: 1200px;
+  padding-top: 40px;
 
   /*
    * Центрируем содержимое.
@@ -43,11 +44,10 @@
 
   color: var(--accent-light);
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 
-  letter-spacing: .18em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 .page-head h1 {
@@ -85,7 +85,7 @@
   padding: 0 16px;
 
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 6px;
 
   background: var(--accent);
   color: #fff;
@@ -95,7 +95,7 @@
   text-decoration: none;
   white-space: nowrap;
 
-  box-shadow: 0 4px 15px rgba(124, 58, 237, .25);
+  box-shadow: none;
 
   transition:
       filter .18s ease,
@@ -122,7 +122,7 @@
   padding: 0 14px;
 
   border: 1px solid rgba(255,255,255,.08);
-  border-radius: 10px;
+  border-radius: 6px;
 
   background: rgba(255,255,255,.035);
   color: var(--text);
@@ -203,8 +203,8 @@
   grid-template-columns:
     56px
     minmax(0, 1fr)
-    90px
-    82px;
+    72px
+    132px;
 
   align-items: center;
 
@@ -222,14 +222,9 @@
   overflow: hidden;
 
   border: 1px solid rgba(255,255,255,.065);
-  border-radius: 14px;
+  border-radius: 6px;
 
-  background:
-      linear-gradient(
-          135deg,
-          rgba(255,255,255,.045),
-          rgba(255,255,255,.018)
-      );
+  background: var(--bg-card);
 
   box-shadow:
       0 8px 30px rgba(0,0,0,.12);
@@ -249,12 +244,7 @@
   border-color:
       rgba(255,255,255,.105);
 
-  background:
-      linear-gradient(
-          135deg,
-          rgba(255,255,255,.055),
-          rgba(255,255,255,.025)
-      );
+  background: var(--bg-card);
 
   box-shadow:
       0 12px 34px rgba(0,0,0,.18);
@@ -356,7 +346,7 @@
   overflow: hidden;
 
   border: 1px solid rgba(255,255,255,.09);
-  border-radius: 13px;
+  border-radius: 6px;
 
   background:
       linear-gradient(
@@ -390,7 +380,7 @@
 
   z-index: 1;
 
-  border-radius: 16px;
+  border-radius: 6px;
 
   background:
       radial-gradient(
@@ -456,19 +446,33 @@
   font-weight: 700;
 }
 
+.clan-level {
+  flex: 0 0 auto;
+
+  padding: 3px 7px;
+
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 6px;
+
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .my-badge {
   flex: 0 0 auto;
 
   padding: 3px 7px;
 
-  border: 1px solid rgba(124,58,237,.28);
+  border: 1px solid var(--border);
   border-radius: 6px;
 
   background: rgba(124,58,237,.12);
   color: var(--accent-light);
 
-  font-size: 9px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -498,7 +502,7 @@
 
   color: var(--text-muted);
 
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .clan-meta span {
@@ -518,8 +522,7 @@
 
   background: #22c55e;
 
-  box-shadow:
-      0 0 7px rgba(34,197,94,.45);
+  box-shadow: none;
 }
 
 /* ============================================================
@@ -549,13 +552,14 @@
 .clan-stat > span {
   margin-top: 4px;
 
+  white-space: nowrap;
+
   color: var(--text-muted);
 
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 /* ============================================================
@@ -593,16 +597,12 @@
    ============================================================ */
 
 .effect-label {
-  position: absolute;
+  padding: 2px 7px;
 
-  top: 8px;
-  right: 10px;
+  border: 1px solid color-mix(in srgb, var(--clan-color) 35%, transparent);
+  border-radius: 4px;
 
-  padding: 3px 6px;
-
-  border-radius: 5px;
-
-  background: rgba(0,0,0,.22);
+  background: color-mix(in srgb, var(--clan-color) 12%, transparent);
 
   color: color-mix(
       in srgb,
@@ -610,15 +610,11 @@
       var(--text)
   );
 
-  font-size: 7px;
-  font-weight: 900;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
 
-  letter-spacing: .1em;
-  text-transform: uppercase;
-
-  opacity: .65;
-
-  pointer-events: none;
+  white-space: nowrap;
 }
 
 /* ============================================================
@@ -637,7 +633,7 @@
   padding: 32px;
 
   border: 1px solid rgba(255,255,255,.06);
-  border-radius: 14px;
+  border-radius: 6px;
 
   background: rgba(255,255,255,.018);
 
@@ -654,7 +650,7 @@
 
   margin-bottom: 12px;
 
-  border-radius: 12px;
+  border-radius: 6px;
 
   background: rgba(124,58,237,.10);
 
@@ -712,13 +708,7 @@
 }
 
 .skeleton {
-  background:
-      linear-gradient(
-          90deg,
-          rgba(255,255,255,.045),
-          rgba(255,255,255,.085),
-          rgba(255,255,255,.045)
-      );
+  background: linear-gradient(90deg, var(--bg) 0%, var(--bg-card-hover) 50%, var(--bg) 100%);
 
   background-size: 200% 100%;
 
@@ -730,7 +720,7 @@
   width: 52px;
   height: 52px;
 
-  border-radius: 13px;
+  border-radius: 6px;
 }
 
 .skeleton-content {
@@ -823,17 +813,10 @@
           rgba(255,255,255,.06)
       );
 
-  box-shadow:
-      inset 0 0 35px
+  box-shadow:inset 0 0 35px
       color-mix(
           in srgb,
           var(--clan-color) 8%,
-          transparent
-      ),
-      0 0 18px
-      color-mix(
-          in srgb,
-          var(--clan-color) 7%,
           transparent
       );
 }
@@ -987,24 +970,16 @@
 .effect-fire {
   border-color: rgba(249,115,22,.28);
 
-  box-shadow:
-      inset 0 0 35px rgba(239,68,68,.055),
-      0 0 18px rgba(249,115,22,.05);
+  box-shadow:inset 0 0 35px rgba(239,68,68,.055);
 }
 
 .effect-fire .clan-effect-bg {
   opacity: 1;
 
-  background:
-      radial-gradient(
+  background: radial-gradient(
           ellipse 55% 90% at 8% 100%,
           rgba(239,68,68,.18),
           transparent 70%
-      ),
-      radial-gradient(
-          ellipse 45% 80% at 45% 100%,
-          rgba(249,115,22,.10),
-          transparent 72%
       );
 }
 
@@ -1031,36 +1006,23 @@
 .effect-ice {
   border-color: rgba(6,182,212,.28);
 
-  box-shadow:
-      inset 0 0 35px rgba(6,182,212,.05),
-      0 0 18px rgba(6,182,212,.04);
+  box-shadow:inset 0 0 35px rgba(6,182,212,.05);
 }
 
 .effect-ice .clan-effect-bg {
   opacity: 1;
 
-  background:
-      radial-gradient(
+  background: radial-gradient(
           ellipse 55% 90% at 5% 20%,
           rgba(6,182,212,.17),
           transparent 70%
-      ),
-      radial-gradient(
-          ellipse 50% 90% at 90% 80%,
-          rgba(165,243,252,.08),
-          transparent 72%
       );
 }
 
 .effect-ice .clan-effect-glow {
   opacity: .6;
 
-  background:
-      radial-gradient(
-          ellipse 45% 90% at 10% 35%,
-          rgba(6,182,212,.14),
-          transparent 70%
-      );
+  background: transparent;
 
   filter: blur(16px);
 
@@ -1073,30 +1035,17 @@
    ============================================================ */
 
 .effect-aurora {
-  border-color: rgba(139,92,246,.30);
+  border-color: var(--border);
 
-  box-shadow:
-      inset 0 0 40px rgba(124,58,237,.06),
-      0 0 20px rgba(124,58,237,.05);
+  box-shadow:inset 0 0 40px rgba(124,58,237,.06);
 }
 
 .effect-aurora .clan-effect-bg {
   opacity: 1;
 
-  background:
-      radial-gradient(
+  background: radial-gradient(
           ellipse 45% 90% at 5% 25%,
           rgba(124,58,237,.20),
-          transparent 72%
-      ),
-      radial-gradient(
-          ellipse 50% 80% at 50% 100%,
-          rgba(6,182,212,.14),
-          transparent 72%
-      ),
-      radial-gradient(
-          ellipse 45% 80% at 95% 20%,
-          rgba(236,72,153,.10),
           transparent 72%
       );
 
@@ -1107,13 +1056,7 @@
 .effect-aurora .clan-effect-glow {
   opacity: .65;
 
-  background:
-      linear-gradient(
-          110deg,
-          rgba(124,58,237,.09),
-          rgba(6,182,212,.05),
-          rgba(236,72,153,.07)
-      );
+  background: var(--bg-card);
 
   filter: blur(18px);
 
@@ -1128,41 +1071,23 @@
 .effect-legendary {
   border-color: rgba(250,204,21,.34);
 
-  box-shadow:
-      inset 0 0 40px rgba(250,204,21,.055),
-      0 0 20px rgba(250,204,21,.06);
+  box-shadow:inset 0 0 40px rgba(250,204,21,.055);
 }
 
 .effect-legendary .clan-effect-bg {
   opacity: 1;
 
-  background:
-      radial-gradient(
+  background: radial-gradient(
           ellipse 45% 90% at 5% 50%,
           rgba(250,204,21,.18),
           transparent 70%
-      ),
-      radial-gradient(
-          ellipse 40% 80% at 50% 100%,
-          rgba(249,115,22,.11),
-          transparent 72%
-      ),
-      radial-gradient(
-          ellipse 35% 70% at 95% 20%,
-          rgba(250,204,21,.08),
-          transparent 72%
       );
 }
 
 .effect-legendary .clan-effect-glow {
   opacity: .65;
 
-  background:
-      radial-gradient(
-          ellipse 45% 90% at 10% 50%,
-          rgba(250,204,21,.14),
-          transparent 70%
-      );
+  background: transparent;
 
   filter: blur(16px);
 
@@ -1392,7 +1317,7 @@
   }
 
   .clan-meta {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .clan-meta span:last-child {
@@ -1400,3 +1325,214 @@
   }
 }
 
+
+/* ============================================================
+   НОВЫЕ ЭФФЕКТЫ ПОДСВЕТКИ: неон, голограмма, гроза, матрица,
+   галактика, лава, глитч, блик. Слои .clan-effect-bg и
+   .clan-effect-glow, цвет клана — var(--clan-color).
+   ============================================================ */
+
+/* ---------- Неон: светящаяся трубка по краю, иногда моргает ---------- */
+.effect-neon {
+  border-color: var(--clan-color);
+  box-shadow:
+      0 0 6px color-mix(in srgb, var(--clan-color) 70%, transparent),
+      0 0 18px color-mix(in srgb, var(--clan-color) 40%, transparent),
+      inset 0 0 14px color-mix(in srgb, var(--clan-color) 25%, transparent);
+  animation: clan-neon 5s linear infinite;
+}
+
+.effect-neon .clan-effect-bg {
+  opacity: 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--clan-color) 14%, transparent), transparent 50%);
+}
+
+@keyframes clan-neon {
+  0%, 30%, 34%, 70%, 100% { box-shadow: 0 0 6px color-mix(in srgb, var(--clan-color) 70%, transparent), 0 0 18px color-mix(in srgb, var(--clan-color) 40%, transparent), inset 0 0 14px color-mix(in srgb, var(--clan-color) 25%, transparent); }
+  31%, 33% { box-shadow: none; }
+}
+
+/* ---------- Голограмма: радужный перелив по рамке и фону ---------- */
+.effect-holo {
+  border-color: transparent;
+  background:
+      linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+      linear-gradient(90deg, #ff3d81, #ffb03d, #3dffa0, #3dd9ff, #6b3dff, #ff3d81) border-box;
+  background-size: auto, 300% 100%;
+  animation: clan-holo 5s linear infinite;
+}
+
+.effect-holo .clan-effect-bg {
+  opacity: 1;
+  background: linear-gradient(110deg, rgba(255, 61, 129, 0.08), rgba(61, 255, 160, 0.08), rgba(61, 217, 255, 0.1), rgba(107, 61, 255, 0.08));
+  background-size: 200% 100%;
+  animation: clan-gradient 6s ease-in-out infinite;
+}
+
+.effect-holo .clan-effect-glow {
+  opacity: 1;
+  background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.12) 50%, transparent 60%);
+  animation: clan-shine 3.5s ease-in-out infinite;
+}
+
+@keyframes clan-holo {
+  to { background-position: 0 0, 300% 0; }
+}
+
+/* ---------- Гроза: тёмное небо и вспышки ---------- */
+.effect-storm {
+  border-color: color-mix(in srgb, var(--clan-color) 35%, rgba(255, 255, 255, 0.06));
+}
+
+.effect-storm .clan-effect-bg {
+  opacity: 1;
+  background:
+      repeating-linear-gradient(105deg, transparent 0 14px, rgba(199, 210, 254, 0.06) 14px 15px),
+      radial-gradient(ellipse 60% 100% at 20% 0%, rgba(30, 41, 59, 0.6), transparent 70%);
+}
+
+.effect-storm .clan-effect-glow {
+  opacity: 0;
+  background: color-mix(in srgb, var(--clan-color) 22%, rgba(224, 231, 255, 0.25));
+  animation: clan-storm 6s linear infinite;
+}
+
+@keyframes clan-storm {
+  0%, 60%, 63%, 66%, 100% { opacity: 0; }
+  61%, 64% { opacity: 1; }
+}
+
+/* ---------- Матрица: строки стекают по фону ---------- */
+.effect-matrix {
+  border-color: color-mix(in srgb, var(--clan-color) 40%, rgba(255, 255, 255, 0.06));
+}
+
+.effect-matrix .clan-effect-bg {
+  opacity: 0.9;
+  background:
+      repeating-linear-gradient(90deg, transparent 0 16px, color-mix(in srgb, var(--clan-color) 18%, transparent) 16px 18px, transparent 18px 34px),
+      linear-gradient(transparent, color-mix(in srgb, var(--clan-color) 8%, transparent));
+  background-size: 100% 60px, 100% 100%;
+  -webkit-mask-image: repeating-linear-gradient(transparent 0 6px, #000 6px 9px);
+  mask-image: repeating-linear-gradient(transparent 0 6px, #000 6px 9px);
+  animation: clan-matrix 2.2s linear infinite;
+}
+
+@keyframes clan-matrix {
+  to { background-position: 0 60px, 0 0; }
+}
+
+/* ---------- Галактика: звёзды и туманность ---------- */
+.effect-galaxy {
+  border-color: color-mix(in srgb, var(--clan-color) 35%, rgba(255, 255, 255, 0.06));
+}
+
+.effect-galaxy .clan-effect-bg {
+  opacity: 1;
+  background:
+      radial-gradient(1px 1px at 12% 30%, #fff, transparent),
+      radial-gradient(1px 1px at 38% 70%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 66% 40%, #fff, transparent),
+      radial-gradient(1px 1px at 84% 75%, #fff, transparent),
+      radial-gradient(ellipse 40% 90% at 25% 50%, color-mix(in srgb, var(--clan-color) 22%, transparent), transparent 70%),
+      radial-gradient(ellipse 35% 80% at 75% 50%, rgba(236, 72, 153, 0.12), transparent 70%);
+  animation: clan-galaxy 10s ease-in-out infinite alternate;
+}
+
+@keyframes clan-galaxy {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 0, 0 0, 0 0, 0 0, 30px 0, -30px 0; }
+}
+
+/* ---------- Лава: раскалённое дно, жар поднимается ---------- */
+.effect-lava {
+  border-color: rgba(249, 115, 22, 0.4);
+}
+
+.effect-lava .clan-effect-bg {
+  opacity: 1;
+  background: linear-gradient(transparent 55%, rgba(220, 38, 38, 0.22) 80%, rgba(249, 115, 22, 0.35));
+  animation: clan-lava 3s ease-in-out infinite alternate;
+}
+
+.effect-lava .clan-effect-glow {
+  opacity: 0.8;
+  background: radial-gradient(ellipse 50% 60% at 50% 120%, rgba(253, 224, 71, 0.35), transparent 70%);
+  filter: blur(14px);
+  animation: clan-fire 2.4s ease-in-out infinite;
+}
+
+@keyframes clan-lava {
+  from { filter: brightness(0.9); }
+  to { filter: brightness(1.25); }
+}
+
+/* ---------- Глитч: красно-бирюзовые помехи ---------- */
+.effect-glitch {
+  border-color: rgba(5, 217, 232, 0.4);
+  animation: clan-glitch-border 2.8s steps(1) infinite;
+}
+
+.effect-glitch .clan-effect-bg {
+  opacity: 1;
+  background:
+      linear-gradient(90deg, rgba(255, 42, 109, 0.14), transparent 30%),
+      repeating-linear-gradient(transparent 0 3px, rgba(255, 255, 255, 0.025) 3px 4px);
+}
+
+.effect-glitch .clan-effect-glow {
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(5, 217, 232, 0.25), rgba(255, 42, 109, 0.25), transparent);
+  height: 18%;
+  animation: clan-glitch-bar 2.8s steps(1) infinite;
+}
+
+@keyframes clan-glitch-border {
+  0%, 100% { transform: translate(0); }
+  20% { transform: translate(-2px, 0); }
+  21% { transform: translate(2px, 0); }
+  22% { transform: translate(0); }
+}
+
+@keyframes clan-glitch-bar {
+  0%, 19%, 24%, 100% { opacity: 0; }
+  20% { opacity: 1; top: 20%; }
+  22% { opacity: 1; top: 64%; }
+}
+
+/* ---------- Блик: белая полоса пробегает по карточке ---------- */
+.effect-shine {
+  border-color: color-mix(in srgb, var(--clan-color) 45%, rgba(255, 255, 255, 0.06));
+}
+
+.effect-shine .clan-effect-bg {
+  opacity: 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--clan-color) 12%, transparent), transparent 60%);
+}
+
+.effect-shine .clan-effect-glow {
+  opacity: 1;
+  background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%);
+  animation: clan-shine 3s ease-in-out infinite;
+}
+
+@keyframes clan-shine {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .effect-neon,
+  .effect-holo,
+  .effect-glitch,
+  .effect-neon *,
+  .effect-holo *,
+  .effect-storm *,
+  .effect-matrix *,
+  .effect-galaxy *,
+  .effect-lava *,
+  .effect-glitch *,
+  .effect-shine * {
+    animation: none !important;
+  }
+}

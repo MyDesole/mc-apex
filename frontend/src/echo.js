@@ -14,6 +14,7 @@
  * числе при работе по https — pusher-js строит защищённый адрес из wsPort,
  * поэтому оставлять его по умолчанию нельзя (получалось wss://хост:80).
  */
+import { ref } from 'vue'
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 
@@ -48,8 +49,14 @@ function options() {
   }
 }
 
-/** Сколько раз соединение пересоздавалось: подписчики следят за этим. */
-export const echoGeneration = { value: 0 }
+/**
+ * Сколько раз соединение пересоздавалось: подписчики следят за этим.
+ *
+ * Реактивное значение, а не простой объект: подписки на сообщения и
+ * уведомления следят за ним через watch, и с обычным объектом после
+ * переподключения они молча терялись до перезагрузки страницы.
+ */
+export const echoGeneration = ref(0)
 
 /** Кто хочет узнать о пересоздании соединения. */
 const listeners = new Set()
@@ -146,7 +153,12 @@ function startWatchdog() {
      */
     const stuck = state === 'connecting' && Date.now() - lastOkAt > STUCK_MS
 
-    if (state === 'failed' || state === 'unavailable' || stuck) {
+    /*
+     * disconnected — тоже тупик: сам pusher-js из него не выходит, а
+     * намеренно соединение у нас никто не закрывает. Так застревало,
+     * если Reverb не отвечал в момент загрузки страницы.
+     */
+    if (state === 'failed' || state === 'unavailable' || state === 'disconnected' || stuck) {
       resetEcho()
       lastOkAt = Date.now()
     }

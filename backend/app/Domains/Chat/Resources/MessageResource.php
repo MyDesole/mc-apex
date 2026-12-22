@@ -4,7 +4,7 @@ namespace App\Domains\Chat\Resources;
 
 use App\Domains\Chat\Models\Message;
 use App\Domains\Chat\Models\MessageAttachment;
-use App\Domains\Users\Models\User;
+use App\Domains\Chat\Services\ChatService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +26,10 @@ class MessageResource extends JsonResource
         return [
             'id' => $message->id,
             'conversation_id' => $message->conversation_id,
+            'kind' => $message->kind ?? 'text',
             'body' => $message->body ?? '',
+            'meta' => $message->meta ?: null,
+            'cards' => $message->relationLoaded('linkCards') ? $message->getRelation('linkCards')->values()->all() : [],
             'created_at' => $message->created_at?->toIso8601String(),
             'edited_at' => $message->edited_at?->toIso8601String(),
             'user' => $this->userPayload(),
@@ -37,6 +40,9 @@ class MessageResource extends JsonResource
                 'username' => $message->forwardedFrom->username,
             ] : null,
             'attachments' => $this->attachments(),
+            'reactions' => $message->relationLoaded('reactions')
+                ? ChatService::groupReactions($message->reactions, $me?->id)
+                : [],
             'is_mine' => $me ? $message->user_id === $me->id : false,
         ];
     }
@@ -53,8 +59,14 @@ class MessageResource extends JsonResource
             'id' => $user->id,
             'username' => $user->username,
             'avatar_url' => $user->avatar_url,
-            'tier' => $user->tier,
+            'tier' => $user->publicTier(),
+            'display_rank' => $user->display_rank,
             'is_verified' => (bool) $user->is_verified,
+            // Косметика автора: оформление сообщений видит собеседник
+            'chat_bubble' => $user->chat_bubble,
+            'name_effect' => $user->name_effect,
+            'profile_title' => $user->profile_title,
+            'name_icon' => $user->name_icon,
         ];
     }
 
@@ -93,6 +105,7 @@ class MessageResource extends JsonResource
                     'id' => $a->id,
                     'name' => $a->original_name,
                     'is_image' => (bool) $a->is_image,
+                    'is_voice' => (bool) $a->is_voice,
                 ])->values()->all()
                 : [],
         ];
@@ -112,6 +125,10 @@ class MessageResource extends JsonResource
             'url' => $a->url,
             'size' => $a->human_size,
             'is_image' => (bool) $a->is_image,
+            'is_voice' => (bool) $a->is_voice,
+            'mime' => $a->mime,
+            'is_video' => ! $a->is_voice && str_starts_with((string) $a->mime, 'video/'),
+            'duration' => $a->duration,
         ])->values()->all();
     }
 }

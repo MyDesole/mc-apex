@@ -3,12 +3,17 @@
 namespace App\Domains\Shop\Services;
 
 use App\Domains\Clan\Models\Clan;
+use App\Domains\Minecraft\Services\MinecraftGrantService;
+use App\Domains\Players\Support\PetTraits;
+use App\Domains\Clan\Models\ClanInventory;
+use App\Domains\Clan\Services\ClanTreasuryService;
 use App\Domains\Wallet\Models\CoinTransaction;
 use App\Domains\Shop\Models\ShopItem;
 use App\Domains\Tiers\Models\TierTest;
 use App\Domains\Users\Models\User;
 use App\Domains\Shop\Models\UserInventory;
 use App\Domains\Clan\Support\ClanHighlight;
+use App\Domains\Clan\Support\ClanLevel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -24,30 +29,251 @@ class ShopService
      */
     public static function catalog(?User $user = null): Collection
     {
-        $items = ShopItem::query()
+        return self::presentCatalog(self::catalogQuery($user)->get(), $user);
+    }
+
+    /**
+     * Активные предметы в порядке витрины (sort_order, price, id).
+     * Клановые предметы покупает только лидер — остальным их не показываем.
+     */
+    public static function catalogQuery(?User $user = null): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = ShopItem::query()
             ->active()
+            // Питомцы — только из сундука, на витрине их нет
+            ->where('type', '!=', ShopItem::TYPE_PROFILE_PET)
             ->orderBy('sort_order')
             ->orderBy('price')
-            ->get();
+            ->orderBy('id');
+
+        if (! ($user && self::leaderClan($user))) {
+            $query->whereNotIn('type', [ShopItem::TYPE_CLAN_HIGHLIGHT, ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE]);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Страница каталога по курсору: витрина с сотнями предметов (у многих
+     * анимированные превью) тормозила, если рисовать всё сразу.
+     *
+     * Курсор — последняя позиция (sort_order, price, id): следующая
+     * страница начинается строго после неё, без OFFSET и без дублей,
+     * даже если между запросами что-то добавили в магазин.
+     *
+     * @return array{items: Collection, next_cursor: ?string}
+     */
+    public static function catalogPage(?User $user, ?string $type, ?string $cursor, int $limit): array
+    {
+        $query = self::catalogQuery($user)->where('type', '!=', ShopItem::TYPE_BUNDLE);
+
+        if ($type) {
+            $query->where('type', $type);
+        }
+
+        $after = self::decodeCursor($cursor);
+
+        if ($after) {
+            [$sort, $price, $id] = $after;
+            $query->where(fn ($q) => $q
+                ->where('sort_order', '>', $sort)
+                ->orWhere(fn ($q) => $q->where('sort_order', $sort)->where('price', '>', $price))
+                ->orWhere(fn ($q) => $q->where('sort_order', $sort)->where('price', $price)->where('id', '>', $id)));
+        }
+
+        // Берём на один больше: так понятно, есть ли следующая страница
+        $rows = $query->limit($limit + 1)->get();
+        $hasMore = $rows->count() > $limit;
+        $rows = $rows->take($limit);
+
+        $last = $rows->last();
+
+        return [
+            'items' => self::presentCatalog($rows, $user),
+            'next_cursor' => $hasMore && $last
+                ? self::encodeCursor([(int) $last->sort_order, (int) $last->price, (int) $last->id])
+                : null,
+        ];
+    }
+
+    /** Сколько предметов в каждой вкладке — для вкладок без загрузки всего. */
+    public static function catalogTypeCounts(?User $user): array
+    {
+        return self::catalogQuery($user)
+            ->reorder()
+            ->where('type', '!=', ShopItem::TYPE_BUNDLE)
+            ->selectRaw('type, count(*) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+    }
+
+    public static function encodeCursor(array $values): string
+    {
+        return rtrim(strtr(base64_encode(json_encode($values)), '+/', '-_'), '=');
+    }
+
+    /** Курсор от клиента: битый или чужой формат — значит «с начала». */
+    public static function decodeCursor(?string $cursor): ?array
+    {
+        if (! $cursor) {
+            return null;
+        }
+
+        $values = json_decode((string) base64_decode(strtr($cursor, '-_', '+/')), true);
+
+        return is_array($values) && $values !== [] && array_filter($values, 'is_int') === $values
+            ? $values
+            : null;
+    }
+
+    /** Помечает купленное, надетое и доступное по цене. */
+    private static function presentCatalog(Collection $items, ?User $user): Collection
+    {
+        $leaderClan = $user ? self::leaderClan($user) : null;
 
         if (! $user) {
-            return $items->map(fn (ShopItem $item) => self::presentItem($item));
+            return $items->map(fn (ShopItem $item) => self::presentItem(
+                $item,
+                $item->isBundle() ? BundleService::present($item) : [],
+            ));
         }
 
         $owned = UserInventory::where('user_id', $user->id)
             ->get()
             ->keyBy('shop_item_id');
 
-        return $items->map(function (ShopItem $item) use ($owned, $user) {
-            $row = $owned->get($item->id);
+        $clanOwned = $leaderClan
+            ? ClanInventory::where('clan_id', $leaderClan->id)->get()->keyBy('shop_item_id')
+            : collect();
 
-            return self::presentItem($item, [
+        $ownsEverything = self::ownsAllCosmetics($user);
+        $ownedIds = $owned->keys()->map(fn ($id) => (int) $id)->all();
+
+        return $items->map(function (ShopItem $item) use ($owned, $clanOwned, $user, $leaderClan, $ownsEverything, $ownedIds) {
+            // Набор: состав, ценность и цена с учётом уже купленного
+            if ($item->isBundle()) {
+                $bundle = BundleService::present($item, $ownedIds, $ownsEverything);
+
+                return self::presentItem($item, [
+                    ...$bundle,
+                    'can_afford' => (int) $user->apex_coins >= $bundle['bundle']['price_for_you'],
+                ]);
+            }
+
+            // Админу вся личная косметика доступна без покупки
+            if ($ownsEverything && $item->isFreeForAdmin()) {
+                return self::presentItem($item, [
+                    'owned' => true,
+                    'quantity' => 1,
+                    'equipped' => (bool) $owned->get($item->id)?->equipped_at,
+                    'can_afford' => true,
+                ]);
+            }
+
+            $row = $item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE
+                ? $clanOwned->get($item->id)
+                : $owned->get($item->id);
+
+            // Из казны клан платит со скидкой за уровень
+            $treasuryPrice = $item->isClanItem() && $leaderClan
+                ? ClanLevel::discounted((int) $item->price, (int) ($leaderClan->level ?: 1))
+                : null;
+
+            $canAfford = (int) $user->apex_coins >= (int) $item->price
+                || ($treasuryPrice !== null && (int) $leaderClan->treasury >= $treasuryPrice);
+
+            return self::presentItem($item, array_filter([
                 'owned' => $row !== null,
-                'quantity' => $row?->quantity ?? 0,
+                'quantity' => $row?->quantity ?? ($row ? 1 : 0),
                 'equipped' => (bool) $row?->equipped_at,
-                'can_afford' => (int) $user->apex_coins >= (int) $item->price,
-            ]);
+                'can_afford' => $canAfford,
+                'treasury_price' => $treasuryPrice,
+            ], fn ($value) => $value !== null));
         });
+    }
+
+    /** Слоты профиля, которые перемешивает кнопка «Рандом». */
+    private const RANDOM_SLOTS = [
+        ShopItem::TYPE_AVATAR_FRAME,
+        ShopItem::TYPE_PROFILE_EFFECT,
+        ShopItem::TYPE_ACCENT_COLOR,
+        ShopItem::TYPE_SKIN_BACKDROP,
+        ShopItem::TYPE_CARD_THEME,
+        ShopItem::TYPE_PROFILE_LAYOUT,
+        ShopItem::TYPE_NAME_EFFECT,
+        ShopItem::TYPE_PROFILE_ENTRANCE,
+        ShopItem::TYPE_CURSOR_TRAIL,
+        ShopItem::TYPE_PROFILE_PET,
+        ShopItem::TYPE_CHAT_BUBBLE,
+        ShopItem::TYPE_PROFILE_TITLE,
+        ShopItem::TYPE_NAME_ICON,
+    ];
+
+    /**
+     * «Рандом»: в каждом слоте надеть случайный предмет из своих и
+     * случайные бейджи до лимита. Возвращает, сколько предметов надето.
+     */
+    public static function randomize(User $user): int
+    {
+        $items = self::ownsAllCosmetics($user)
+            ? ShopItem::whereIn('type', [...self::RANDOM_SLOTS, ShopItem::TYPE_BADGE])->get()
+            : ShopItem::whereIn('id', UserInventory::where('user_id', $user->id)->pluck('shop_item_id'))->get();
+
+        $items = $items->filter(fn (ShopItem $item) => $item->isPersonalCosmetic());
+
+        if ($items->isEmpty()) {
+            throw new RuntimeException('Пока нечего перемешивать — загляните в магазин или откройте кейс.');
+        }
+
+        $count = 0;
+
+        foreach (self::RANDOM_SLOTS as $type) {
+            $pick = $items->where('type', $type)->shuffle()->first();
+
+            if ($pick) {
+                self::equip($user->fresh(), $pick);
+                $count++;
+            }
+        }
+
+        // Бейджи: снимаем все и надеваем случайные до лимита
+        $badges = $items->where('type', ShopItem::TYPE_BADGE)->shuffle()
+            ->take((int) config('apex.shop.max_equipped_badges', 3));
+
+        if ($badges->isNotEmpty()) {
+            UserInventory::where('user_id', $user->id)
+                ->whereNotNull('equipped_at')
+                ->whereHas('item', fn ($q) => $q->where('type', ShopItem::TYPE_BADGE))
+                ->update(['equipped_at' => null]);
+
+            foreach ($badges as $badge) {
+                self::equip($user->fresh(), $badge);
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Админам вся личная косметика доступна сразу, без покупки:
+     * в инвентаре видна целиком, надевается без записи о покупке.
+     */
+    public static function ownsAllCosmetics(?User $user): bool
+    {
+        return \App\Domains\Users\Support\StaffAccess::enabled()
+            ? \App\Domains\Users\Support\StaffAccess::owner($user)
+            : $user?->role === 'admin';
+    }
+
+    /** Клан, которым руководит игрок, или null. */
+    public static function leaderClan(User $user): ?Clan
+    {
+        $clan = $user->clanMember?->clan;
+
+        return $clan && $clan->isLeader($user->id) ? $clan : null;
     }
 
     public static function presentItem(ShopItem $item, array $extra = []): array
@@ -64,7 +290,8 @@ class ShopService
             'icon' => $item->icon,
             'color' => $item->color,
             'is_consumable' => $item->is_consumable,
-            'is_repeatable' => $item->is_repeatable,
+            // Питомцев можно покупать ещё — каждый экземпляр уникален
+            'is_repeatable' => $item->is_repeatable || $item->type === ShopItem::TYPE_PROFILE_PET,
             'is_equippable' => $item->isEquippable(),
             'metadata' => $item->metadata,
             // Флаги покупки есть всегда: у гостя они по умолчанию ложные,
@@ -79,24 +306,136 @@ class ShopService
     /**
      * Инвентарь пользователя.
      */
+    private const RARITY_RANK = ['legendary' => 4, 'epic' => 3, 'rare' => 2, 'common' => 1];
+
+    /**
+     * Страница инвентаря по курсору: вкладка (all, equipped или тип),
+     * поиск и сортировка — на сервере, клиент рисует по 24 предмета.
+     *
+     * Инвентарь собирается из купленного и (у админа) всей бесплатной
+     * косметики, поэтому порядок считаем в PHP, а курсор — позиция в
+     * этом стабильном порядке (надетое первым, затем по сортировке, id).
+     *
+     * @return array{items: array, next_cursor: ?string, counts: array, equipped: array}
+     */
+    public static function inventoryPage(User $user, string $tab, string $query, string $sort, ?string $cursor, int $limit): array
+    {
+        $all = self::inventory($user);
+
+        $counts = ['all' => $all->count(), 'equipped' => $all->where('equipped', true)->count()]
+            + $all->countBy('type')->all();
+
+        $needle = mb_strtolower(trim($query));
+
+        $list = $all
+            ->filter(fn (array $item) => match ($tab) {
+                'all' => true,
+                'equipped' => $item['equipped'],
+                default => $item['type'] === $tab,
+            })
+            ->filter(fn (array $item) => $needle === '' || str_contains(
+                mb_strtolower(($item['name'] ?? '') . ' ' . ($item['description'] ?? '')),
+                $needle,
+            ))
+            ->sort(function (array $a, array $b) use ($sort) {
+                // Надетое всегда первым — его ищут чаще всего
+                if ($a['equipped'] !== $b['equipped']) {
+                    return $a['equipped'] ? -1 : 1;
+                }
+
+                $byName = strcmp(mb_strtolower($a['name']), mb_strtolower($b['name']));
+
+                $order = match ($sort) {
+                    'new' => strcmp((string) $b['acquired_at'], (string) $a['acquired_at']),
+                    'name' => $byName,
+                    default => (self::RARITY_RANK[$b['rarity']] ?? 0) <=> (self::RARITY_RANK[$a['rarity']] ?? 0) ?: $byName,
+                };
+
+                return $order ?: ($a['shop_item_id'] <=> $b['shop_item_id']);
+            })
+            ->values();
+
+        $offset = self::decodeCursor($cursor)[0] ?? 0;
+        $page = $list->slice($offset, $limit)->values();
+        $next = $offset + $limit;
+
+        return [
+            'items' => $page->all(),
+            'next_cursor' => $next < $list->count() ? self::encodeCursor([$next]) : null,
+            'total' => $list->count(),
+            'counts' => $counts,
+            // Для «Сейчас надето»: надетое и сколько предметов в каждом слоте
+            'equipped' => $all->where('equipped', true)->values()->all(),
+        ];
+    }
+
     public static function inventory(User $user): Collection
     {
-        return UserInventory::with('item')
+        $rows = UserInventory::with('item')
             ->where('user_id', $user->id)
             ->get()
-            ->filter(fn (UserInventory $row) => $row->item !== null)
+            ->filter(fn (UserInventory $row) => $row->item !== null);
+
+        // Питомцы: уровень экземпляра и активный лот на аукционе
+        $petIds = $rows->filter(fn ($row) => $row->pet_traits)->pluck('id')->all();
+        $levels = \App\Domains\Players\Services\PetService::levels($petIds);
+        $auctions = $petIds
+            ? \Illuminate\Support\Facades\DB::table('pet_auctions')->whereIn('inventory_id', $petIds)->where('status', 'active')
+                ->get(['id', 'inventory_id', 'current_price', 'bids_count', 'ends_at'])->keyBy('inventory_id')
+            : collect();
+
+        $inventory = $rows
             ->map(fn (UserInventory $row) => array_merge(
                 self::presentItem($row->item),
                 [
+                    // Питомец: черты, номер и уровень именно этого экземпляра
+                    'pet' => $row->pet_traits
+                        ? [...PetTraits::present($row->pet_traits, $row->pet_serial), 'name' => $row->pet_name, 'level' => $levels[$row->id] ?? 1]
+                        : null,
+                    'auction' => ($lot = $auctions->get($row->id)) ? [
+                        'id' => $lot->id,
+                        'current_price' => $lot->current_price ? (int) $lot->current_price : null,
+                        'bids_count' => (int) $lot->bids_count,
+                        'cancel_penalty' => PetAuctionService::penaltyFor($lot),
+                        'ends_at' => \Illuminate\Support\Carbon::parse($lot->ends_at)->toIso8601String(),
+                    ] : null,
                     'inventory_id' => $row->id,
                     'shop_item_id' => $row->shop_item_id,
                     'quantity' => $row->quantity,
+                    // Продать магазину / подарить другу
+                    'tradeable' => InventoryTradeService::tradeable($row),
+                    'sell_value' => InventoryTradeService::sellValue($row),
                     'equipped' => $row->isEquipped(),
                     'equipped_at' => $row->equipped_at?->toIso8601String(),
                     'acquired_at' => $row->acquired_at?->toIso8601String(),
                 ]
             ))
             ->values();
+
+        if (! self::ownsAllCosmetics($user)) {
+            return $inventory;
+        }
+
+        // Админ: добавляем всю личную косметику, которой ещё нет в инвентаре
+        $have = $rows->pluck('shop_item_id')->all();
+
+        $free = ShopItem::query()
+            ->whereIn('type', [...ShopItem::EQUIPPABLE, ShopItem::TYPE_STICKER_PACK])
+            ->whereNotIn('id', $have)
+            ->orderBy('sort_order')
+            ->get()
+            ->filter(fn (ShopItem $item) => $item->isFreeForAdmin())
+            ->map(fn (ShopItem $item) => array_merge(self::presentItem($item), [
+                'inventory_id' => "free-{$item->id}",
+                'shop_item_id' => $item->id,
+                'quantity' => 1,
+                'owned' => true,
+                'equipped' => false,
+                'equipped_at' => null,
+                'acquired_at' => null,
+            ]));
+
+        return $inventory->concat($free)->values();
     }
 
     /**
@@ -152,54 +491,85 @@ class ShopService
             throw new RuntimeException('Этот предмет больше не продаётся.');
         }
 
+        if (! empty($item->metadata['bundle_only'])) {
+            throw new RuntimeException('Этот предмет доступен только в составе набора.');
+        }
+
+        if ($item->isCaseOnly()) {
+            throw new RuntimeException('Питомцы не продаются — их можно выбить в «Сундуке питомцев».');
+        }
+
+        if ($item->isBundle()) {
+            return BundleService::purchase($user, $item);
+        }
+
+        if (self::ownsAllCosmetics($user) && $item->isFreeForAdmin()) {
+            throw new RuntimeException('Вам вся косметика доступна бесплатно — просто наденьте её в инвентаре.');
+        }
+
         $quantity = max(1, (int) ($options['quantity'] ?? 1));
 
         if ($quantity > 1 && ! $item->isStackable()) {
             throw new RuntimeException('Этот предмет можно купить только один раз.');
         }
 
-        $owned = UserInventory::where('user_id', $user->id)
-            ->where('shop_item_id', $item->id)
-            ->first();
-
-        if ($owned && ! $item->isStackable()) {
-            throw new RuntimeException('Этот предмет уже есть в вашем инвентаре.');
-        }
-
-        if ($owned && $item->max_quantity !== null && $owned->quantity + $quantity > $item->max_quantity) {
-            throw new RuntimeException('Достигнут максимум по этому предмету.');
-        }
-
-        $price = $item->price * $quantity;
-
-        if (! CoinService::canAfford($user, $price)) {
-            throw new RuntimeException('Недостаточно ApexCoin. Не хватает ' . ($price - (int) $user->apex_coins) . '.');
-        }
-
-        $tierTest = null;
-
-        // Подсветка клана: предмет покупает лидер, и оформление ставится
-        // его клану. Проверяем это до списания монет.
+        // Подсветка клана и её оформление: покупает лидер для клана.
+        // Права проверяем до всего остального, чтобы игрок сразу видел причину.
         $clan = null;
-
-        // Оформление (цвет или эффект) требует активной подсветки
         $isStyle = $item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE;
+        $fromTreasury = $item->isClanItem() && ($options['pay_from'] ?? null) === 'treasury';
 
-        if ($item->type === ShopItem::TYPE_CLAN_HIGHLIGHT || $isStyle) {
+        if ($item->isClanItem()) {
             $clan = $user->clanMember?->clan;
 
             if (! $clan) {
-                throw new RuntimeException('Подсветка доступна только участникам клана.');
+                throw new RuntimeException('Клановые предметы доступны только лидеру клана. Вы не состоите в клане.');
             }
 
             if (! $clan->isLeader($user->id)) {
-                throw new RuntimeException('Подсветку клана может купить только лидер.');
+                throw new RuntimeException('Недостаточно прав: клановые предметы покупает только лидер клана. Попросите лидера или скиньтесь в казну клана.');
             }
 
             if ($isStyle && ! $clan->isHighlightActive()) {
                 throw new RuntimeException('Сначала купите подсветку клана, потом её оформление.');
             }
         }
+
+        // Оформление лежит в инвентаре клана, остальное — в личном
+        $owned = $isStyle
+            ? ClanInventory::where('clan_id', $clan->id)->where('shop_item_id', $item->id)->first()
+            : UserInventory::where('user_id', $user->id)->where('shop_item_id', $item->id)->first();
+
+        // Питомцев можно собирать: каждая покупка — новый уникальный экземпляр
+        if ($owned && ! $item->isStackable() && $item->type !== ShopItem::TYPE_PROFILE_PET) {
+            throw new RuntimeException($isStyle
+                ? 'Это оформление уже есть в инвентаре клана — наденьте его в настройках клана.'
+                : 'Этот предмет уже есть в вашем инвентаре.');
+        }
+
+        if ($owned && ! $isStyle && $item->max_quantity !== null && $owned->quantity + $quantity > $item->max_quantity) {
+            throw new RuntimeException('Достигнут максимум по этому предмету.');
+        }
+
+        $price = $item->price * $quantity;
+
+        if ($fromTreasury) {
+            // Уровень клана даёт скидку на покупки из казны
+            $price = ClanLevel::discounted($price, (int) ($clan->level ?: 1));
+
+            if ((int) $clan->treasury < $price) {
+                throw new RuntimeException('В казне клана недостаточно ApexCoin. Не хватает ' . ($price - (int) $clan->treasury) . '.');
+            }
+        } elseif (! CoinService::canAfford($user, $price)) {
+            throw new RuntimeException('Недостаточно ApexCoin. Не хватает ' . ($price - (int) $user->apex_coins) . '.');
+        }
+
+        // Право в лобби выдаётся на сервере по нику — проверяем до списания монет
+        if ($item->type === ShopItem::TYPE_LOBBY_PERK) {
+            app(MinecraftGrantService::class)->assertCanReceive($user, $item);
+        }
+
+        $tierTest = null;
 
         // Приоритет: заявку можно указать сразу, но это не обязательно —
         // заряд кладётся в инвентарь и применяется позже (страница «Инвентарь»).
@@ -215,32 +585,58 @@ class ShopService
             }
         }
 
-        DB::transaction(function () use ($user, $item, $quantity, $price, $options, &$tierTest, &$clan, $isStyle) {
-            CoinService::debit(
-                $user,
-                $price,
-                CoinTransaction::SOURCE_PURCHASE,
-                "Покупка: {$item->name}" . ($quantity > 1 ? " ×{$quantity}" : ''),
-                [
-                    'reference_type' => ShopItem::class,
-                    'reference_id' => $item->id,
-                    'meta' => array_filter([
-                        'slug' => $item->slug,
-                        'quantity' => $quantity,
-                        'tier_test_id' => $tierTest?->id,
-                    ], fn ($v) => $v !== null),
-                ]
-            );
+        DB::transaction(function () use ($user, $item, $quantity, $price, $options, &$tierTest, &$clan, $isStyle, $fromTreasury) {
+            $title = "Покупка: {$item->name}" . ($quantity > 1 ? " ×{$quantity}" : '');
 
-            $inventory = UserInventory::firstOrNew([
-                'user_id' => $user->id,
-                'shop_item_id' => $item->id,
-            ]);
+            if ($fromTreasury) {
+                app(ClanTreasuryService::class)->spend($clan, $user, $price, $title);
+            } else {
+                CoinService::debit(
+                    $user,
+                    $price,
+                    CoinTransaction::SOURCE_PURCHASE,
+                    $title,
+                    [
+                        'reference_type' => ShopItem::class,
+                        'reference_id' => $item->id,
+                        'meta' => array_filter([
+                            'slug' => $item->slug,
+                            'quantity' => $quantity,
+                            'tier_test_id' => $tierTest?->id,
+                        ], fn ($v) => $v !== null),
+                    ]
+                );
+            }
+
+            // Оформление подсветки — в инвентарь клана и сразу надеваем
+            if ($clan && $isStyle) {
+                self::applyHighlightStyle($clan, $item);
+                self::markClanStyleEquipped($clan, $item, $user);
+
+                return;
+            }
+
+            // Срок подсветки — расходник клана, в личный инвентарь не кладём
+            if ($clan) {
+                self::extendClanHighlight($clan, $item, $quantity);
+
+                return;
+            }
+
+            // Питомец — всегда новый экземпляр, остальное копится в одной строке
+            $inventory = $item->type === ShopItem::TYPE_PROFILE_PET
+                ? new UserInventory(['user_id' => $user->id, 'shop_item_id' => $item->id])
+                : UserInventory::firstOrNew([
+                    'user_id' => $user->id,
+                    'shop_item_id' => $item->id,
+                ]);
 
             // Сколько применений даёт одна покупка (у пачки ×5 — пять)
             $charges = (int) ($item->metadata['charges'] ?? 1);
             $inventory->quantity = ($inventory->quantity ?? 0) + ($charges * $quantity);
             $inventory->acquired_at = $inventory->acquired_at ?? now();
+            // Цена покупки — от неё считается продажа магазину
+            $inventory->paid_price = $item->price;
             $inventory->save();
 
             // Набор монет дополнительно зачисляем на баланс.
@@ -262,14 +658,12 @@ class ShopService
                 }
             }
 
-            if ($tierTest) {
-                self::applyPriorityCharge($user, $item, $tierTest);
+            if ($item->type === ShopItem::TYPE_LOBBY_PERK) {
+                app(MinecraftGrantService::class)->queue($user, $item);
             }
 
-            if ($clan && $isStyle) {
-                self::applyHighlightStyle($clan, $item);
-            } elseif ($clan) {
-                self::extendClanHighlight($clan, $item, $quantity);
+            if ($tierTest) {
+                self::applyPriorityCharge($user, $item, $tierTest);
             }
         });
 
@@ -287,6 +681,7 @@ class ShopService
                 'clan_id' => $clan->id,
                 'is_highlighted' => (bool) $clan->is_highlighted,
                 'highlight_until' => $clan->highlight_until?->toIso8601String(),
+                'treasury' => (int) $clan->fresh()->treasury,
             ] : null,
         ];
     }
@@ -487,19 +882,47 @@ class ShopService
             throw new RuntimeException('Этот предмет нельзя надеть.');
         }
 
+        // Оформление подсветки лежит в инвентаре клана
+        if ($item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE) {
+            DB::transaction(fn () => self::equipClanHighlightStyle($user, $item));
+
+            return self::inventory($user->fresh())->all();
+        }
+
         $row = UserInventory::where('user_id', $user->id)
             ->where('shop_item_id', $item->id)
             ->first();
+
+        // Админу запись в инвентаре создаётся при первом надевании
+        if (! $row && self::ownsAllCosmetics($user) && $item->isPersonalCosmetic() && $item->isFreeForAdmin()) {
+            $row = UserInventory::create([
+                'user_id' => $user->id,
+                'shop_item_id' => $item->id,
+                'quantity' => 1,
+                'acquired_at' => now(),
+            ]);
+        }
 
         if (! $row) {
             throw new RuntimeException('Сначала нужно купить этот предмет.');
         }
 
+        // Питомцы: до трёх сразу; надеваем ещё не надетый экземпляр
+        if ($item->type === ShopItem::TYPE_PROFILE_PET) {
+            $free = UserInventory::where('user_id', $user->id)
+                ->where('shop_item_id', $item->id)
+                ->whereNull('equipped_at')
+                ->orderBy('id')
+                ->first();
+
+            self::equipPetRow($user, $free ?? $row);
+
+            return self::inventory($user->fresh())->all();
+        }
+
         DB::transaction(function () use ($user, $item, $row) {
             if ($item->type === ShopItem::TYPE_BADGE) {
                 self::equipBadge($user, $row);
-            } elseif ($item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE) {
-                self::equipClanHighlightStyle($user, $item, $row);
             } else {
                 self::equipSingleSlot($user, $item, $row);
             }
@@ -514,10 +937,9 @@ class ShopService
      * Один цвет и один эффект одновременно: надевая новый цвет,
      * снимаем предыдущий, эффект при этом не трогаем.
      */
-    private static function equipClanHighlightStyle(User $user, ShopItem $item, UserInventory $row): void
+    private static function equipClanHighlightStyle(User $user, ShopItem $item): void
     {
-        $kind = $item->metadata['kind'] ?? null;
-        $field = self::clanHighlightField($kind);
+        $field = self::clanHighlightField($item->metadata['kind'] ?? null);
 
         if (! $field) {
             throw new RuntimeException('У этого предмета не задано, что он меняет.');
@@ -525,17 +947,30 @@ class ShopService
 
         $clan = self::clanForHighlight($user);
 
-        // Снимаем предыдущее оформление того же вида
-        UserInventory::where('user_id', $user->id)
-            ->where('equipped_at', '!=', null)
-            ->whereHas('item', function ($q) use ($item, $kind) {
-                $q->where('type', ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE)
-                    ->where('metadata->kind', $kind);
-            })
-            ->update(['equipped_at' => null]);
+        if (! ClanInventory::where('clan_id', $clan->id)->where('shop_item_id', $item->id)->exists()) {
+            throw new RuntimeException('Этого оформления нет в инвентаре клана.');
+        }
 
         $clan->update([$field => $item->effect_value]);
 
+        self::markClanStyleEquipped($clan, $item, $user);
+    }
+
+    /**
+     * Отметить оформление надетым в инвентаре клана (создав запись при покупке).
+     * Одновременно надеты один цвет и один эффект: прежний того же вида снимаем.
+     */
+    private static function markClanStyleEquipped(Clan $clan, ShopItem $item, User $buyer): void
+    {
+        $kind = $item->metadata['kind'] ?? null;
+
+        ClanInventory::where('clan_id', $clan->id)
+            ->whereNotNull('equipped_at')
+            ->whereHas('item', fn ($q) => $q->where('type', ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE)->where('metadata->kind', $kind))
+            ->update(['equipped_at' => null]);
+
+        $row = ClanInventory::firstOrNew(['clan_id' => $clan->id, 'shop_item_id' => $item->id]);
+        $row->purchased_by ??= $buyer->id;
         $row->equipped_at = now();
         $row->save();
     }
@@ -616,24 +1051,107 @@ class ShopService
         self::syncBadgeField($user);
     }
 
+    /** Сколько питомцев гуляет на профиле одновременно. */
+    public const MAX_PETS = 3;
+
+    /**
+     * Надеть экземпляр питомца. Если уже гуляют трое — снимаем того,
+     * кого надели раньше всех.
+     */
+    public static function equipPetRow(User $user, UserInventory $row): void
+    {
+        DB::transaction(function () use ($user, $row) {
+            if (! $row->equipped_at) {
+                $equipped = self::equippedPetRows($user);
+
+                if ($equipped->count() >= self::MAX_PETS) {
+                    $equipped->first()->forceFill(['equipped_at' => null])->save();
+                }
+
+                $row->forceFill(['equipped_at' => now()])->save();
+            }
+
+            self::syncPets($user);
+        });
+    }
+
+    public static function unequipPetRow(User $user, UserInventory $row): void
+    {
+        $row->forceFill(['equipped_at' => null])->save();
+        self::syncPets($user);
+    }
+
+    private static function equippedPetRows(User $user): Collection
+    {
+        return UserInventory::with('item')
+            ->where('user_id', $user->id)
+            ->whereNotNull('equipped_at')
+            ->whereHas('item', fn ($q) => $q->where('type', ShopItem::TYPE_PROFILE_PET))
+            ->orderBy('equipped_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Надетые питомцы → профиль игрока: список до трёх (порядок надевания)
+     * и, для старых мест, первый — в profile_pet и pet_traits.
+     */
+    public static function syncPets(User $user): void
+    {
+        $rows = self::equippedPetRows($user)->take(self::MAX_PETS)->values();
+        $first = $rows->first();
+
+        $user->forceFill([
+            'profile_pets' => $rows->isEmpty() ? null : $rows->map(fn (UserInventory $r) => [
+                'inventory_id' => $r->id,
+                'pet' => $r->item?->effect_value,
+                'traits' => $r->pet_traits,
+                'serial' => $r->pet_serial,
+                'name' => $r->pet_name,
+                'trick' => $r->pet_trick,
+            ])->all(),
+            'profile_pet' => $first?->item?->effect_value,
+            'pet_traits' => $first?->pet_traits ? $first->pet_traits + ['serial' => $first->pet_serial] : null,
+        ])->save();
+    }
+
     public static function unequip(User $user, ShopItem $item): array
     {
-        $row = UserInventory::where('user_id', $user->id)
-            ->where('shop_item_id', $item->id)
-            ->first();
+        // Питомцы: снимаем все надетые экземпляры этого питомца
+        if ($item->type === ShopItem::TYPE_PROFILE_PET) {
+            $rows = UserInventory::where('user_id', $user->id)
+                ->where('shop_item_id', $item->id)
+                ->whereNotNull('equipped_at')
+                ->get();
+
+            if ($rows->isEmpty()) {
+                throw new RuntimeException('Этот предмет не надет.');
+            }
+
+            $rows->each(fn (UserInventory $r) => $r->forceFill(['equipped_at' => null])->save());
+            self::syncPets($user);
+
+            return self::inventory($user->fresh())->all();
+        }
+
+        $isStyle = $item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE;
+        $clan = $isStyle ? self::clanForHighlight($user) : null;
+
+        $row = $isStyle
+            ? ClanInventory::where('clan_id', $clan->id)->where('shop_item_id', $item->id)->first()
+            : UserInventory::where('user_id', $user->id)->where('shop_item_id', $item->id)->first();
 
         if (! $row || ! $row->isEquipped()) {
             throw new RuntimeException('Этот предмет не надет.');
         }
 
-        DB::transaction(function () use ($user, $item, $row) {
+        DB::transaction(function () use ($user, $item, $row, $clan) {
             $row->equipped_at = null;
             $row->save();
 
-            if ($item->type === ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE) {
+            if ($clan) {
                 // Возвращаем оформление по умолчанию, а не пустое значение
                 $field = self::clanHighlightField($item->metadata['kind'] ?? null);
-                $clan = self::clanForHighlight($user);
 
                 if ($field) {
                     $clan->update([
@@ -669,10 +1187,11 @@ class ShopService
      */
     public static function clanHighlightStyles(User $user): array
     {
-        $rows = UserInventory::with('item')
-            ->where('user_id', $user->id)
-            ->whereHas('item', fn ($q) => $q->where('type', ShopItem::TYPE_CLAN_HIGHLIGHT_STYLE))
-            ->get();
+        $clanId = $user->clanMember?->clan_id;
+
+        $rows = $clanId
+            ? ClanInventory::with('item')->where('clan_id', $clanId)->get()
+            : collect();
 
         $colors = [];
         $effects = [];
@@ -712,6 +1231,16 @@ class ShopService
             ShopItem::TYPE_PROFILE_EFFECT => 'profile_effect',
             ShopItem::TYPE_ACCENT_COLOR => 'accent_color',
             ShopItem::TYPE_CARD_BACKGROUND => 'card_background',
+            ShopItem::TYPE_SKIN_BACKDROP => 'skin_backdrop',
+            ShopItem::TYPE_CARD_THEME => 'card_theme',
+            ShopItem::TYPE_PROFILE_LAYOUT => 'profile_layout',
+            ShopItem::TYPE_NAME_EFFECT => 'name_effect',
+            ShopItem::TYPE_PROFILE_ENTRANCE => 'profile_entrance',
+            ShopItem::TYPE_CURSOR_TRAIL => 'cursor_trail',
+            ShopItem::TYPE_PROFILE_PET => 'profile_pet',
+            ShopItem::TYPE_CHAT_BUBBLE => 'chat_bubble',
+            ShopItem::TYPE_PROFILE_TITLE => 'profile_title',
+            ShopItem::TYPE_NAME_ICON => 'name_icon',
             default => null,
         };
     }
@@ -731,6 +1260,11 @@ class ShopService
                 'name' => $row->item->name,
                 'icon' => $row->item->icon,
                 'color' => $row->item->color,
+                // Пиксельная картинка и анимация бейджа (новые бейджи)
+                'sprite' => $row->item->metadata['sprite'] ?? null,
+                'anim' => $row->item->metadata['anim'] ?? null,
+                // Премиальное оформление чипа: holo, neon, glitch, galaxy, fire, gold
+                'style' => $row->item->metadata['style'] ?? null,
             ])
             ->values()
             ->all();

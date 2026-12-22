@@ -1,34 +1,53 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
+import ClanCoutureDecor from '@/components/clan/ClanCoutureDecor.vue'
 import { confirm as confirmDialog } from '@/utils/dialog.js'
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { myClanApi } from '@/services/clan/myClan.js'
 import { clansApi } from '@/services/clan/clans.js'
 
+import ClanOverviewTab from '@/components/clan/tabs/ClanOverviewTab.vue'
 import ClanNewsTab from '@/components/clan/tabs/ClanNewsTab.vue'
 import ClanForumTab from '@/components/clan/tabs/ClanForumTab.vue'
 import ClanMembersTab from '@/components/clan/tabs/ClanMembersTab.vue'
 import ClanApplicationsTab from '@/components/clan/tabs/ClanApplicationsTab.vue'
 import ClanWarsTab from '@/components/clan/tabs/ClanWarsTab.vue'
 import ClanResourcesTab from '@/components/clan/tabs/ClanResourcesTab.vue'
+import ClanTreasuryTab from '@/components/clan/tabs/ClanTreasuryTab.vue'
 import ClanEditModal from '@/components/clan/dialogs/ClanEditModal.vue'
 import TabTransition from '@/components/core/TabTransition.vue'
+import ClanStyleBar from '@/components/clan/ClanStyleBar.vue'
+import ClanCrest from '@/components/clan/ClanCrest.vue'
+import ClanStyleDialog from '@/components/clan/dialogs/ClanStyleDialog.vue'
+import ClanInviteDialog from '@/components/clan/dialogs/ClanInviteDialog.vue'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 
 const loading = ref(true)
 const data = ref(null)
-const tab = ref('forum')
+// Вкладку можно открыть ссылкой (?tab=wars) — так ведут уведомления о КВ
+const tab = ref(typeof route.query.tab === 'string' ? route.query.tab : 'overview')
+const thawing=ref(false), thawError=ref('')
+async function thaw(){
+ if(!await confirmDialog('Списать 10 000 ApexCoin с вашего баланса и разморозить клан?'))return
+ thawing.value=true;thawError.value=''
+ try{await myClanApi.thaw();await refresh();await auth.fetchMe()}catch(e){thawError.value=e.message || 'Не удалось разморозить клан.'}finally{thawing.value=false}
+}
 const leaving = ref(false)
 const leaveError = ref('')
 const showSettings = ref(false)
+const showStyle = ref(false)
+const showInvite = ref(false)
 
 const clan = computed(() => data.value?.clan)
 const permissions = computed(() => data.value?.my_permissions ?? {})
 
 const isLeader = computed(() => data.value?.my_role === 'leader')
+const myRoleLabel = computed(() => ({ leader: 'Лидер', officer: 'Офицер', member: 'Участник' }[data.value?.my_role] || 'Участник'))
 
 // Сколько всего участников: подсказывает, можно ли распустить клан
 const membersCount = computed(() => data.value?.stats?.members ?? 0)
@@ -79,16 +98,19 @@ function goToMembers() {
 
 const tabs = computed(() => {
   const base = [
+    { id: 'overview', label: 'Обзор' },
     { id: 'forum', label: 'Форум' },
     { id: 'resources', label: 'Ресурсы' },
     { id: 'members', label: 'Участники' },
+    { id: 'posts', label: 'Публикации' },
     { id: 'news', label: 'Новости' },
     { id: 'wars', label: 'Войны', highlight: (data.value?.stats?.wars_active || 0) > 0 },
+    { id: 'treasury', label: 'Казна' },
   ]
 
   // Заявки — только для тех, кто может их принимать (лидер/офицер)
   if (permissions.value.applications) {
-    base.splice(3, 0, {
+    base.splice(4, 0, {
       id: 'applications',
       label: 'Заявки',
       badge: data.value?.stats?.applications || null,
@@ -103,6 +125,9 @@ async function load() {
 
   try {
     await refresh()
+  } catch {
+    // Не в клане (или клан распущен) — здесь показывать нечего
+    router.replace('/clans')
   } finally {
     loading.value = false
   }
@@ -142,11 +167,14 @@ onMounted(load)
     </div>
 
     <template v-else-if="clan">
+      <section v-if="clan.frozen_at" class="clan-freeze-notice" role="status"><strong>Клан заморожен</strong><p>Неделю не было отметок. Клан скрыт из топов, теги участников и очки за его клановые войны временно не учитываются.</p><button v-if="isLeader" :disabled="thawing" @click="thaw">{{ thawing?'Разморозка…':'Разморозить за 10 000 ApexCoin' }}</button><span v-else>Для разморозки обратитесь к главе клана.</span><p v-if="thawError" role="alert">{{ thawError }}</p></section>
+      <p v-else class="clan-activity-rule">Неделя без отметок — заморозка клана. Разморозка стоит 10 000 ApexCoin.</p>
       <!-- HERO -->
       <section
-          class="clan-hero"
+          class="clan-hero couture-surface"
           :style="{ '--clan-color': clan.banner_color || '#8b5cf6' }"
       >
+        <ClanCoutureDecor :cosmetics="clan.style?.cosmetics" />
         <div class="hero-noise"></div>
         <div class="hero-glow hero-glow--one"></div>
         <div class="hero-glow hero-glow--two"></div>
@@ -171,15 +199,17 @@ onMounted(load)
 
             <!-- Identity -->
             <div class="identity-content">
-              <div class="identity-eyebrow">
-                <span class="status-dot"></span>
-                MY CLAN
-              </div>
 
-              <h1 class="clan-name">
-                <span class="clan-tag">[{{ clan.tag }}]</span>
-                {{ clan.name }}
-              </h1>
+              <span class="clan-tag" :style="clan.style?.tag_color ? { color: clan.style.tag_color } : null">[{{ clan.tag }}]</span>
+              <div class="clan-title-row">
+                <h1 class="clan-name">{{ clan.name }}</h1>
+                <ClanCrest v-if="clan.style?.emblem" :emblem="clan.style.emblem.key" :effect="clan.style?.cosmetics?.crest_effect" :size="36" class="clan-title-emblem" />
+              </div>
+              <ClanStyleBar :clan="clan" hide-emblem />
+              <p v-if="isLeader && !clan.style?.emblem && !clan.style?.motto" class="style-hint">
+                Оформите клан: эмблема, тема и девиз видны всем в списке кланов.
+                <button type="button" class="style-hint__btn" @click="showStyle = true">Настроить</button>
+              </p>
 
               <div class="identity-meta">
                 <span
@@ -207,7 +237,7 @@ onMounted(load)
                     <circle cx="12" cy="7" r="4" />
                   </svg>
 
-                  {{ isLeader ? 'Лидер' : 'Участник' }}
+                  {{ myRoleLabel }}
                 </span>
 
                 <span class="identity-separator"></span>
@@ -221,6 +251,24 @@ onMounted(load)
 
           <!-- Actions -->
           <div class="hero-actions">
+            <button
+                v-if="permissions.applications"
+                type="button"
+                class="action-button action-button--secondary"
+                @click="showInvite = true"
+            >
+              Пригласить
+            </button>
+
+            <button
+                v-if="isLeader"
+                type="button"
+                class="action-button action-button--secondary"
+                @click="showStyle = true"
+            >
+              Мастерская
+            </button>
+
             <button
                 v-if="canEditClan"
                 type="button"
@@ -418,6 +466,20 @@ onMounted(load)
           @updated="refresh"
       />
 
+      <ClanStyleDialog
+          v-if="showStyle && clan"
+          :clan="clan"
+          @close="showStyle = false"
+          @saved="refresh"
+          @balance="auth.user.apex_coins = $event"
+      />
+
+      <ClanInviteDialog
+          v-if="showInvite && clan"
+          :clan="clan"
+          @close="showInvite = false"
+      />
+
       <!-- Navigation -->
       <nav class="clan-tabs" role="tablist">
         <div class="tabs-scroll">
@@ -435,9 +497,22 @@ onMounted(load)
               @click="tab = item.id"
           >
             <span class="tab-icon">
+              <!-- Overview -->
+              <svg
+                  v-if="item.id === 'overview'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+              >
+                <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                <rect x="3" y="16" width="7" height="5" rx="1.5" />
+              </svg>
               <!-- Forum -->
               <svg
-                  v-if="item.id === 'forum'"
+                  v-else-if="item.id === 'forum'"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -516,6 +591,19 @@ onMounted(load)
                 <path d="m5 19-3 1 1-3 9-9" />
               </svg>
 
+              <!-- Treasury -->
+              <svg
+                  v-else-if="item.id === 'treasury'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+              >
+                <ellipse cx="12" cy="6" rx="8" ry="3" />
+                <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
+                <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+              </svg>
+
               <svg
                   v-else
                   viewBox="0 0 24 24"
@@ -548,7 +636,6 @@ onMounted(load)
       <main class="clan-content">
         <div class="content-header">
           <div>
-            <div class="content-kicker">CLAN SPACE</div>
             <h2>
               {{
                 tabs.find((item) => item.id === tab)?.label || 'Клан'
@@ -556,27 +643,27 @@ onMounted(load)
             </h2>
           </div>
 
-          <div class="content-status">
-            <span class="content-status-dot"></span>
-            Онлайн
-          </div>
         </div>
 
         <div class="content-body">
           <TabTransition :active="tab">
-            <ClanForumTab v-if="tab === 'forum'" :permissions="permissions" :clan="clan" />
+            <ClanOverviewTab v-if="tab === 'overview'" :clan="clan" :role="data?.my_role" @go="tab = $event" />
+
+            <ClanForumTab v-else-if="tab === 'forum'" :permissions="permissions" :clan="clan" />
 
             <ClanResourcesTab
                 v-else-if="tab === 'resources'"
                 :permissions="permissions"
                 :clan="clan"
             />
-
             <ClanMembersTab
                 v-else-if="tab === 'members'"
+                :my-role="data?.my_role"
                 :clan="clan"
+
             />
 
+            <FeedList v-else-if="tab === 'posts'" :clan-id="clan.id" heading="Публикации клана" />
             <ClanNewsTab
                 v-else-if="tab === 'news'"
                 :permissions="permissions"
@@ -588,6 +675,10 @@ onMounted(load)
                 :clan="clan"
             />
 
+            <ClanTreasuryTab
+                v-else-if="tab === 'treasury'"
+                :is-leader="data.my_role === 'leader'"
+            />
             <ClanWarsTab
                 v-else-if="tab === 'wars'"
                 :permissions="permissions"
@@ -602,4 +693,9 @@ onMounted(load)
 
 <style scoped>
 @import "@/views/clan/MyClanView.css";
+@import "@/views/clan/MyClanStyleHint.css";
+@import "@/views/clan/MyClanIdentity.css";
 </style>
+
+<style scoped>
+.couture-surface { isolation:isolate; }.clan-freeze-notice{padding:20px 24px;margin-bottom:20px;border:1px solid #7ca4c866;border-radius:10px;background:#172c3bd9;color:#dbe9f5}.clan-freeze-notice strong{font-size:20px}.clan-freeze-notice p{font-size:14px;line-height:1.6;margin:10px 0}.clan-freeze-notice button{padding:11px 16px;background:#3c5270;border:1px solid #9bb4d366;color:#f1f5ff;border-radius:7px;cursor:pointer}.clan-activity-rule{font-size:13px;line-height:1.5;color:#aeb9cd;margin-bottom:18px}</style>

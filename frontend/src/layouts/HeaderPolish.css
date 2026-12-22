@@ -1,0 +1,62 @@
+/* Header surfaces deliberately share one quiet palette with the mountain pages. */
+.site-header {
+  background:rgba(12,13,23,.88);
+  border-bottom:1px solid rgba(197,188,229,.12);
+  backdrop-filter:blur(18px) saturate(125%);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+  box-shadow:0 5px 24px #02030b24;
+}
+.site-header::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:linear-gradient(90deg,transparent,#a792e82e 30%,#7199c82e 70%,transparent); pointer-events:none; }
+.header-inner { width:min(1440px,calc(100% - 48px)); gap:22px; }
+.brand { gap:10px; min-height:40px; }
+.brand-logo { display:block; width:36px; height:36px; flex-shrink:0; filter:drop-shadow(0 0 9px #8e65d324); }
+.brand-text { flex-direction:column; align-items:flex-start; gap:3px; }
+.brand-main { font-size:18px; font-weight:750; letter-spacing:-.04em; }
+.brand-sub { font-size:8px; line-height:1; letter-spacing:.3em; color:#a5a0b9; }
+.main-nav { margin-left:12px; align-items:center; gap:3px; }
+.nav-link { height:36px; padding:0 11px; border-radius:7px; color:#a6a5ba; font-size:12px; font-weight:500; white-space:nowrap; transition:color .15s,background .15s; }
+.nav-link:hover { background:#d0b7ff08; color:#ede6ff; }
+.nav-link.router-link-active { background:#a88ce214; color:#e0cffc; box-shadow:inset 0 0 0 1px #b59be219; }
+.nav-link.router-link-exact-active::after { display:none; }
+.header-actions { gap:7px; min-width:0; }
+.search-trigger { height:36px; background:#ffffff03; border-color:#c5c0e417; border-radius:7px; font-size:12px; }
+.search-trigger__label { margin-right:8px; }
+.search-trigger__kbd { padding:2px 5px; color:#848199; background:#ffffff04; border-color:#c5c0e414; font-size:10px; }
+.header-action { width:36px; height:36px; border:1px solid transparent; border-radius:7px; color:#9996af; }
+.header-action svg { width:18px; height:18px; }
+.header-action:hover,.header-action.router-link-active { color:#dcc5fc; background:#b09ae210; border-color:#b09ae21c; }
+.notification-count { top:-2px; right:-2px; height:15px; min-width:15px; padding:0 3px; border-radius:5px; border-color:#11111d; background:#8d5bce; font-size:9px; font-weight:600; }
+.user-menu { margin-left:3px; padding-left:12px; border-left:1px solid #b5a5d81c; }
+.user-button { padding:4px 7px 4px 4px; gap:9px; min-height:38px; border-radius:8px; background:#ffffff03; border-color:#b5a5d819; }
+.user-button:hover,.user-button[aria-expanded="true"] { transform:none; border-color:#b6a0dc3d; background:#b6a0dc0c; }
+.user-avatar { border-radius:6px; background:#5a447e; }
+.user-name { max-width:110px; font-size:11px; font-weight:600; }
+.user-role { color:#898299; font-size:10px; font-weight:400; }
+.header-clan { background:#ffffff03; border-color:#c5c0e417; border-radius:7px; }
+.header-actions :deep(.coin-badge) { width:auto; min-width:0; height:36px; padding:0 9px; gap:6px; border-radius:7px; background:#bca27309; border:1px solid #c5a76c26; box-shadow:none; }
+.header-actions :deep(.coin-badge__content) { display:flex; flex-direction:row; align-items:center; gap:7px; }
+.header-actions :deep(.coin-badge__label),.header-actions :deep(.coin-badge__arrow),.header-actions :deep(.coin-badge__shine) { display:none; }
+.header-actions :deep(.coin-badge__icon) { width:22px; height:22px; min-width:22px; border:0; background:none; box-shadow:none; color:#c5aa75; }
+.header-actions :deep(.coin-badge__value) { font-size:12px; color:#dfc48d; font-weight:600; white-space:nowrap; }
+.auth-link { padding:8px 9px; font-size:12px; }
+.register-button { min-height:36px; padding:8px 13px; gap:12px; border:1px solid #c6a6f02e; border-radius:7px; background:#7853b7; box-shadow:inset 0 1px 0 #ffffff14; font-size:12px; font-weight:600; }
+.register-button:hover { background:#8861c6; }
+.register-button:active { transform:none; box-shadow:none; }
+.dropdown { top:calc(100% + 13px); background:#14131ff5; border-color:#b2a1cf2c; border-radius:12px; box-shadow:0 18px 55px #02020a66; }
+.dropdown-tile,.dropdown-item,.dropdown-clan { border-radius:7px; }
+.burger { width:34px; height:36px; border-radius:7px; background:#ffffff03; border:1px solid #c5c0e417; }
+.mobile-menu { background:#11121dfc; border-bottom-color:#b2a1cf26; }
+.site-header :is(a,button):focus-visible { outline:2px solid #ad8fe2; outline-offset:3px; }
+@media(min-width:1441px) { .site-header--signed-in .search-trigger__label,.site-header--signed-in .search-trigger__kbd { display:none; } .site-header--signed-in .search-trigger { width:36px; padding:0; justify-content:center; } }
+@media(max-width:1440px) { .header-inner { gap:14px; } .main-nav { margin-left:0; gap:1px; } .nav-link { padding:0 9px; } }
+@media(max-width:1280px) { .header-inner { width:calc(100% - 32px); gap:12px; } }
+@media(max-width:960px) { .header-actions { gap:5px; } .user-menu { padding-left:7px; } .header-inner { gap:10px; } }
+@media(max-width:600px) { .header-inner { width:calc(100% - 24px); gap:8px; } .brand { gap:8px; } .brand-logo { width:32px; height:32px; } .brand-main { font-size:16px; } .header-actions :deep(.coin-badge) { padding:0 5px; width:34px; min-width:34px; justify-content:center; } .header-actions :deep(.coin-badge__content) { display:none; } .header-action { width:32px; height:34px; } .user-menu { margin-left:0; padding-left:5px; } .user-button { gap:4px; padding:3px; min-height:34px; } .user-button .chevron { display:none; } .register-button { padding:8px 10px; font-size:11px; } }
+@media(max-width:380px) { .header-inner { width:calc(100% - 16px); gap:6px; } .header-actions { gap:3px; } .register-button { display:inline-flex; } }
+@media(prefers-reduced-transparency:reduce) { .site-header { background:#10111c; backdrop-filter:none; -webkit-backdrop-filter:none; } }
+
+.account-dropdown{z-index:1100;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.account-dropdown :is(a,button):focus-visible{outline:2px solid #ad8fe2;outline-offset:2px}
+.user-button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;flex-shrink:0}
+.user-button>*{pointer-events:none}
+@media(hover:none),(pointer:coarse){.user-button{min-width:44px;min-height:44px;justify-content:center}.user-button:hover{transform:none}.account-dropdown .dropdown-item{min-height:44px}}

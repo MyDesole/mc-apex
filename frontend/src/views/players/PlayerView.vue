@@ -1,26 +1,40 @@
 <script setup>
+import FeedList from '@/components/feed/FeedList.vue'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PlayerCard from '@/components/players/PlayerCard.vue'
 import ClanBadge from '@/components/clan/ClanBadge.vue'
 import RankBadge from '@/components/players/RankBadge.vue'
 import BridgeTechniques from '@/components/bridge/BridgeTechniques.vue'
 import FriendButton from '@/components/friends/FriendButton.vue'
+import PlayerShowcase from '@/components/players/PlayerShowcase.vue'
+import PlayerSeasons from '@/components/players/profile/PlayerSeasons.vue'
+import PlayerRatingBreakdown from '@/components/players/profile/PlayerRatingBreakdown.vue'
+import { openReport } from '@/composables/core/useReport.js'
+import ShareToChatButton from '@/components/chat/ShareToChatButton.vue'
 import { api } from '@/services/core/api.js'
+import { chatApi } from '@/services/chat/chat.js'
+import { notifyError } from '@/utils/toast.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 
 const user = ref(null)
 const aspects = ref([])
 const friendship = ref(null)
+const openingChat = ref(false)
 const rank = ref({ position: null, total: 0 })
+const rating = ref(null)
 const bridge = ref({ techniques: [], summary: {}, rank: { position: null, total: 0 } })
 
 // Режим профиля владельца: в бридж-профиле виды бриджа идут первыми
 const profileMode = ref('pvp')
 const bridgeRank = ref(null)
+
+// Профиль собран в конструкторе: витрина и факты стоят в его сетке
+const builderOn = ref(false)
 
 const isBridgeProfile = computed(() => profileMode.value === 'bridge')
 const recommendations = ref([])
@@ -35,8 +49,15 @@ const clanMember = computed(() => user.value?.clan_member ?? null)
  * Персонал не участвует в рейтинге, поэтому блок места в топе ему не
  * показываем: места у него нет и не будет.
  */
-const isStaff = computed(() => Boolean(user.value?.is_staff))
-const isMe = computed(() => auth.user?.id === user.value?.id)
+// Вне рейтинга только админы и модераторы — тестеры и кураторы бриджа в топах участвуют
+const isStaff = computed(() => Boolean(user.value?.is_unranked))
+const isMe = computed(() => Boolean(user.value && auth.user?.id === user.value.id))
+const ownPreview = computed(() => route.query.preview === '1')
+const showOwnerControls = computed(() => isMe.value && !ownPreview.value)
+const redirectToOwnProfile = computed(() => isMe.value && !ownPreview.value)
+watch(redirectToOwnProfile, (redirect) => {
+  if (redirect) router.replace({ name: 'profile' })
+})
 
 async function load(id) {
   loading.value = true
@@ -46,6 +67,7 @@ async function load(id) {
   aspects.value = []
   friendship.value = null
   rank.value = { position: null, total: 0 }
+  rating.value = null
   bridge.value = { techniques: [], summary: {}, rank: { position: null, total: 0 } }
   profileMode.value = 'pvp'
   bridgeRank.value = null
@@ -59,6 +81,7 @@ async function load(id) {
     aspects.value = data.user.aspects ?? []
     friendship.value = data.friendship
     rank.value = data.rank ?? { position: null, total: 0 }
+    rating.value = data.rating ?? null
     bridge.value = data.bridge ?? { techniques: [], summary: {}, rank: { position: null, total: 0 } }
     profileMode.value = data.profile_mode ?? 'pvp'
     bridgeRank.value = data.bridge_rank ?? null
@@ -71,6 +94,24 @@ async function load(id) {
         : (e.message || 'Ошибка загрузки')
   } finally {
     loading.value = false
+  }
+}
+
+async function openChat() {
+  if (openingChat.value || !user.value || isMe.value) return
+
+  const targetId = user.value.id
+  const origin = route.fullPath
+  openingChat.value = true
+  try {
+    const { conversation } = await chatApi.startDirect(targetId)
+    if (route.fullPath === origin) {
+      await router.push({ name: 'messages', params: { id: conversation.id } })
+    }
+  } catch (e) {
+    notifyError(e, 'Не удалось открыть диалог.')
+  } finally {
+    openingChat.value = false
   }
 }
 
@@ -88,7 +129,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="loading" class="loading">
+  <div v-if="loading || redirectToOwnProfile" class="loading">
     <div class="spinner" />
     <span>Загрузка...</span>
   </div>
@@ -115,35 +156,82 @@ watch(
         :bridge-rank="bridgeRank"
         :bridge-techniques="bridge.techniques"
         @recommendations-updated="load(route.params.id)"
-    />
-
-    <!--
-      Бридж-профиль: техники первыми, звание бриджера — главный ранг
-    -->
-    <section
-        class="blocks"
-        :class="{ 'blocks--demoted': isBridgeProfile }"
+        @builder="builderOn = $event"
     >
-      <div class="block-col">
-        <h3 class="block-title">Клан</h3>
-        <ClanBadge :clan-member="clanMember" />
-      </div>
-
-      <div
-          v-if="!isStaff"
-          class="block-col"
-      >
-        <h3 class="block-title">
-          {{ isBridgeProfile ? 'Место в бридже' : 'Место в топе' }}
-        </h3>
-
-        <!-- В бридж-профиле показываем место среди бриджеров -->
+      <!-- Части страницы для конструктора профиля -->
+      <template #block="{ block }">
+        <PlayerShowcase v-if="block.type === 'showcase'" :user="user" :rank="rank" :is-me="showOwnerControls" />
+        <ClanBadge v-else-if="block.type === 'clan'" :clan-member="clanMember" />
+        <template v-else-if="isStaff">
+          <p class="builder-staff">Персонал не участвует в рейтинге.</p>
+        </template>
         <RankBadge
+            v-else-if="block.type === 'rank'"
             :position="isBridgeProfile ? bridge.rank.position : rank.position"
             :total="isBridgeProfile ? bridge.rank.total : rank.total"
         />
-      </div>
-    </section>
+        <PlayerRatingBreakdown v-else-if="block.type === 'rating'" :rating="rating" title-class="block-title" />
+        <PlayerSeasons v-else-if="block.type === 'seasons'" :user-id="user.id" title-class="block-title" />
+      </template>
+
+      <template v-if="auth.isAuthenticated" #header-actions="{ close }">
+        <template v-if="!isMe">
+          <button type="button" :disabled="openingChat" :aria-busy="openingChat" @click="openChat">
+            Написать
+          </button>
+          <FriendButton
+              :user-id="user.id"
+              :friendship="friendship"
+              @update="onFriendshipUpdate"
+          />
+        </template>
+        <ShareToChatButton :path="`/players/${user.id}`" label="Поделиться" @click="close" />
+        <button
+            v-if="!isMe"
+            type="button"
+            class="profile-header-report"
+            @click="close(); openReport({ type: 'user', id: user.id, name: user.username })"
+        >
+          Пожаловаться
+        </button>
+      </template>
+    </PlayerCard>
+
+    <!--
+      Minecraft-витрина и факты об игроке одним рядом: раньше клан, место
+      и дружба шли отдельными блоками друг под другом.
+    -->
+    <div v-if="!builderOn && !Array.isArray(user.profile_blocks)" class="profile-row">
+      <PlayerShowcase
+          :user="user"
+          :rank="rank"
+          :is-me="showOwnerControls"
+      />
+
+      <aside class="profile-facts">
+        <section class="fact">
+          <h3 class="block-title">Клан</h3>
+          <ClanBadge :clan-member="clanMember" />
+        </section>
+
+        <section v-if="!isStaff" class="fact">
+          <h3 class="block-title">
+            {{ isBridgeProfile ? 'Место в бридже' : 'Место в топе' }}
+          </h3>
+
+          <!-- В бридж-профиле показываем место среди бриджеров -->
+          <RankBadge
+              :position="isBridgeProfile ? bridge.rank.position : rank.position"
+              :total="isBridgeProfile ? bridge.rank.total : rank.total"
+          />
+        </section>
+
+        <PlayerRatingBreakdown v-if="!isStaff" :rating="rating" />
+
+        <PlayerSeasons v-if="!isStaff" :user-id="user.id" />
+
+      </aside>
+    </div>
 
     <div
         v-if="!isBridgeProfile && bridge.techniques.length"
@@ -155,15 +243,7 @@ watch(
           :rank="bridge.rank"
       />
     </div>
-
-    <div v-if="!isMe" class="friend-block">
-      <h3 class="block-title">Дружба</h3>
-      <FriendButton
-          :user-id="user.id"
-          :friendship="friendship"
-          @update="onFriendshipUpdate"
-      />
-    </div>
+    <FeedList :user-id="user.id" heading="Публикации игрока" />
   </div>
 </template>
 

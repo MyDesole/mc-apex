@@ -16,17 +16,30 @@ class Clan extends Model
         'is_open', 'entry_fee', 'is_highlighted', 'highlight_until',
         'highlight_color', 'highlight_effect', 'socials', 'max_members',
         'is_banned', 'ban_reason',
-
+        'motd', 'motd_updated_at', 'motd_by',
+        // Оформление и набор (см. ClanStyle)
+        'motto', 'emblem', 'theme', 'tag_color', 'recruit_text', 'min_rating',
     ];
 
+    // Объявление клана — только для своих: в публичной карточке его нет
+    protected $hidden = ['motd', 'motd_updated_at', 'motd_by', 'cosmetics_owned', 'cosmetics_equipped'];
 
     protected $casts = [
+        'cosmetics_owned' => 'array',
+        'cosmetics_equipped' => 'array',
+        'frozen_at' => 'datetime',
+        'last_activity_at' => 'datetime',
         'is_open' => 'boolean',
         'is_highlighted' => 'boolean',
         'highlight_until' => 'datetime',
         'entry_fee' => 'integer',
         'is_banned' => 'boolean',
         'socials' => 'array',
+        'motd_updated_at' => 'datetime',
+        'min_rating' => 'integer',
+        'bonus_xp' => 'integer',
+        'xp_boost_until' => 'datetime',
+        'coin_boost_until' => 'datetime',
     ];
 
     /**
@@ -94,16 +107,25 @@ class Clan extends Model
         return $this->cover_path ? asset('storage/' . $this->cover_path) : null;
     }
 
-    protected $appends = ['avatar_url', 'cover_url'];
+    protected $appends = ['avatar_url', 'cover_url', 'style'];
+
+    /** Оформление клана (эмблема, тема, девиз) одним объектом для фронтенда. */
+    public function getStyleAttribute(): array
+    {
+        return \App\Domains\Clan\Support\ClanStyle::payload($this);
+    }
 
 
+    /**
+     * Сила клана — половина очков рейтинга каждого участника (RatingService).
+     * Победы и поражения в войнах уже входят в очки игроков.
+     */
     public function recalculatePower(): void
     {
-        $this->power = $this->members()->sum('contribution')
-            + ($this->wins * 100)
-            - ($this->losses * 50);
+        app(\App\Domains\Players\Services\RatingService::class)->recalculateClans([$this->id]);
 
-        $this->save();
+        $this->power = (int) static::whereKey($this->id)->value('power');
+        $this->syncOriginalAttribute('power');
     }
 
     public function isMember(int $userId): bool

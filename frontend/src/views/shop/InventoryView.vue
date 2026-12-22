@@ -1,8 +1,15 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { shopApi } from '@/services/shop/shop.js'
+import { useCursorList } from '@/composables/core/useCursorList.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import AppIcon from '@/components/core/AppIcon.vue'
+import ShopItemPreview from '@/components/shop/ShopItemPreview.vue'
+import { friendsApi } from '@/services/friends/friends.js'
+import { api } from '@/services/core/api.js'
+import { RouterLink, useRouter } from 'vue-router'
+import { confirm as confirmDialog } from '@/utils/dialog.js'
+import { chanceLabel } from '@/data/players/petTraits.js'
 import {
   TYPE_LABELS,
   RARITY_LABELS,
@@ -11,13 +18,13 @@ import {
 } from '@/data/wallet/economy.js'
 
 const auth = useAuthStore()
+const router = useRouter()
 
 const loading = ref(true)
 const error = ref('')
 const notice = ref('')
 const busyId = ref(null)
 
-const items = ref([])
 const maxBadges = ref(3)
 const priorityCharges = ref(0)
 const priorityCandidates = ref([])
@@ -26,52 +33,141 @@ const applyItem = ref(null)
 const applyTargetId = ref(null)
 const applyBusy = ref(false)
 
-const groups = computed(() => {
-  const byType = {}
+/* ---------- Поиск, вкладки, сортировка ---------- */
 
-  for (const item of items.value) {
-    if (!byType[item.type]) {
-      byType[item.type] = []
-    }
+// Порядок вкладок: сначала то, что меняет вид профиля
+const TYPE_ORDER = [
+  'profile_layout', 'profile_pet', 'profile_title', 'name_icon', 'chat_bubble', 'sticker_pack',
+  'name_effect', 'profile_entrance', 'cursor_trail',
+  'avatar_frame', 'profile_effect', 'skin_backdrop',
+  'card_theme', 'accent_color', 'card_background', 'badge', 'tier_priority',
+]
 
-    byType[item.type].push(item)
+
+const search = ref('')
+const activeTab = ref('all')
+const sortBy = ref('rarity')
+
+function readView() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('apex:inventory-view') || '{}')
+    if (saved.sortBy) sortBy.value = saved.sortBy
+  } catch {
+    // нет доступа к хранилищу — сортировка по умолчанию
   }
+}
 
-  return Object.entries(byType).map(([type, list]) => ({
-    type,
-    label: TYPE_LABELS[type] || type,
-    items: list,
-  }))
+watch(sortBy, (value) => {
+  try {
+    localStorage.setItem('apex:inventory-view', JSON.stringify({ sortBy: value }))
+  } catch {
+    // не запомним — не страшно
+  }
 })
 
-const equippedCount = computed(() =>
-    items.value.filter((item) => item.equipped).length,
+/*
+ * Инвентарь по курсору: вкладка, поиск и сортировка на сервере, клиент
+ * рисует по 24 предмета и догружает при прокрутке — сотни анимированных
+ * превью разом тормозили страницу. С первой страницей приходят счётчики
+ * вкладок и всё надетое (для «Сейчас надето»).
+ */
+const counts = ref({})
+const equippedItems = ref([])
+
+const list = useCursorList(
+    ({ cursor }) => shopApi.inventoryPage({
+      tab: activeTab.value,
+      q: search.value.trim(),
+      sort: sortBy.value,
+      cursor,
+    }),
+    {
+      onFirstPage(data) {
+        counts.value = data.counts ?? {}
+        equippedItems.value = data.equipped ?? []
+        if (data.bundles) bundles.value = data.bundles
+        if (data.max_equipped_badges) maxBadges.value = data.max_equipped_badges
+        priorityCharges.value = data.priority_charges ?? priorityCharges.value
+        priorityCandidates.value = data.priority_candidates ?? priorityCandidates.value
+      },
+    },
 )
 
-const equippedItems = computed(() =>
-    items.value.filter((item) => item.equipped),
+const visibleItems = list.items
+
+const tabs = computed(() => {
+  const types = Object.keys(counts.value)
+      .filter((key) => !['all', 'equipped'].includes(key))
+      .sort((a, b) => {
+        const ia = TYPE_ORDER.indexOf(a)
+        const ib = TYPE_ORDER.indexOf(b)
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+      })
+
+  return [
+    { key: 'all', label: 'Все', count: counts.value.all ?? 0 },
+    { key: 'equipped', label: 'Надето', count: counts.value.equipped ?? 0 },
+    ...types.map((type) => ({ key: type, label: TYPE_LABELS[type] || type, count: counts.value[type] })),
+  ]
+})
+
+// Вкладка и сортировка — сразу, поиск — после паузы в наборе
+watch([activeTab, sortBy], () => list.reload())
+
+let searchTimer = null
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => list.reload(), 300)
+})
+
+/* ---------- «Сейчас надето»: слоты образа ---------- */
+
+const SLOTS = [
+  { type: 'profile_layout', label: 'Макет', icon: 'frame' },
+  { type: 'profile_pet', label: 'Питомец', icon: 'heart' },
+  { type: 'profile_title', label: 'Титул', icon: 'crown' },
+  { type: 'name_icon', label: 'Значок', icon: 'star' },
+  { type: 'chat_bubble', label: 'Сообщения', icon: 'sparkles' },
+  { type: 'name_effect', label: 'Ник', icon: 'sparkles' },
+  { type: 'profile_entrance', label: 'Появление', icon: 'bolt' },
+  { type: 'cursor_trail', label: 'След', icon: 'star' },
+  { type: 'avatar_frame', label: 'Рамка', icon: 'frame' },
+  { type: 'profile_effect', label: 'Эффект', icon: 'sparkles' },
+  { type: 'skin_backdrop', label: 'Фон скина', icon: 'globe' },
+  { type: 'card_theme', label: 'Карточка', icon: 'doc' },
+  { type: 'accent_color', label: 'Акцент', icon: 'palette' },
+]
+
+const loadout = computed(() =>
+    SLOTS.map((slot) => ({
+      ...slot,
+      item: equippedItems.value.find((i) => i.type === slot.type) ?? null,
+      owned: counts.value[slot.type] ?? 0,
+    })).filter((slot) => slot.owned > 0),
 )
 
-const hasPriorityItems = computed(() =>
-    items.value.some((item) => item.type === 'tier_priority'),
-)
+const equippedBadges = computed(() => equippedItems.value.filter((i) => i.type === 'badge'))
+
+function openTab(key) {
+  activeTab.value = key
+  search.value = ''
+}
+
+const equippedCount = computed(() => counts.value.equipped ?? 0)
+
+const hasPriorityItems = computed(() => (counts.value.tier_priority ?? 0) > 0)
+
+// Всего предметов (для шапки и пустого состояния)
+const totalOwned = computed(() => counts.value.all ?? 0)
 
 async function load() {
   loading.value = true
   error.value = ''
 
-  try {
-    const data = await shopApi.inventory()
+  await list.reload()
+  if (list.error.value) error.value = list.error.value || 'Не удалось загрузить инвентарь.'
 
-    items.value = data.items ?? []
-    maxBadges.value = data.max_equipped_badges ?? 3
-    priorityCharges.value = data.priority_charges ?? 0
-    priorityCandidates.value = data.priority_candidates ?? []
-  } catch (e) {
-    error.value = e.message || 'Не удалось загрузить инвентарь.'
-  } finally {
-    loading.value = false
-  }
+  loading.value = false
 }
 
 function openApply(item) {
@@ -119,22 +215,165 @@ function modeLabel(mode) {
   return mode === 'pvp' ? 'PvP' : 'BedWars'
 }
 
+// Наборы: надеваются одной кнопкой — всё, что из набора есть
+const bundles = ref([])
+const bundleBusy = ref(null)
+
+async function equipBundle(bundle) {
+  bundleBusy.value = bundle.id
+  error.value = ''
+  notice.value = ''
+
+  try {
+    const result = await shopApi.equipBundle(bundle.id)
+
+    bundles.value = result.bundles ?? bundles.value
+    notice.value = result.message
+    await list.reload()
+
+    await auth.fetchMe()
+  } catch (e) {
+    error.value = e.message || 'Не удалось надеть набор.'
+  } finally {
+    bundleBusy.value = null
+  }
+}
+
 async function toggleEquip(item) {
   busyId.value = item.id
   error.value = ''
   notice.value = ''
 
   try {
-    const result = item.equipped
-        ? await shopApi.unequip(item.id)
-        : await shopApi.equip(item.id)
+    // Питомец — конкретный экземпляр: их бывает несколько, на профиле до трёх
+    const isPetInstance = item.type === 'profile_pet' && Number.isInteger(item.inventory_id)
 
-    items.value = result.inventory ?? []
+    const result = isPetInstance
+        ? await shopApi.togglePet(item.inventory_id, !item.equipped)
+        : item.equipped
+            ? await shopApi.unequip(item.id)
+            : await shopApi.equip(item.id)
+
     notice.value = result.message
+    // Надетое могло смениться в любом слоте — перечитываем первую страницу
+    await list.reload()
 
     await auth.fetchMe()
   } catch (e) {
     error.value = e.message || 'Не удалось изменить экипировку.'
+  } finally {
+    busyId.value = null
+  }
+}
+
+/* ---------- Продать и подарить ---------- */
+
+async function sell(item) {
+  if (!await confirmDialog(`Продать «${item.name}» магазину за ${item.sell_value} ApexCoin?`)) return
+
+  busyId.value = item.id
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await shopApi.sell(item.inventory_id)
+    notice.value = `«${item.name}» продан за ${result.coins} ApexCoin.`
+    if (auth.user) auth.user.apex_coins = result.balance
+    await list.reload()
+  } catch (e) {
+    error.value = e.message || 'Не удалось продать.'
+  } finally {
+    busyId.value = null
+  }
+}
+
+const giftItem = ref(null)
+const giftFriends = ref([])
+const giftQuery = ref('')
+const giftBusy = ref(false)
+
+async function openGift(item) {
+  giftItem.value = item
+  giftQuery.value = ''
+  if (!giftFriends.value.length) {
+    try {
+      giftFriends.value = (await friendsApi.list()).friends || []
+    } catch {
+      giftFriends.value = []
+    }
+  }
+}
+
+const giftList = computed(() => {
+  const q = giftQuery.value.trim().toLowerCase()
+  return q ? giftFriends.value.filter((f) => f.username?.toLowerCase().includes(q)) : giftFriends.value
+})
+
+async function sendGift(friend) {
+  if (giftBusy.value) return
+  giftBusy.value = true
+  error.value = ''
+  try {
+    await shopApi.gift(giftItem.value.inventory_id, friend.id)
+    notice.value = `«${giftItem.value.name}» подарен ${friend.username}.`
+    giftItem.value = null
+    await Promise.all([list.reload(), auth.fetchMe()])
+  } catch (e) {
+    error.value = e.message || 'Не удалось подарить.'
+    giftItem.value = null
+  } finally {
+    giftBusy.value = false
+  }
+}
+
+/* ---------- Аукцион питомцев ---------- */
+
+const auctionItem = ref(null)
+const auctionPrice = ref(100)
+const auctionHours = ref(24)
+const auctionBusy = ref(false)
+
+function openAuction(item) {
+  auctionItem.value = item
+  auctionPrice.value = Math.max(10, item.sell_value || 100)
+  auctionHours.value = 24
+}
+
+async function createAuction() {
+  auctionBusy.value = true
+  error.value = ''
+  try {
+    await api.post('/shop/auctions', {
+      inventory_id: auctionItem.value.inventory_id,
+      start_price: Number(auctionPrice.value),
+      hours: auctionHours.value,
+    })
+    auctionItem.value = null
+    router.push({ path: '/auction', query: { created: 1 } })
+  } catch (e) {
+    error.value = e.message || 'Не удалось выставить на аукцион.'
+    auctionItem.value = null
+  } finally {
+    auctionBusy.value = false
+  }
+}
+
+/** Забрать питомца с торгов: со ставками — с неустойкой 10%. */
+async function withdrawAuction(item) {
+  const penalty = item.auction.cancel_penalty
+  const text = penalty
+      ? `Забрать питомца с аукциона? Лидеру вернётся ставка, а с тебя спишется неустойка ${penalty} ApexCoin (10% от ставки).`
+      : 'Забрать питомца с аукциона? Ставок нет — это бесплатно.'
+  if (!await confirmDialog(text)) return
+
+  busyId.value = item.id
+  error.value = ''
+  try {
+    await api.post(`/shop/auctions/${item.auction.id}/cancel`)
+    notice.value = 'Питомец снят с торгов.'
+    auth.fetchMe()
+    await list.reload()
+  } catch (e) {
+    error.value = e.message || 'Не удалось снять лот.'
   } finally {
     busyId.value = null
   }
@@ -146,25 +385,10 @@ function rarityStyle(item) {
   }
 }
 
-function iconForItem(item) {
-  if (item.type === 'tier_priority') {
-    return 'bolt'
-  }
-
-  return item.icon
-}
-
-function groupIcon(type) {
-  if (type === 'tier_priority') return 'bolt'
-  if (type.includes('badge')) return 'medal'
-  if (type.includes('frame')) return 'frame'
-  if (type.includes('color')) return 'gem'
-  if (type.includes('effect')) return 'sparkles'
-
-  return 'box'
-}
-
-onMounted(load)
+onMounted(() => {
+  readView()
+  load()
+})
 </script>
 
 <template>
@@ -175,10 +399,6 @@ onMounted(load)
 
     <header class="inventory-header">
       <div class="inventory-header__main">
-        <div class="inventory-eyebrow">
-          <span class="inventory-eyebrow__line"></span>
-          APEX LOADOUT
-        </div>
 
         <div class="inventory-header__row">
           <div>
@@ -239,7 +459,7 @@ onMounted(load)
           </span>
 
           <strong class="inventory-stat__value">
-            {{ equippedCount }}/{{ maxBadges }}
+            {{ equippedBadges.length }}/{{ maxBadges }}
           </strong>
 
           <span class="inventory-stat__hint">
@@ -279,7 +499,7 @@ onMounted(load)
           </span>
 
           <strong class="inventory-stat__value">
-            {{ items.length }}
+            {{ totalOwned }}
           </strong>
 
           <span class="inventory-stat__hint">
@@ -355,7 +575,7 @@ onMounted(load)
     ====================================================== -->
 
     <section
-        v-else-if="!items.length"
+        v-else-if="!totalOwned"
         class="inventory-empty"
     >
       <div class="inventory-empty__visual">
@@ -370,7 +590,7 @@ onMounted(load)
       </div>
 
       <span class="inventory-empty__eyebrow">
-        INVENTORY EMPTY
+        Инвентарь пуст
       </span>
 
       <h2 class="inventory-empty__title">
@@ -396,40 +616,123 @@ onMounted(load)
     ====================================================== -->
 
     <template v-else>
-      <section
-          v-for="group in groups"
-          :key="group.type"
-          class="inventory-group"
-      >
-        <div class="inventory-group__header">
-          <div class="inventory-group__heading">
-            <div class="inventory-group__icon">
-              <AppIcon
-                  :icon="groupIcon(group.type)"
-                  :size="17"
-              />
+      <!-- ===== Сейчас надето: слоты образа ===== -->
+      <section class="loadout">
+        <h2 class="loadout__title">Сейчас надето</h2>
+
+        <div class="loadout__slots">
+          <button
+              v-for="slot in loadout"
+              :key="slot.type"
+              type="button"
+              class="loadout__slot"
+              :class="{ 'is-empty': !slot.item, 'is-active': activeTab === slot.type }"
+              :style="slot.item ? rarityStyle(slot.item) : null"
+              @click="openTab(slot.type)"
+          >
+            <span class="loadout__icon"><AppIcon :icon="slot.icon" :size="16" /></span>
+            <span class="loadout__text">
+              <small>{{ slot.label }}</small>
+              <b>{{ slot.item?.name ?? 'Не надето' }}</b>
+            </span>
+            <span class="loadout__count">{{ slot.owned }}</span>
+          </button>
+
+          <button
+              v-if="(counts.badge ?? 0) > 0"
+              type="button"
+              class="loadout__slot"
+              :class="{ 'is-empty': !equippedBadges.length, 'is-active': activeTab === 'badge' }"
+              @click="openTab('badge')"
+          >
+            <span class="loadout__icon"><AppIcon icon="medal" :size="16" /></span>
+            <span class="loadout__text">
+              <small>Бейджи {{ equippedBadges.length }}/{{ maxBadges }}</small>
+              <b>{{ equippedBadges.map((b) => b.name).join(', ') || 'Не надето' }}</b>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ===== Наборы: надеть целиком ===== -->
+      <section v-if="bundles.length" class="inv-bundles">
+        <h2 class="loadout__title">Наборы</h2>
+
+        <div class="inv-bundles__list">
+          <article
+              v-for="bundle in bundles"
+              :key="bundle.id"
+              class="inv-bundle"
+              :class="{ 'inv-bundle--on': bundle.equipped_all }"
+          >
+            <ShopItemPreview :item="bundle" class="inv-bundle__preview" />
+
+            <div class="inv-bundle__info">
+              <strong>{{ bundle.name.replace(/^Набор\s+/, '').replace(/[«»]/g, '') }}</strong>
+              <span>{{ bundle.owned_count }} из {{ bundle.total_count }} предметов</span>
             </div>
 
-            <div>
-              <span class="inventory-group__eyebrow">
-                INVENTORY CLASS
-              </span>
+            <span v-if="bundle.equipped_all" class="inv-bundle__state">
+              <AppIcon icon="check" :size="14" />
+              Надет
+            </span>
+            <button
+                v-else
+                type="button"
+                class="inv-bundle__btn"
+                :disabled="bundleBusy === bundle.id"
+                @click="equipBundle(bundle)"
+            >
+              {{ bundleBusy === bundle.id ? 'Надеваем…' : 'Надеть набор' }}
+            </button>
+          </article>
+        </div>
+      </section>
 
-              <h2 class="inventory-group__title">
-                {{ group.label }}
-              </h2>
-            </div>
-          </div>
+      <!-- ===== Поиск, вкладки, сортировка ===== -->
+      <section class="inventory-toolbar">
+        <div class="inventory-toolbar__row">
+          <label class="inventory-search">
+            <AppIcon icon="target" :size="15" />
+            <input
+                v-model="search"
+                type="search"
+                placeholder="Найти предмет по названию"
+                aria-label="Поиск по инвентарю"
+            >
+          </label>
 
-          <div class="inventory-group__count">
-            {{ String(group.items.length).padStart(2, '0') }}
-            <span>ITEMS</span>
-          </div>
+          <select v-model="sortBy" class="inventory-sort" aria-label="Сортировка">
+            <option value="rarity">Сначала редкие</option>
+            <option value="new">Сначала новые</option>
+            <option value="name">По названию</option>
+          </select>
         </div>
 
-        <div class="inventory-grid">
+        <div class="inventory-tabs" role="tablist">
+          <button
+              v-for="tab in tabs"
+              :key="tab.key"
+              type="button"
+              role="tab"
+              class="inventory-tab"
+              :class="{ 'is-active': activeTab === tab.key }"
+              :aria-selected="activeTab === tab.key"
+              @click="openTab(tab.key)"
+          >
+            {{ tab.label }}
+            <span>{{ tab.count }}</span>
+          </button>
+        </div>
+      </section>
+
+      <p v-if="!visibleItems.length && !list.loading.value" class="inventory-nothing">
+        Ничего не нашлось<template v-if="search.trim()"> по «{{ search.trim() }}»</template>.
+      </p>
+
+      <div class="inventory-grid">
           <article
-              v-for="item in group.items"
+              v-for="item in visibleItems"
               :key="item.inventory_id"
               class="inventory-card"
               :class="{
@@ -443,14 +746,7 @@ onMounted(load)
 
             <!-- Top -->
             <div class="inventory-card__top">
-              <div class="inventory-card__icon">
-                <div class="inventory-card__icon-bg"></div>
-
-                <AppIcon
-                    :icon="iconForItem(item)"
-                    :size="26"
-                />
-              </div>
+              <span class="inventory-card__type">{{ TYPE_LABELS[item.type] || item.type }}</span>
 
               <div class="inventory-card__badges">
                 <span
@@ -471,17 +767,36 @@ onMounted(load)
               </div>
             </div>
 
+            <!-- Живое превью: видно, что это за предмет, без чтения названий -->
+            <ShopItemPreview :item="item" class="inventory-card__preview" />
+
             <!-- Info -->
             <div class="inventory-card__content">
-              <span class="inventory-card__rarity">
+              <!-- У питомца вместо редкости предмета — черты этого экземпляра -->
+              <span v-if="!item.pet" class="inventory-card__rarity">
                 {{ RARITY_LABELS[item.rarity] || item.rarity }}
+              </span>
+              <span v-else class="inventory-card__petline">
+                <b>Ур. {{ item.pet.level ?? 1 }}</b>
+                <em v-if="item.pet.serial">#{{ item.pet.serial }}</em>
               </span>
 
               <h3 class="inventory-card__name">
-                {{ item.name }}
+                {{ item.pet?.name || item.name }}
               </h3>
 
-              <p class="inventory-card__description">
+              <ul v-if="item.pet" class="inventory-card__traits">
+                <li v-for="key in ['model', 'backdrop', 'accessory']" :key="key" :title="`Шанс ${chanceLabel(item.pet[key]?.chance)}`">
+                  {{ item.pet[key]?.name }} <small>{{ chanceLabel(item.pet[key]?.chance) }}</small>
+                </li>
+              </ul>
+
+              <p v-if="item.auction" class="inventory-card__auction">
+                <AppIcon icon="clock" :size="12" />
+                На аукционе · {{ item.auction.current_price ? `ставка ₳ ${item.auction.current_price}` : 'ставок нет' }}
+              </p>
+
+              <p v-if="!item.pet" class="inventory-card__description">
                 {{ itemSubtitle(item) }}
 
                 <template v-if="item.quantity > 1">
@@ -503,6 +818,9 @@ onMounted(load)
                 <AppIcon icon="bolt" :size="15" />
                 <span>Применить приоритет</span>
               </button>
+
+              <!-- На торгах питомца не надеть — только «Лот» и «Забрать» ниже -->
+              <template v-else-if="item.auction" />
 
               <button
                   v-else-if="item.is_equippable"
@@ -540,6 +858,34 @@ onMounted(load)
               </div>
             </div>
 
+            <!-- Продать магазину или подарить другу -->
+            <div v-if="item.auction" class="inventory-card__trade">
+              <RouterLink :to="{ path: '/auction', query: { lot: item.auction.id } }" class="inventory-card__trade-link">
+                <AppIcon icon="chat" :size="13" /> Лот
+              </RouterLink>
+              <button type="button" :disabled="busyId === item.id" @click="withdrawAuction(item)">
+                Забрать <b v-if="item.auction.cancel_penalty">−{{ item.auction.cancel_penalty }}</b>
+              </button>
+            </div>
+
+            <div v-else-if="item.tradeable && Number.isInteger(item.inventory_id)" class="inventory-card__trade">
+              <button type="button" :disabled="busyId === item.id" @click="sell(item)">
+                Продать <b>{{ item.sell_value }}</b>
+              </button>
+              <button type="button" :disabled="busyId === item.id" @click="openGift(item)">
+                <AppIcon icon="gift" :size="13" /> Подарить
+              </button>
+              <button
+                  v-if="item.type === 'profile_pet'"
+                  type="button"
+                  class="inventory-card__trade-wide"
+                  :disabled="busyId === item.id"
+                  @click="openAuction(item)"
+              >
+                <AppIcon icon="coin" :size="13" /> На аукцион
+              </button>
+            </div>
+
             <!-- Equipped corner -->
             <div
                 v-if="item.equipped"
@@ -548,10 +894,91 @@ onMounted(load)
               <AppIcon icon="check" :size="12" />
             </div>
           </article>
-        </div>
-      </section>
-    </template>
+      </div>
 
+      <!-- Выбор друга для подарка -->
+      <Teleport to="body">
+        <div v-if="giftItem" class="gift-modal" @click.self="giftItem = null">
+          <div class="gift-modal__card">
+            <header>
+              <div>
+                <small>Подарить</small>
+                <strong>{{ giftItem.name }}</strong>
+              </div>
+              <button type="button" aria-label="Закрыть" @click="giftItem = null"><AppIcon icon="close" :size="16" /></button>
+            </header>
+            <input v-model="giftQuery" class="gift-modal__search" placeholder="Найти друга по нику" />
+            <div class="gift-modal__list">
+              <button
+                  v-for="friend in giftList"
+                  :key="friend.id"
+                  type="button"
+                  class="gift-modal__friend"
+                  :disabled="giftBusy"
+                  @click="sendGift(friend)"
+              >
+                <span class="gift-modal__avatar">
+                  <img v-if="friend.avatar_url" :src="friend.avatar_url" :alt="friend.username" />
+                  <template v-else>{{ (friend.username || '?').charAt(0).toUpperCase() }}</template>
+                </span>
+                <span>{{ friend.username }}</span>
+                <AppIcon icon="gift" :size="15" />
+              </button>
+              <p v-if="!giftList.length" class="gift-modal__empty">
+                {{ giftFriends.length ? 'Никого с таким ником.' : 'Дарить можно только друзьям — сначала добавь кого-нибудь в друзья.' }}
+              </p>
+            </div>
+            <p class="gift-modal__note">У друга подарок продаётся магазину дешевле — как выпавший из сундука.</p>
+          </div>
+        </div>
+      </Teleport>
+
+      <!-- Выставить питомца на аукцион -->
+      <Teleport to="body">
+        <div v-if="auctionItem" class="gift-modal" @click.self="auctionItem = null">
+          <form class="gift-modal__card" @submit.prevent="createAuction">
+            <header>
+              <div>
+                <small>На аукцион</small>
+                <strong>{{ auctionItem.name }}<template v-if="auctionItem.pet?.serial"> #{{ auctionItem.pet.serial }}</template></strong>
+              </div>
+              <button type="button" aria-label="Закрыть" @click="auctionItem = null"><AppIcon icon="close" :size="16" /></button>
+            </header>
+            <label class="gift-modal__field">
+              <span>Стартовая цена, ApexCoin</span>
+              <input v-model.number="auctionPrice" class="gift-modal__search" type="number" min="10" step="1" required />
+            </label>
+            <div class="gift-modal__field">
+              <span>Сколько идут торги</span>
+              <div class="gift-modal__hours">
+                <button
+                    v-for="h in [12, 24, 48]"
+                    :key="h"
+                    type="button"
+                    :class="{ 'is-on': auctionHours === h }"
+                    @click="auctionHours = h"
+                >{{ h }} ч</button>
+              </div>
+            </div>
+            <p class="gift-modal__note">
+              Пока идут торги, питомца нельзя надеть, продать или подарить. Без ставок лот можно снять.
+              Монеты победителя придут тебе, когда торги закончатся.
+            </p>
+            <button type="submit" class="gift-modal__submit" :disabled="auctionBusy || auctionPrice < 10">Выставить</button>
+          </form>
+        </div>
+      </Teleport>
+
+      <!-- Маячок догрузки следующей страницы -->
+      <div
+          v-if="!list.done.value"
+          :ref="(el) => (list.sentinel.value = el)"
+          class="inventory-more"
+      >
+        <template v-if="list.loadingMore.value">Загружаем ещё…</template>
+        <button v-else type="button" class="inventory-more__btn" @click="list.loadMore()">Показать ещё</button>
+      </div>
+    </template>
     <!-- =====================================================
          PRIORITY MODAL
     ====================================================== -->
@@ -573,9 +1000,6 @@ onMounted(load)
               </div>
 
               <div>
-                <span class="priority-modal__eyebrow">
-                  PRIORITY BOOST
-                </span>
 
                 <h3 class="priority-modal__title">
                   Применить приоритет

@@ -63,10 +63,10 @@ export const forumApi = {
      * Загрузка вложения. Возвращает запись с id — его передаём
      * в attachments при создании темы или ответа.
      */
-    upload(file) {
+    upload(file, { signal } = {}) {
         const body = new FormData()
         body.append('file', file)
 
-        return api.post('/forum/upload', body)
+        return api.post('/forum/upload', body, { signal })
     },
 }

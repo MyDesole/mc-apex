@@ -1,0 +1,86 @@
+.war-guide-button {
+  padding: .62rem .9rem;
+  color: #decfff;
+  background: #211a2d;
+  border: 1px solid #423452;
+  border-radius: .65rem;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+.war-guide-button:hover {
+  background: #302241;
+}
+
+.war-guide {
+  box-sizing: border-box;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  color: #f0eaf7;
+  background: #17131e;
+  border: 1px solid #473656;
+  border-radius: 1rem;
+  box-shadow: 0 1.25rem 5rem #07050bcc;
+}
+
+.war-guide::backdrop {
+  background: #08060b9c;
+}
+
+.war-guide-content {
+  padding: clamp(1.15rem, 4vw, 1.75rem);
+}
+
+.war-guide header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.war-guide h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.war-guide-close {
+  width: 2rem;
+  height: 2rem;
+  color: inherit;
+  background: #292134;
+  border: 0;
+  border-radius: .45rem;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.war-guide ol {
+  display: grid;
+  gap: .75rem;
+  margin: 1.25rem 0;
+  padding-inline-start: 1.4rem;
+  color: #c9c0d5;
+  line-height: 1.5;
+}
+
+.war-guide li::marker,
+.war-guide a,
+.war-guide code {
+  color: #d7b8ff;
+}
+
+.war-guide strong {
+  color: #f0eaf7;
+}
+
+.war-guide-note {
+  margin: 0;
+  padding: .8rem 1rem;
+  color: #e2d5ee;
+  background: #251b33;
+  border-radius: .6rem;
+  line-height: 1.5;
+}

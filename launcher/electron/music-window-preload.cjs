@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('musicWindow',{action:(action,args)=>ipcRenderer.invoke('apex:music-window',action,args),onError:callback=>ipcRenderer.on('apex:music-state',()=>callback())});

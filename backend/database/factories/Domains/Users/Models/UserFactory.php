@@ -38,9 +38,24 @@ class UserFactory extends Factory
 
             // ApexCoin и роль: чтобы тесты магазина не собирали это вручную
             'apex_coins' => 5000,
+            // Вход в Цитадель в тестах открыт; закрытого игрока даёт ->citadelLocked()
+            'citadel_unlocked_at' => now(),
             'role' => 'user',
             'is_banned' => false,
+
+            /*
+             * Очки рейтинга в проде считает RatingService по тирам, турнирам
+             * и войнам. В тестах игрока «с местом в рейтинге» обычно задают
+             * через tier_score — по умолчанию берём очки оттуда же.
+             */
+            'rating_points' => fn (array $attributes) => (int) ($attributes['tier_score'] ?? 0),
         ];
+    }
+
+    /** Игрок, который ещё не купил вход в Цитадель. */
+    public function citadelLocked(): static
+    {
+        return $this->state(fn () => ['citadel_unlocked_at' => null]);
     }
 
     /**

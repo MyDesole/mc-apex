@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { socialDisplay, socialHref } from '@/utils/socialLinks.js'
 
 const props = defineProps({
   socials: {
@@ -34,6 +35,13 @@ const socialItems = computed(() => {
       accent: '#ef4444',
     },
     {
+      key: 'tiktok',
+      label: 'TikTok',
+      value: socials.tiktok,
+      icon: 'tiktok',
+      accent: '#25f4ee',
+    },
+    {
       key: 'twitch',
       label: 'Twitch',
       value: socials.twitch,
@@ -63,37 +71,29 @@ const socialItems = computed(() => {
     },
   ]
 
-  return items.filter(item => item.value)
+  return items
+      .filter(item => item.value)
+      // «@ник» превращаем в ссылку на профиль в этой сети
+      .map(item => ({
+        ...item,
+        href: socialHref(item.key, item.value),
+        display: socialDisplay(item.key, item.value),
+      }))
 })
 
-function normalizeUrl(value) {
-  if (!value) return '#'
+// Ник без ссылки (Discord) копируем по клику
+const copiedKey = ref(null)
+let copiedTimer = null
 
-  if (
-      value.startsWith('http://') ||
-      value.startsWith('https://')
-  ) {
-    return value
+async function copyHandle(item) {
+  try {
+    await navigator.clipboard.writeText(item.display)
+    copiedKey.value = item.key
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { copiedKey.value = null }, 1600)
+  } catch {
+    // Буфер обмена недоступен — ник и так виден на карточке
   }
-
-  return `https://${value}`
-}
-
-function displayValue(item) {
-  if (!item.value) return ''
-
-  if (
-      item.value.startsWith('http://') ||
-      item.value.startsWith('https://')
-  ) {
-    try {
-      return new URL(item.value).hostname.replace(/^www\./, '')
-    } catch {
-      return item.value
-    }
-  }
-
-  return item.value
 }
 </script>
 
@@ -104,10 +104,6 @@ function displayValue(item) {
   >
     <div class="socials__head">
       <div>
-        <div class="socials__eyebrow">
-          <span class="socials__eyebrow-line" />
-          CONNECTIONS
-        </div>
 
         <h3 class="socials__title">
           Социальные сети
@@ -120,14 +116,19 @@ function displayValue(item) {
     </div>
 
     <div class="socials__grid">
-      <a
+      <component
+          :is="item.href ? 'a' : 'button'"
           v-for="item in socialItems"
           :key="item.key"
           class="social-card"
-          :href="normalizeUrl(item.value)"
-          target="_blank"
-          rel="noopener noreferrer"
+          :class="{ 'social-card--copy': !item.href }"
+          :href="item.href || undefined"
+          :target="item.href ? '_blank' : undefined"
+          :rel="item.href ? 'noopener noreferrer' : undefined"
+          :type="item.href ? undefined : 'button'"
+          :title="item.href ? undefined : 'Скопировать'"
           :style="{ '--social-accent': item.accent }"
+          @click="!item.href && copyHandle(item)"
       >
         <span class="social-card__glow" />
 
@@ -157,6 +158,14 @@ function displayValue(item) {
               fill="currentColor"
           >
             <path d="M23.5 6.2a3 3 0 0 0-2.1-2.12C19.55 3.5 12 3.5 12 3.5s-7.55 0-9.4.58A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.12c1.85.58 9.4.58 9.4.58s7.55 0 9.4-.58a3 3 0 0 0 2.1-2.12A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8ZM9.6 15.9V8.1l6.4 3.9-6.4 3.9Z" />
+          </svg>
+
+          <svg
+              v-else-if="item.icon === 'tiktok'"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+          >
+            <path d="M16.5 2c.4 2.4 1.7 4 4.5 4.4v3.2a8.6 8.6 0 0 1-4.5-1.4v7.4a6.1 6.1 0 1 1-6.1-6.1c.3 0 .7 0 1 .1v3.3a3 3 0 1 0 1.8 2.7V2h3.3Z" />
           </svg>
 
           <!-- Twitch -->
@@ -209,12 +218,14 @@ function displayValue(item) {
           </span>
 
           <span class="social-card__value">
-            {{ displayValue(item) }}
+            {{ copiedKey === item.key ? 'Скопировано ✓' : item.display }}
           </span>
         </span>
 
         <span class="social-card__arrow">
+          <!-- Ссылка — стрелка наружу, ник без ссылки — «скопировать» -->
           <svg
+              v-if="item.href"
               width="14"
               height="14"
               viewBox="0 0 24 24"
@@ -227,8 +238,22 @@ function displayValue(item) {
             <path d="M7 17 17 7" />
             <path d="M7 7h10v10" />
           </svg>
+          <svg
+              v-else
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+          >
+            <rect x="9" y="9" width="12" height="12" rx="2" />
+            <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+          </svg>
         </span>
-      </a>
+      </component>
     </div>
   </section>
 </template>

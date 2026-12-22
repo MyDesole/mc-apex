@@ -234,6 +234,7 @@ async function copyContact(value) {
           </div>
         </RouterLink>
 
+        <div class="contact-block"><div class="contact-block__title">Серверы для теста</div><div class="test-chosen-servers"><span v-for="server in test.servers || []" :key="server">{{ server }}</span><small v-if="!test.servers?.length">Не указаны — согласуйте с игроком</small></div></div>
         <!-- Заметка игрока -->
         <div v-if="test.notes && !isInProgress && !isCompleted" class="note">
           <span class="note__label">Заметка игрока:</span>
@@ -398,3 +399,5 @@ async function copyContact(value) {
 <style scoped>
 @import "@/components/tiers/tester/TesterTierTestModal.css";
 </style>
+
+<style scoped>.test-chosen-servers{display:flex;flex-wrap:wrap;gap:7px}.test-chosen-servers>span{padding:7px 11px;background:#a486d015;border:1px solid #a486d039;border-radius:6px;color:#dfd0f0;font-size:13px;max-width:100%;overflow-wrap:anywhere}.test-chosen-servers small{color:#a69ab6}</style>

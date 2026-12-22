@@ -15,18 +15,11 @@
   overflow: hidden;
   isolation: isolate;
 
-  background:
-      radial-gradient(
+  background: radial-gradient(
           circle at 76% 22%,
           color-mix(in srgb, var(--player-accent) 26%, transparent),
           transparent 34%
-      ),
-      linear-gradient(
-          135deg,
-          #090912 0%,
-          #0d0e1e 48%,
-          #07070f 100%
-      );
+      ), var(--bg-card);
 
   border-bottom: 1px solid
   color-mix(
@@ -77,18 +70,12 @@
   position: absolute;
   inset: 0;
 
-  background:
-      linear-gradient(
+  background: linear-gradient(
           90deg,
           rgba(5, 5, 13, 0.98) 0%,
           rgba(5, 5, 13, 0.82) 42%,
           rgba(5, 5, 13, 0.3) 100%
-      ),
-      linear-gradient(
-          0deg,
-          rgba(5, 5, 13, 0.98) 0%,
-          transparent 70%
-      );
+      ), var(--bg-card);
 }
 
 /* =========================================================
@@ -123,16 +110,7 @@
   inset: 0;
   z-index: 2;
 
-  background-image:
-      linear-gradient(
-          rgba(255, 255, 255, 0.032) 1px,
-          transparent 1px
-      ),
-      linear-gradient(
-          90deg,
-          rgba(255, 255, 255, 0.032) 1px,
-          transparent 1px
-      );
+  background-image: var(--bg-card);
 
   background-size: 42px 42px;
 
@@ -153,11 +131,7 @@
   inset: 0;
   z-index: 3;
 
-  background-image:
-      radial-gradient(
-          rgba(255, 255, 255, 0.07) 0.6px,
-          transparent 0.6px
-      );
+  background-image: transparent;
 
   background-size: 5px 5px;
   opacity: 0.055;
@@ -278,22 +252,15 @@
 }
 
 .profile-header--effect-ice .profile-header__effect {
-  background:
-      radial-gradient(
+  background: radial-gradient(
           ellipse at 75% 20%,
           rgba(165, 243, 252, 0.5),
           transparent 30%
-      ),
-      radial-gradient(
+      ), radial-gradient(
           ellipse at 25% 70%,
           rgba(6, 182, 212, 0.34),
           transparent 45%
-      ),
-      linear-gradient(
-          135deg,
-          rgba(6, 182, 212, 0.1),
-          rgba(165, 243, 252, 0.08)
-      );
+      ), var(--bg-card);
 
   filter: blur(25px);
   opacity: 0.72;
@@ -359,9 +326,7 @@
 
   background: #facc15;
 
-  box-shadow:
-      0 0 8px #facc15,
-      0 0 18px rgba(249, 115, 22, 0.65);
+  box-shadow: none;
 
   animation: legendaryParticle 4s ease-in-out infinite;
 }
@@ -434,7 +399,7 @@
       );
 
   font-size: clamp(180px, 23vw, 330px);
-  font-weight: 1000;
+  font-weight: 800;
   line-height: 0.8;
 
   letter-spacing: -0.08em;
@@ -450,13 +415,7 @@
           transparent
       );
 
-  text-shadow:
-      0 0 70px
-      color-mix(
-          in srgb,
-          var(--player-accent) 18%,
-          transparent
-      );
+  text-shadow: none;
 
   opacity: 0.62;
 }
@@ -468,12 +427,78 @@
 .profile-header__topline {
   position: relative;
   z-index: 20;
-
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+}
 
-  gap: 16px;
+.profile-header__topline .profile-header__menu-trigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.profile-header--compact .profile-header__topline .profile-header__menu-trigger svg {
+  display: block;
+}
+
+.profile-actions-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1449;
+}
+
+.profile-actions-panel {
+  position: fixed;
+  z-index: 1450;
+  display: grid;
+  gap: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 4px;
+  background: var(--bg-card, #181622);
+  color: var(--text, #e8e4ef);
+  border: 1px solid var(--border, #363241);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+.profile-actions-panel :deep(button) {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-actions-panel :deep(button:hover:not(:disabled)) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  transform: none;
+}
+
+.profile-actions-panel :deep(button:focus-visible) {
+  outline: 2px solid var(--accent, #8b5cf6);
+  outline-offset: -2px;
+}
+
+.profile-actions-panel :deep(button:disabled) {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .profile-header__eyebrow {
@@ -483,11 +508,10 @@
 
   color: rgba(255, 255, 255, 0.42);
 
-  font-size: 10px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 .profile-header__eyebrow-dot {
@@ -498,15 +522,50 @@
 
   background: var(--player-accent);
 
-  box-shadow:
-      0 0 12px
-      color-mix(
-          in srgb,
-          var(--player-accent) 85%,
-          transparent
-      );
+  box-shadow: none;
 
   animation: pulse 2s ease-in-out infinite;
+}
+
+/* Значок у ника */
+.profile-header__name-icon {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+/* Титул под ником */
+.profile-header__title {
+  margin: 2px 0 6px;
+}
+
+.profile-header__random-note {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 6;
+
+  padding: 6px 10px;
+
+  color: #fff;
+  background: rgba(20, 17, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.random-note-enter-active,
+.random-note-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.random-note-enter-from,
+.random-note-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .profile-header__edit {
@@ -521,12 +580,7 @@
 
   color: rgba(255, 255, 255, 0.68);
 
-  background:
-      linear-gradient(
-          135deg,
-          rgba(255, 255, 255, 0.045),
-          rgba(255, 255, 255, 0.018)
-      );
+  background: var(--bg-card);
 
   border: 1px solid rgba(255, 255, 255, 0.085);
   border-radius: 8px;
@@ -535,8 +589,6 @@
   font-weight: 800;
 
   cursor: pointer;
-
-  backdrop-filter: blur(14px);
 
   transition:
       color 0.18s ease,
@@ -565,13 +617,7 @@
 
   transform: translateY(-1px);
 
-  box-shadow:
-      0 8px 22px
-      color-mix(
-          in srgb,
-          var(--player-accent) 10%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -661,8 +707,7 @@
 }
 
 .profile-header__avatar-frame--glow {
-  filter:
-      drop-shadow(
+  filter: drop-shadow(
           0 0 10px
           color-mix(
               in srgb,
@@ -720,7 +765,7 @@
   color: #fff;
 
   font-size: 40px;
-  font-weight: 950;
+  font-weight: 800;
 }
 
 .profile-header__avatar img {
@@ -768,7 +813,7 @@
       rgba(255, 255, 255, 0.08)
   );
 
-  border-radius: 10px;
+  border-radius: 6px;
 
   background:
       linear-gradient(
@@ -782,15 +827,7 @@
       );
 
   box-shadow:
-      0 8px 30px
-      color-mix(
-          in srgb,
-          var(--player-accent) 10%,
-          transparent
-      ),
       inset 0 1px 0 rgba(255, 255, 255, 0.055);
-
-  backdrop-filter: blur(14px);
 }
 
 .tier-display__icon {
@@ -824,8 +861,7 @@
       12% 20%
   );
 
-  filter:
-      drop-shadow(
+  filter: drop-shadow(
           0 0 12px
           color-mix(
               in srgb,
@@ -858,17 +894,11 @@
   color: #fff;
 
   font-size: 15px;
-  font-weight: 1000;
+  font-weight: 800;
 
   letter-spacing: -0.5px;
 
-  text-shadow:
-      0 0 12px
-      color-mix(
-          in srgb,
-          var(--player-accent) 75%,
-          transparent
-      );
+  text-shadow: none;
 }
 
 .tier-display__info {
@@ -880,8 +910,8 @@
 
   color: rgba(255, 255, 255, 0.34);
 
-  font-size: 7px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1.6px;
 }
@@ -892,17 +922,11 @@
   font-size: 17px;
   line-height: 1.05;
 
-  font-weight: 950;
+  font-weight: 800;
 
   letter-spacing: 0.5px;
 
-  text-shadow:
-      0 0 20px
-      color-mix(
-          in srgb,
-          var(--player-accent) 25%,
-          transparent
-      );
+  text-shadow: none;
 }
 
 .tier-display__subtitle {
@@ -915,8 +939,8 @@
           white
       );
 
-  font-size: 7px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1.1px;
 }
@@ -976,7 +1000,7 @@
             rgba(255, 255, 255, 0.08)
     );
 
-    border-radius: 10px;
+    border-radius: 6px;
 
     background:
             linear-gradient(
@@ -990,15 +1014,7 @@
             );
 
     box-shadow:
-            0 8px 30px
-            color-mix(
-                    in srgb,
-                    var(--player-accent) 10%,
-                    transparent
-            ),
             inset 0 1px 0 rgba(255, 255, 255, 0.055);
-
-    backdrop-filter: blur(14px);
 }
 
 .bridge-display__icon {
@@ -1032,8 +1048,7 @@
             12% 20%
     );
 
-    filter:
-            drop-shadow(
+    filter: drop-shadow(
                     0 0 12px
                     color-mix(
                             in srgb,
@@ -1066,19 +1081,13 @@
     color: #fff;
 
     font-size: 11px;
-    font-weight: 1000;
+    font-weight: 800;
 
     letter-spacing: 0.5px;
 
     text-align: center;
 
-    text-shadow:
-            0 0 12px
-            color-mix(
-                    in srgb,
-                    var(--player-accent) 75%,
-                    transparent
-            );
+    text-shadow: none;
 }
 
 .bridge-display__info {
@@ -1090,8 +1099,8 @@
 
     color: rgba(255, 255, 255, 0.34);
 
-    font-size: 7px;
-    font-weight: 900;
+    font-size: 12px;
+    font-weight: 800;
 
     letter-spacing: 1.6px;
 }
@@ -1102,17 +1111,11 @@
     font-size: 17px;
     line-height: 1.05;
 
-    font-weight: 950;
+    font-weight: 800;
 
     letter-spacing: 0.5px;
 
-    text-shadow:
-            0 0 20px
-            color-mix(
-                    in srgb,
-                    var(--player-accent) 25%,
-                    transparent
-            );
+    text-shadow: none;
 }
 
 .bridge-display__subtitle {
@@ -1125,8 +1128,8 @@
                     white
             );
 
-    font-size: 7px;
-    font-weight: 900;
+    font-size: 12px;
+    font-weight: 800;
 
     letter-spacing: 1.1px;
 }
@@ -1181,18 +1184,11 @@
 
   line-height: 0.95;
 
-  font-weight: 1000;
+  font-weight: 800;
 
   letter-spacing: -2px;
 
-  text-shadow:
-      0 3px 25px rgba(0, 0, 0, 0.5),
-      0 0 40px
-      color-mix(
-          in srgb,
-          var(--player-accent) 14%,
-          transparent
-      );
+  text-shadow:0 3px 25px rgba(0, 0, 0, 0.5);
 }
 
 /* Instagram-like verification */
@@ -1221,9 +1217,7 @@
 
   border-radius: 50%;
 
-  box-shadow:
-      0 0 0 2px rgba(59, 130, 246, 0.08),
-      0 3px 12px rgba(37, 99, 235, 0.28);
+  box-shadow:0 0 0 2px rgba(59, 130, 246, 0.08);
 
   transform: translateY(1px);
 
@@ -1306,7 +1300,7 @@
 
   border-radius: 7px;
 
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
 
   line-height: 1;
@@ -1345,13 +1339,14 @@
       );
 
   box-shadow:
-      0 5px 16px
-      color-mix(
-          in srgb,
-          var(--badge-color) 11%,
-          transparent
-      ),
       inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Пиксельный бейдж: картинка крупнее и без кружка-подложки */
+.profile-badge__icon--sprite {
+  width: 20px !important;
+  background: none !important;
+  overflow: visible;
 }
 
 .profile-badge__icon {
@@ -1417,8 +1412,8 @@
 
   border-radius: 6px;
 
-  font-size: 8px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   line-height: 1;
 
@@ -1427,8 +1422,6 @@
   text-transform: uppercase;
 
   white-space: nowrap;
-
-  backdrop-filter: blur(10px);
 }
 
 .profile-header__role--admin {
@@ -1438,8 +1431,7 @@
 
   border-color: rgba(250, 204, 21, 0.18);
 
-  box-shadow:
-      0 0 14px rgba(250, 204, 21, 0.08);
+  box-shadow: none;
 }
 
 .profile-header__role--tester {
@@ -1449,8 +1441,7 @@
 
   border-color: rgba(6, 182, 212, 0.18);
 
-  box-shadow:
-      0 0 14px rgba(6, 182, 212, 0.08);
+  box-shadow: none;
 }
 
 .profile-header__role--moderator {
@@ -1460,8 +1451,7 @@
 
   border-color: rgba(168, 85, 247, 0.18);
 
-  box-shadow:
-      0 0 14px rgba(168, 85, 247, 0.08);
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -1482,17 +1472,7 @@
 
   pointer-events: none;
 
-  background:
-      radial-gradient(
-          circle at 8% 5%,
-          rgba(244, 114, 182, 0.08),
-          transparent 34%
-      ),
-      radial-gradient(
-          circle at 94% 92%,
-          rgba(168, 85, 247, 0.07),
-          transparent 38%
-      );
+  background: transparent;
 }
 
 .profile-header__role--media {
@@ -1504,18 +1484,11 @@
 
   color: #fce7f3;
 
-  background:
-      linear-gradient(
-          135deg,
-          rgba(236, 72, 153, 0.13),
-          rgba(168, 85, 247, 0.11)
-      );
+  background: var(--bg-card);
 
   border: 1px solid rgba(236, 72, 153, 0.28);
 
-  box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.055),
-      0 4px 15px rgba(236, 72, 153, 0.08);
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, 0.055);
 }
 
 .profile-header__role--media::before {
@@ -1532,8 +1505,7 @@
 
   border-radius: 50%;
 
-  box-shadow:
-      0 0 8px rgba(244, 114, 182, 0.8);
+  box-shadow: none;
 }
 
 .profile-header__role--media::after {
@@ -1573,8 +1545,7 @@
           transparent
       );
 
-  box-shadow:
-      0 0 18px rgba(236, 72, 153, 0.22);
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -1622,13 +1593,7 @@
 
   background: var(--player-accent);
 
-  box-shadow:
-      0 0 9px
-      color-mix(
-          in srgb,
-          var(--player-accent) 80%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -1676,8 +1641,6 @@
   );
 
   border-radius: 0 7px 7px 0;
-
-  backdrop-filter: blur(8px);
 }
 
 .profile-header__quote-mark {
@@ -1708,7 +1671,7 @@
 }
 
 .profile-header__quote-text {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 
   font-weight: 600;
@@ -1743,15 +1706,13 @@
   border: 1px solid rgba(255, 255, 255, 0.06);
 
   border-radius: 7px;
-
-  backdrop-filter: blur(8px);
 }
 
 .profile-header__stat-label {
   color: rgba(255, 255, 255, 0.28);
 
-  font-size: 8px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1px;
 }
@@ -1760,7 +1721,7 @@
   color: rgba(255, 255, 255, 0.84);
 
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .profile-header__stat--clan strong {
@@ -1778,81 +1739,185 @@
 
 /* ---------------- Звание бриджера в шапке ---------------- */
 
-.bridge-rank-block {
+/*
+ * Эмблема звания: блок в цвете звания + название и сводка по видам.
+ * Цвет звания бывает тёмным (серый «Новичок»), поэтому текст и
+ * свечение осветляем через color-mix — на тёмной шапке всё читается.
+ */
+.bridge-hero {
+  --rank: #8b5cf6;
+  --rank-light: color-mix(in srgb, var(--rank) 62%, #fff);
+
+  position: relative;
+
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
 
-  margin-top: 14px;
-  padding: 14px 16px;
+  width: fit-content;
+  max-width: 100%;
 
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  border-radius: 14px;
+  margin-top: 16px;
+  padding: 12px 18px 12px 12px;
 
-  background: linear-gradient(
-      135deg,
-      rgba(139, 92, 246, 0.14),
-      rgba(255, 255, 255, 0.02)
-  );
+  overflow: hidden;
+
+  background:
+      linear-gradient(
+          100deg,
+          color-mix(in srgb, var(--rank) 22%, rgba(10, 9, 16, 0.9)) 0%,
+          rgba(10, 9, 16, 0.78) 70%
+      );
+
+  border: 1px solid color-mix(in srgb, var(--rank) 55%, rgba(255, 255, 255, 0.08));
+  border-radius: 6px;
+
+  box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 0 26px color-mix(in srgb, var(--rank) 20%, transparent);
 }
 
-.bridge-rank-block__label {
-  display: block;
+/* Тонкая полоса цвета звания слева */
+.bridge-hero::before {
+  content: '';
 
-  margin-bottom: 4px;
+  position: absolute;
+  inset: 0 auto 0 0;
 
-  color: rgba(255, 255, 255, 0.4);
+  width: 3px;
 
-  font-size: 10px;
+  background: var(--rank-light);
+  box-shadow: 0 0 12px var(--rank);
+}
+
+.bridge-hero__emblem {
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
+
+  background:
+      radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rank) 40%, transparent), transparent 70%),
+      rgba(0, 0, 0, 0.35);
+
+  border: 1px solid color-mix(in srgb, var(--rank) 45%, transparent);
+  border-radius: 6px;
+}
+
+/* Куб из трёх граней: верх светлый, бока — цвет звания разной яркости */
+.bridge-hero__cube {
+  position: relative;
+
+  width: 22px;
+  height: 22px;
+
+  background:
+      linear-gradient(90deg,
+          color-mix(in srgb, var(--rank) 85%, #000) 0 50%,
+          color-mix(in srgb, var(--rank) 60%, #000) 50% 100%);
+
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--rank) 70%, transparent));
+}
+
+.bridge-hero__cube::before {
+  content: '';
+
+  position: absolute;
+  inset: 0 0 50% 0;
+
+  background: var(--rank-light);
+
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.bridge-hero__info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  min-width: 0;
+}
+
+.bridge-hero__eyebrow {
+  color: rgba(255, 255, 255, 0.45);
+
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 1.4px;
   text-transform: uppercase;
 }
 
-.bridge-rank-block__value {
+.bridge-hero__name {
+  color: var(--rank-light);
+
+  font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 950;
-  letter-spacing: 0.3px;
+  font-weight: 800;
+  line-height: 1.1;
+
+  text-shadow: 0 0 16px color-mix(in srgb, var(--rank) 45%, transparent);
+
+  overflow-wrap: anywhere;
 }
 
-.bridge-rank-block__pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.bridge-hero__meta {
+  color: rgba(255, 255, 255, 0.55);
+
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
-.bridge-rank-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-
-  padding: 5px 11px;
-
-  color: #ddd6fe;
-  background: rgba(139, 92, 246, 0.18);
-
-  border: 1px solid rgba(139, 92, 246, 0.35);
-  border-radius: 999px;
-
-  font-size: 11.5px;
-  font-weight: 700;
-
-  white-space: nowrap;
-}
-
-.bridge-rank-pill b {
+.bridge-hero__meta b {
   color: #fbbf24;
-
-  font-size: 10.5px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
-.bridge-rank-block__empty {
-  color: rgba(255, 255, 255, 0.35);
-
-  font-size: 12px;
+.bridge-hero__dot {
+  margin: 0 4px;
+  opacity: 0.5;
 }
 
+.bridge-hero--empty {
+  --rank: #6b7280;
+}
+
+.bridge-hero--empty .bridge-hero__name {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 16px;
+  text-shadow: none;
+}
+
+/*
+ * На телефоне шапка — аватар (82px) + колонка с ником (отступ 18px).
+ * Эмблема в узкой колонке ломалась на слова, поэтому выводим её
+ * под аватар на всю ширину шапки.
+ */
+@media (max-width: 700px) {
+  .bridge-hero {
+    width: calc(100% + 100px);
+    max-width: none;
+    margin-left: -100px;
+  }
+}
+
+@media (max-width: 600px) {
+  .bridge-hero {
+    padding: 10px 12px 10px 10px;
+  }
+
+  .bridge-hero__emblem {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bridge-hero__name {
+    font-size: 17px;
+  }
+}
 .tier-progress {
   width: min(400px, 100%);
 
@@ -1867,8 +1932,8 @@
 
   color: rgba(255, 255, 255, 0.26);
 
-  font-size: 7px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1px;
 }
@@ -1889,7 +1954,7 @@
 
   overflow: hidden;
 
-  border-radius: 999px;
+  border-radius: 4px;
 
   background: rgba(255, 255, 255, 0.065);
 }
@@ -1913,13 +1978,7 @@
           rgba(255, 255, 255, 0.85)
       );
 
-  box-shadow:
-      0 0 12px
-      color-mix(
-          in srgb,
-          var(--player-accent) 62%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 .tier-progress__value::after {
@@ -1937,8 +1996,7 @@
 
   background: #fff;
 
-  box-shadow:
-      0 0 12px var(--player-accent);
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -2002,8 +2060,7 @@
       9% 18%
   );
 
-  filter:
-      drop-shadow(
+  filter: drop-shadow(
           0 0 22px
           color-mix(
               in srgb,
@@ -2057,17 +2114,11 @@
   color: #fff;
 
   font-size: 39px;
-  font-weight: 1000;
+  font-weight: 800;
 
   letter-spacing: -2px;
 
   text-shadow:
-      0 0 20px
-      color-mix(
-          in srgb,
-          var(--player-accent) 88%,
-          transparent
-      ),
       0 3px 15px rgba(0, 0, 0, 0.8);
 }
 
@@ -2092,12 +2143,10 @@
 
   border-radius: 5px;
 
-  font-size: 8px;
-  font-weight: 950;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1.4px;
-
-  backdrop-filter: blur(8px);
 }
 
 /* =========================================================
@@ -2203,13 +2252,7 @@
           transparent
       );
 
-  box-shadow:
-      0 0 18px
-      color-mix(
-          in srgb,
-          var(--player-accent) 42%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 /* =========================================================
@@ -2340,14 +2383,12 @@
 
   color: #fff;
 
-  font-size: 8px;
-  font-weight: 1000;
+  font-size: 12px;
+  font-weight: 800;
 
-  text-shadow:
-      0 0 8px var(--player-accent);
+  text-shadow: none;
 
-  filter:
-      drop-shadow(
+  filter: drop-shadow(
           0 0 7px
           color-mix(
               in srgb,
@@ -2367,10 +2408,10 @@
 .profile-header__compact-tier-name {
   color: rgba(255, 255, 255, 0.8);
 
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1;
 
-  font-weight: 950;
+  font-weight: 800;
 
   letter-spacing: 0.8px;
 }
@@ -2385,8 +2426,8 @@
           white
       );
 
-  font-size: 6px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 1px;
 }
@@ -2419,7 +2460,7 @@
 
   line-height: 1;
 
-  font-weight: 1000;
+  font-weight: 800;
 
   letter-spacing: -0.8px;
 
@@ -2427,14 +2468,7 @@
 
   text-overflow: ellipsis;
 
-  text-shadow:
-      0 2px 15px rgba(0, 0, 0, 0.5),
-      0 0 25px
-      color-mix(
-          in srgb,
-          var(--player-accent) 11%,
-          transparent
-      );
+  text-shadow:0 2px 15px rgba(0, 0, 0, 0.5);
 }
 
 .profile-header__compact-name-row
@@ -2459,7 +2493,7 @@
 
   padding: 0 6px;
 
-  font-size: 6px;
+  font-size: 12px;
 
   letter-spacing: 0.55px;
 
@@ -2473,7 +2507,7 @@
 .profile-header__compact-username {
   color: rgba(255, 255, 255, 0.27);
 
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 
   line-height: 1;
@@ -2509,7 +2543,7 @@
 
   color: rgba(255, 255, 255, 0.4);
 
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 700;
 
   font-style: italic;
@@ -2528,13 +2562,7 @@
 
   background: var(--player-accent);
 
-  box-shadow:
-      0 0 7px
-      color-mix(
-          in srgb,
-          var(--player-accent) 80%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 .profile-header__compact-chip {
@@ -2550,8 +2578,8 @@
 
   border-radius: 4px;
 
-  font-size: 6px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 
   letter-spacing: 0.5px;
 }
@@ -2570,7 +2598,7 @@
 
   overflow: hidden;
 
-  border-radius: 999px;
+  border-radius: 4px;
 
   background: rgba(255, 255, 255, 0.065);
 
@@ -2599,13 +2627,7 @@
           rgba(255, 255, 255, 0.88)
       );
 
-  box-shadow:
-      0 0 12px
-      color-mix(
-          in srgb,
-          var(--player-accent) 65%,
-          transparent
-      );
+  box-shadow: none;
 }
 
 .profile-header__compact-progress span {
@@ -2623,8 +2645,8 @@
           white
       );
 
-  font-size: 6px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 /* =========================================================
@@ -2911,7 +2933,7 @@
   .profile-badge {
     min-height: 24px;
     padding-right: 7px;
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .profile-badge__icon {
@@ -2971,7 +2993,7 @@
   }
 
   .profile-header__compact-tier-name {
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .profile-header__compact-status {
@@ -3005,7 +3027,7 @@
 
   .profile-header--compact
   .profile-header__eyebrow {
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .profile-header__compact-content {
@@ -3031,15 +3053,15 @@
   .profile-header__compact-tier-icon {
     width: 23px;
     height: 23px;
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .profile-header__compact-tier-name {
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .profile-header__compact-tier-subtitle {
-    font-size: 5px;
+    font-size: 12px;
   }
 
   .profile-header__compact-meta {
@@ -3048,12 +3070,12 @@
 
   .profile-header__compact-status {
     max-width: 80px;
-    font-size: 6px;
+    font-size: 12px;
   }
 
   .profile-header__compact-chip {
     padding: 2px 4px;
-    font-size: 5px;
+    font-size: 12px;
   }
 
   .profile-header__compact-progress {
@@ -3069,7 +3091,7 @@
   .profile-header__edit {
     min-height: 28px;
     padding: 0 8px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .profile-header--compact
@@ -3085,6 +3107,492 @@
   .profile-header__role {
     min-height: 18px;
     padding: 0 5px;
-    font-size: 5px;
+    font-size: 12px;
   }
 }
+
+/* =========================================================
+   КОМПАКТНАЯ ШАПКА: ник с эффектом, кольцо тира, плашки
+   ========================================================= */
+
+.profile-header__compact-identity {
+  gap: 8px;
+}
+
+/* Эффекты ника светятся за края — не обрезаем */
+.profile-header__compact-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 4px 2px;
+  overflow: visible;
+
+  font-size: clamp(22px, 2.6vw, 32px);
+}
+
+.profile-header__compact-title {
+  margin: -2px 0 0;
+}
+
+.profile-header__compact-meta {
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow: visible;
+}
+
+.profile-header__compact-status {
+  max-width: 240px;
+
+  color: rgba(255, 255, 255, 0.6);
+
+  font-size: 13px;
+}
+
+.profile-header__compact-status i {
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 8px var(--player-accent);
+}
+
+.profile-header__compact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 4px 10px;
+
+  color: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.profile-header__compact-chip b {
+  color: #fff;
+  font-weight: 800;
+}
+
+.profile-header__compact-chip svg {
+  color: var(--player-accent, #a78bfa);
+}
+
+/* Кольцо тира: буква внутри, дуга — очки до следующего тира */
+.profile-header__compact-tier-ring {
+  --ring: var(--player-accent, #a78bfa);
+
+  position: relative;
+
+  flex: 0 0 auto;
+
+  width: 84px;
+  height: 84px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  margin-left: auto;
+
+  border-radius: 50%;
+  background:
+      conic-gradient(var(--ring) calc(var(--progress, 100) * 1%), rgba(255, 255, 255, 0.08) 0);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--ring) 35%, transparent);
+}
+
+.profile-header__compact-tier-ring::before {
+  content: "";
+
+  position: absolute;
+  inset: 6px;
+
+  background:
+      radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--ring) 28%, transparent), transparent 70%),
+      #0d0b14;
+  border-radius: 50%;
+}
+
+.profile-header__compact-tier-letter,
+.profile-header__compact-tier-ring small {
+  position: relative;
+}
+
+.profile-header__compact-tier-letter {
+  color: #fff;
+
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+
+  text-shadow: 0 0 14px color-mix(in srgb, var(--ring) 70%, transparent);
+}
+
+.profile-header__compact-tier-ring small {
+  margin-top: 3px;
+
+  color: rgba(255, 255, 255, 0.5);
+
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.profile-header__compact-tier-ring.is-empty {
+  --ring: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+@media (max-width: 560px) {
+  .profile-header__compact-tier-ring {
+    width: 60px;
+    height: 60px;
+  }
+
+  .profile-header__compact-tier-letter {
+    font-size: 20px;
+  }
+
+  .profile-header__compact-chip {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+
+/* =========================================================
+   КОМПАКТНАЯ ШАПКА НА ТЕЛЕФОНЕ
+   Высота по содержимому (раньше фиксированная — плашки и статус
+   обрезались), кнопки отдельным рядом сверху иконками, а не поверх
+   ника. Ник до 32 символов без пробелов — переносим по буквам.
+   ========================================================= */
+
+@media (max-width: 640px) {
+  .profile-header.profile-header--compact {
+    height: auto;
+    min-height: 0;
+
+    padding: 12px 14px 16px;
+  }
+
+  .profile-header--compact .profile-header__topline {
+    margin-bottom: 10px;
+  }
+
+  .profile-header__compact-content {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+
+    height: auto;
+    padding-top: 0;
+  }
+
+  .profile-header__compact-avatar-wrap {
+    width: 56px;
+    height: 56px;
+  }
+
+  .profile-header__avatar-frame--compact {
+    width: 52px;
+    height: 52px;
+  }
+
+  .profile-header__compact-name-row {
+    gap: 6px;
+  }
+
+  .profile-header__compact-name {
+    display: block;
+
+    max-width: 100%;
+
+    font-size: 19px;
+    line-height: 1.15;
+    letter-spacing: -0.3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .profile-header__compact-name .name-fx {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-header__compact-name .profile-header__name-icon {
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: -3px;
+  }
+
+  .profile-header__compact-meta {
+    gap: 5px;
+  }
+
+  .profile-header__compact-status {
+    max-width: 100%;
+    white-space: normal;
+    font-size: 12px;
+  }
+
+  .profile-header__compact-chip {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .profile-header__compact-tier-ring {
+    width: 56px;
+    height: 56px;
+    align-self: start;
+  }
+
+  .profile-header__compact-tier-letter {
+    font-size: 19px;
+  }
+
+  .profile-header__compact-tier-ring small {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  /* Совсем узко: кольцо тира уходит под аватар, ник получает всю ширину */
+  .profile-header__compact-content {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .profile-header__compact-tier-ring {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-header__compact-content {
+    align-items: start;
+  }
+
+  .profile-header__compact-name.is-mid {
+    font-size: 17px;
+    letter-spacing: -0.4px;
+  }
+
+  .profile-header__compact-name.is-long {
+    font-size: 16px;
+  }
+
+  .profile-header__compact-name.is-xlong {
+    font-size: 14.5px;
+    letter-spacing: -0.2px;
+  }
+}
+
+/* =========================================================
+   ДЛИННЫЕ НИКИ В ПОЛНОЙ ШАПКЕ
+   Ник до 32 символов без пробелов не переносился и растягивал
+   строку шире экрана. Ограничиваем ширину, переносим по буквам,
+   длинные ники — мельче.
+   ========================================================= */
+
+.profile-header__name {
+  min-width: 0;
+  max-width: 100%;
+
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.profile-header__name .name-fx {
+  overflow-wrap: anywhere;
+}
+
+.profile-header__name.is-long {
+  font-size: clamp(24px, 3.4vw, 42px);
+}
+
+.profile-header__name.is-xlong {
+  font-size: clamp(21px, 2.8vw, 34px);
+  letter-spacing: -0.5px;
+}
+
+@media (max-width: 640px) {
+  .profile-header__name {
+    font-size: 28px;
+    line-height: 1.1;
+  }
+
+  .profile-header__name.is-mid {
+    font-size: 23px;
+    letter-spacing: -1px;
+  }
+
+  .profile-header__name.is-long {
+    font-size: 21px;
+  }
+
+  .profile-header__name.is-xlong {
+    font-size: 18px;
+  }
+}
+
+/* =========================================================
+   ШАПКА, РАЗОБРАННАЯ НА БЛОКИ (prop part)
+   Одна часть внутри блока студии: фон и рамку даёт блок,
+   поэтому своя подложка, декор и отступы шапки не нужны.
+   ========================================================= */
+
+.profile-header--part {
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  overflow: visible;
+
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.profile-header--part :is(
+  .profile-header__cover, .profile-header__aurora, .profile-header__grid,
+  .profile-header__noise, .profile-header__accent-line, .profile-header__effect
+) {
+  display: none;
+}
+
+.profile-header--part .profile-header__content {
+  min-height: 0 !important;
+  gap: 0;
+  padding: 0 !important;
+}
+
+.profile-header__part-empty {
+  margin: 0;
+  padding: 14px 0;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+}
+
+.profile-header--part .profile-header__identity {
+  width: 100%;
+  max-width: none;
+}
+
+/* Аватар */
+.profile-header--part-avatar .profile-header__content { justify-content: center; }
+/* !important: студия делает identity флексом для порядка частей */
+.profile-header--part-avatar .profile-header__identity { display: none !important; }
+
+/* Остальные части — без аватара */
+.profile-header--part:not(.profile-header--part-avatar) .profile-header__avatar-wrap { display: none !important; }
+
+.profile-header--part-name :is(.profile-header__badges, .profile-header__status-text, .profile-header__bio, .profile-header__quote, .profile-header__stats, .tier-progress, .bridge-hero),
+.profile-header--part-badges :is(.profile-header__name-row, .profile-header__title, .profile-header__status-text, .profile-header__bio, .profile-header__quote, .profile-header__stats, .tier-progress, .bridge-hero),
+.profile-header--part-about :is(.profile-header__name-row, .profile-header__title, .profile-header__badges, .profile-header__stats, .tier-progress, .bridge-hero),
+.profile-header--part-tier :is(.profile-header__name-row, .profile-header__title, .profile-header__badges, .profile-header__status-text, .profile-header__bio, .profile-header__quote) {
+  display: none !important;
+}
+
+.profile-header--part :is(.profile-header__badges, .profile-header__stats, .tier-progress, .bridge-hero, .profile-header__quote) {
+  margin-top: 0;
+}
+/* Лента вместо шапки: части стоят в сетке, тут обложка, питомцы, эффект и кнопки */
+.profile-header--slim {
+  min-height: 150px !important;
+}
+
+.profile-header--slim :is(.profile-header__content, .profile-header__compact-content, .profile-header__tier-watermark, .profile-header__peak) {
+  display: none !important;
+}
+/* На узком экране содержимое шапки высокое и питомцы наезжали на полосу
+   тира — даём им свою полосу снизу */
+@media (max-width: 700px) {
+  .profile-header--pets {
+    padding-bottom: 76px !important;
+  }
+}
+
+:global(body.pb-studio--phone) .profile-header--pets {
+  padding-bottom: 76px !important;
+}
+/* Узкий телефон: аватар над ником, ник во всю ширину и не рвётся на куски */
+@media (max-width: 520px) {
+  .profile-header:not(.profile-header--part) .profile-header__content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding-top: 18px;
+  }
+
+  .profile-header:not(.profile-header--part) .profile-header__identity {
+    width: 100%;
+  }
+
+  .profile-header__name {
+    font-size: clamp(24px, 8.4vw, 32px);
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .profile-header__name.is-long {
+    font-size: clamp(18px, 6.2vw, 24px);
+    overflow-wrap: anywhere;
+  }
+}
+/* Карточка на телефоне с отступом 14px: шапка выходит ровно на её край,
+   а не на 2px дальше (тогда она смещалась и обрезалась справа) */
+@media (max-width: 600px) {
+  .profile-header:not(.profile-header--part) {
+    margin-top: -14px;
+    margin-right: -14px;
+    margin-left: -14px;
+  }
+
+  /* Огромная буква тира на узком экране вылезает за край светлым пятном */
+  .profile-header__tier-watermark {
+    display: none;
+  }
+}
+/* Звание бриджа: сдвиг под аватар нужен, только когда аватар слева.
+   На узком телефоне аватар сверху, а в блоке шапки аватара нет вовсе */
+@media (max-width: 520px) {
+  .bridge-hero {
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+  }
+}
+
+.profile-header--part .bridge-hero {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+.profile-header__avatar-frame.profile-header__avatar-frame--artwork {
+  padding:0;
+  background:transparent !important;
+  box-shadow:none;
+}
+.profile-header__avatar-frame--artwork .profile-header__avatar-frame-inner {
+  padding:0;
+  background:transparent;
+}
+.profile-header__avatar-frame--artwork .profile-header__avatar {
+  border-radius:50% !important;
+}
+
+.profile-header--lunar-frame .profile-header__avatar-glow{display:none}
+.profile-header--lunar-frame .profile-header__avatar-wrap{width:auto;height:auto;padding:18px;align-items:center}
+.profile-header--lunar-frame .profile-header__compact-avatar-wrap{width:auto;height:auto;padding:12px}
+@media(max-width:600px){.profile-header--lunar-frame .profile-header__avatar-wrap{padding:14px}}

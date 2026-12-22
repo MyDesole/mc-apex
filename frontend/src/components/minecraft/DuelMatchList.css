@@ -1,0 +1,134 @@
+.duel-match-list {
+  border-block: 1px solid var(--border);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.duel-match-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.duel-match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(74px, 20%, 150px) minmax(0, 1fr) 12px;
+  grid-template-areas: "first meta second arrow";
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.duel-match-row:hover { background: var(--accent-soft); }
+.duel-match-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.duel-match-row__player {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  text-align: left;
+}
+
+.duel-match-row__player--first { grid-area: first; }
+.duel-match-row__player--second { grid-area: second; flex-direction: row-reverse; text-align: right; }
+
+.duel-match-head-placeholder {
+  position: relative;
+  width: 36%;
+  height: 23%;
+  margin-top: 21%;
+  border-radius: 45% 45% 12% 12%;
+  background: var(--text-dim);
+}
+
+.duel-match-head-placeholder::before {
+  position: absolute;
+  bottom: 115%;
+  left: 21%;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: inherit;
+  content: "";
+}
+
+.duel-match-row__identity, .duel-match-row__meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.duel-match-row__identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.duel-match-row__meta { grid-area: meta; text-align: center; overflow-wrap: anywhere; }
+.duel-match-row__meta strong { font-size: 12px; }
+.duel-match-row__meta time, .duel-match-row__identity small { color: var(--text-dim); font-size: 11px; }
+.duel-match-row__arrow { grid-area: arrow; font-size: 20px; color: var(--text-dim); }
+.duel-match-row .duel-match-won, .duel-match-dialog .duel-match-won { color: var(--success, #56bd81); }
+.duel-match-row .duel-match-lost, .duel-match-dialog .duel-match-lost { color: var(--danger, #ef4444); }
+
+.duel-match-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text);
+}
+
+.duel-match-dialog::backdrop { background: rgb(0 0 0 / 68%); }
+.duel-match-detail { padding: clamp(14px, 4vw, 24px); }
+.duel-match-detail__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.duel-match-detail__header h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+
+.duel-match-detail__header button {
+  flex: 0 0 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.duel-match-detail__players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 18px;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.duel-match-detail__player { display: grid; align-content: start; justify-items: center; gap: 5px; padding-inline: 8px; text-align: center; }
+.duel-match-detail__player + .duel-match-detail__player { border-left: 1px solid var(--border); }
+.duel-match-detail__player strong { overflow-wrap: anywhere; max-width: 100%; }
+.duel-match-detail__player a { color: var(--accent-light); font-size: 12px; }
+.duel-match-detail__player > span:where(:not(.player-head)) { color: var(--text-dim); font-size: 13px; }
+.duel-match-detail__facts { display: grid; gap: 10px; margin: 0; }
+.duel-match-detail__facts > div { display: flex; justify-content: space-between; gap: 16px; }
+.duel-match-detail__facts dt { color: var(--text-dim); font-size: 13px; }
+.duel-match-detail__facts dd { margin: 0; text-align: right; font-size: 13px; }
+
+@media (max-width: 520px) {
+  .duel-match-row { column-gap: 6px; padding-inline: 4px; }
+  .duel-match-row__player { gap: 5px; }
+  .duel-match-row__player .player-head { max-width: 24px; max-height: 24px; }
+  .duel-match-row__identity strong { font-size: 12px; }
+}

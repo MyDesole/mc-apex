@@ -1,0 +1,1381 @@
+/* =========================================================
+   МАКЕТЫ ПРОФИЛЯ (магазин, тип profile_layout)
+
+   Подключается без scoped из PlayerCard.vue. Каждый макет —
+   класс .profile-layout--{id} на корне профиля:
+
+   1. Палитра: переопределяем общие переменные (--bg-card, --border,
+      --text…) — их уже читают шапка, панели, ачивки и друзья,
+      поэтому тема доходит до всех вложенных компонентов.
+   2. Сцена: профиль стоит в «комнате» со своим фоном.
+   3. Расстановка: боковая колонка слева, сверху или снизу
+      (.profile-layout--side-*), порядок блоков — через order.
+   4. Характер: шрифты, рамки, свечение, узоры.
+
+   Селекторы начинаются с .profile-layout.profile-layout--x: так они
+   сильнее scoped-стилей компонентов (у тех класс + атрибут).
+   ========================================================= */
+
+/* ---------- Общее для всех макетов ---------- */
+
+.profile-layout.profile-layout--themed {
+  position: relative;
+
+  padding: 18px;
+
+  background: var(--layout-page);
+  border: 1px solid var(--layout-edge, var(--border));
+  border-radius: var(--layout-radius, 10px);
+
+  color: var(--text);
+  font-family: var(--font-body);
+
+  isolation: isolate;
+}
+
+/* Узор поверх фона комнаты: у каждого макета свой (--layout-pattern) */
+.profile-layout.profile-layout--themed::before {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  border-radius: inherit;
+
+  background: var(--layout-pattern, none);
+  opacity: var(--layout-pattern-opacity, 1);
+
+  pointer-events: none;
+}
+
+/* Акцент макета сильнее акцента игрока: иначе тема разваливается */
+.profile-layout.profile-layout--themed .player-card,
+.profile-layout.profile-layout--themed .side-column {
+  --accent-color: var(--layout-accent);
+}
+
+.profile-layout.profile-layout--themed .profile-header {
+  --player-accent: var(--layout-accent) !important;
+
+  font-family: var(--font-body);
+}
+
+.profile-layout.profile-layout--themed .player-card {
+  display: flex;
+  flex-direction: column;
+
+  background-color: var(--bg-card);
+  border-color: var(--layout-edge, var(--border));
+  border-radius: var(--layout-radius, 10px);
+}
+
+.profile-layout.profile-layout--themed .side-panel {
+  border-color: var(--layout-edge, var(--border));
+  border-radius: var(--layout-radius, 10px);
+}
+
+.profile-layout.profile-layout--themed .section-heading h3,
+.profile-layout.profile-layout--themed .profile-header__name {
+  font-family: var(--layout-heading-font, var(--font-display));
+}
+
+/* Порядок блоков по умолчанию; макеты меняют отдельные значения */
+.profile-layout.profile-layout--themed [data-block="header"] { order: -10; }
+.profile-layout.profile-layout--themed [data-block="stats"] { order: 1; }
+.profile-layout.profile-layout--themed [data-block="socials"] { order: 2; }
+.profile-layout.profile-layout--themed [data-block="games"] { order: 3; }
+.profile-layout.profile-layout--themed [data-block="aspects"] { order: 4; }
+.profile-layout.profile-layout--themed [data-block="empty"] { order: 5; }
+
+/* Центрированная шапка (Край, Тронный зал): всё содержимое — по оси */
+.profile-layout.profile-layout--end_void .profile-header__identity,
+.profile-layout.profile-layout--royal .profile-header__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ---------- Расстановка боковой колонки ---------- */
+
+@media (min-width: 901px) {
+  .profile-layout.profile-layout--side-left {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .profile-layout.profile-layout--side-left .side-column {
+    order: -1;
+  }
+}
+
+.profile-layout.profile-layout--side-top,
+.profile-layout.profile-layout--side-bottom {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-layout.profile-layout--side-top .side-column,
+.profile-layout.profile-layout--side-bottom .side-column {
+  position: static;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+}
+
+.profile-layout.profile-layout--side-top .side-column {
+  order: -1;
+}
+
+/* =========================================================
+   АДСКАЯ КУЗНЯ — незерак, лава, колонка слева
+   ========================================================= */
+
+.profile-layout.profile-layout--nether_forge {
+  --layout-accent: #f97316;
+  --layout-edge: #7f1d1d;
+  --layout-radius: 4px;
+  --layout-page: linear-gradient(180deg, #1f0a08 0%, #120505 100%);
+
+  /* Незерак: неровные красные блоки 16px */
+  --layout-pattern:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+      linear-gradient(rgba(0, 0, 0, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+      conic-gradient(#3b0f0c 25%, #4a1410 0 50%, #330c0a 0 75%, #451310 0) 0 0 / 16px 16px;
+  --layout-pattern-opacity: 0.55;
+  --layout-heading-font: var(--font-display);
+
+  --bg-card: #1d0b09;
+  --bg: #140606;
+  --border: #5c1a12;
+  --border-hover: #9a3412;
+  --text: #fde8d8;
+  --text-dim: #f0b49a;
+  --text-muted: #b97a63;
+  --accent-light: #fb923c;
+}
+
+.profile-layout.profile-layout--nether_forge .player-card,
+.profile-layout.profile-layout--nether_forge .side-panel {
+  box-shadow:
+      inset 0 0 0 1px rgba(251, 146, 60, 0.12),
+      0 0 0 1px #2a0a07,
+      0 0 26px rgba(249, 115, 22, 0.18);
+}
+
+/* Лава снизу карточки */
+.profile-layout.profile-layout--nether_forge .player-card::after {
+  content: '';
+
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 0;
+
+  height: 5px;
+
+  background: repeating-linear-gradient(90deg, #f97316 0 12px, #fbbf24 12px 18px, #dc2626 18px 28px);
+  box-shadow: 0 0 18px #f97316;
+}
+
+.profile-layout.profile-layout--nether_forge .section-heading h3 {
+  color: #fdba74;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px rgba(249, 115, 22, 0.55);
+}
+
+/* =========================================================
+   ПУСТОТА КРАЯ — звёзды, одна колонка, витрина сверху
+   ========================================================= */
+
+.profile-layout.profile-layout--end_void {
+  --layout-accent: #c084fc;
+  --layout-edge: #3b2a63;
+  --layout-radius: 14px;
+  --layout-page: radial-gradient(ellipse at 50% -10%, #2e1a55 0%, #0b0716 55%, #05030b 100%);
+
+  /* Звёздное небо из точек разного размера */
+  --layout-pattern:
+      radial-gradient(1px 1px at 20px 30px, #fff, transparent) 0 0 / 120px 120px,
+      radial-gradient(1px 1px at 80px 70px, #e9e5a8, transparent) 0 0 / 120px 120px,
+      radial-gradient(2px 2px at 50px 100px, #d8b4fe, transparent) 0 0 / 160px 160px,
+      radial-gradient(1px 1px at 130px 20px, #fff, transparent) 0 0 / 200px 200px;
+  --layout-pattern-opacity: 0.8;
+
+  --bg-card: rgba(20, 14, 38, 0.82);
+  --bg: #0b0716;
+  --border: #2d2150;
+  --border-hover: #6d28d9;
+  --text: #f3eaff;
+  --text-dim: #c4b5fd;
+  --text-muted: #8b7bb8;
+  --accent-light: #d8b4fe;
+
+  /* width: 100% — родитель флекс, без него макет сжимался до содержимого
+     и на компьютере выглядел узкой колонкой, как на телефоне */
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+.profile-layout.profile-layout--end_void .player-card,
+.profile-layout.profile-layout--end_void .side-panel {
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 40px rgba(192, 132, 252, 0.12);
+}
+
+/* Шапка по центру: аватар над ником */
+.profile-layout.profile-layout--end_void .profile-header__content {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.profile-layout.profile-layout--end_void .profile-header__name-row,
+.profile-layout.profile-layout--end_void .profile-header__badges {
+  justify-content: center;
+}
+
+.profile-layout.profile-layout--end_void .section-heading {
+  justify-content: center;
+}
+
+.profile-layout.profile-layout--end_void .section-heading h3 {
+  color: #e9e5a8;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* =========================================================
+   ТЕРМИНАЛ — зелёный моноширинный, развёртка, статистика первой
+   ========================================================= */
+
+.profile-layout.profile-layout--terminal {
+  --layout-accent: #22c55e;
+  --layout-edge: #14532d;
+  --layout-radius: 0;
+  --layout-page: #020603;
+
+  /* Строки развёртки */
+  --layout-pattern: repeating-linear-gradient(180deg, rgba(34, 197, 94, 0.06) 0 1px, transparent 1px 3px);
+  --layout-heading-font: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+
+  --font-body: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  --font-display: var(--font-body);
+
+  --bg-card: #03100a;
+  --bg: #020804;
+  --border: #14532d;
+  --border-hover: #22c55e;
+  --text: #86efac;
+  --text-dim: #4ade80;
+  --text-muted: #2f8f55;
+  --accent-light: #4ade80;
+}
+
+.profile-layout.profile-layout--terminal * {
+  border-radius: 0 !important;
+}
+
+.profile-layout.profile-layout--terminal .player-card,
+.profile-layout.profile-layout--terminal .side-panel {
+  box-shadow: inset 0 0 30px rgba(34, 197, 94, 0.08), 0 0 0 1px #052e16;
+}
+
+.profile-layout.profile-layout--terminal .profile-header__name,
+.profile-layout.profile-layout--terminal .profile-stat__content strong {
+  color: #bbf7d0;
+  text-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+
+/* Заголовки как команды: «> ИСТОРИЯ ТИРОВ_» */
+.profile-layout.profile-layout--terminal .section-heading h3 {
+  color: #4ade80;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.profile-layout.profile-layout--terminal .section-heading h3::before {
+  content: '> ';
+}
+
+.profile-layout.profile-layout--terminal .section-heading h3::after {
+  content: '_';
+  animation: layout-caret 1s steps(1) infinite;
+}
+
+@keyframes layout-caret {
+  50% { opacity: 0; }
+}
+
+/* Статистика сразу после шапки и шире: таблица значений */
+.profile-layout.profile-layout--terminal [data-block="stats"] { order: -5; }
+.profile-layout.profile-layout--terminal [data-block="aspects"] { order: 1; }
+.profile-layout.profile-layout--terminal [data-block="games"] { order: 2; }
+.profile-layout.profile-layout--terminal [data-block="socials"] { order: 6; }
+
+.profile-layout.profile-layout--terminal .profile-stat {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* =========================================================
+   КНИГА И ПЕРО — светлый пергамент, чернила, засечки
+   ========================================================= */
+
+.profile-layout.profile-layout--book {
+  --layout-accent: #9a3412;
+  --layout-edge: #8b6b45;
+  --layout-radius: 3px;
+  --layout-page: linear-gradient(180deg, #3a2a1c, #2a1d12);
+
+  /* Кожаный переплёт: мелкая зернистость */
+  --layout-pattern:
+      radial-gradient(rgba(0, 0, 0, 0.25) 1px, transparent 1px) 0 0 / 5px 5px;
+  --layout-pattern-opacity: 0.6;
+  --layout-heading-font: Georgia, 'Times New Roman', serif;
+
+  --font-body: Georgia, 'Times New Roman', serif;
+
+  --bg-card: #f3e7cf;
+  --bg: #eadbbd;
+  --border: #c9ad83;
+  --border-hover: #9a3412;
+  --text: #2a1d12;
+  --text-dim: #5b4430;
+  --text-muted: #7a6148;
+  --accent-light: #9a3412;
+}
+
+
+/* Палитра светлой темы для книги */
+.profile-layout.profile-layout--book {
+  --paper-surface: radial-gradient(ellipse at 50% 40%, #f8eed8 0%, #efe0c2 60%, #e3cfa6 100%);
+  --paper-veil: radial-gradient(ellipse at 50% 40%, rgba(248, 238, 216, 0.9) 0%, rgba(239, 224, 194, 0.93) 60%, rgba(227, 207, 166, 0.96) 100%);
+  --paper-shadow: rgba(120, 80, 30, 0.18);
+  --paper-shadow-soft: rgba(120, 80, 30, 0.08);
+  --paper-line: #c9ad83;
+  --paper-chip: rgba(255, 250, 238, 0.68);
+  --paper-track: rgba(90, 60, 30, 0.14);
+  --paper-watermark: rgba(90, 60, 30, 0.08);
+  --ink: #2a1d12;
+  --ink-soft: #4a2a12;
+  --ink-muted: #7a6148;
+}
+/* Своя обложка — как старая гравюра: бледная и в сепии */
+.profile-layout.profile-layout--book .profile-header__cover--image {
+  opacity: 0.16;
+  filter: sepia(0.8) contrast(0.9);
+}
+
+/* Заголовки с буквицей и чернильной линией */
+.profile-layout.profile-layout--book .section-heading h3 {
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.profile-layout.profile-layout--book .section-heading h3::first-letter {
+  color: #9a3412;
+  font-size: 1.35em;
+}
+
+.profile-layout.profile-layout--book .profile-header {
+  border-bottom-style: double;
+  border-bottom-width: 3px;
+}
+
+/* =========================================================
+   СВЕТЛЫЕ МАКЕТЫ (.profile-layout--light): книга, сакура, клубничное молоко
+
+   Блоки профиля рисуются тёмными цветами «по умолчанию», поэтому
+   на светлом фоне перекрашиваем их на переменные макета:
+     --paper-surface — фон карточек, --paper-veil — вуаль над своим фоном,
+     --ink / --ink-soft / --ink-muted — текст, --paper-line — линии,
+     --paper-chip — плашки, --paper-track — дорожки полосок.
+   ========================================================= */
+.profile-layout.profile-layout--light .player-card,
+.profile-layout.profile-layout--light .side-panel {
+  /* Старая бумага: светлый центр, затемнённые края */
+  background:
+      var(--paper-surface);
+  box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+      inset 0 0 40px var(--paper-shadow),
+      0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/*
+ * Купленный фон карточки остаётся, но под пергаментной вуалью:
+ * иначе тёмные чернила на картинке не читаются.
+ */
+.profile-layout.profile-layout--light .player-card::before {
+  background: var(--paper-veil);
+}
+
+/* Тёмные декоративные слои шапки на бумаге не нужны */
+.profile-layout.profile-layout--light .player-card__glow,
+.profile-layout.profile-layout--light .player-card__grid,
+.profile-layout.profile-layout--light .profile-header__aurora,
+.profile-layout.profile-layout--light .profile-header__grid,
+.profile-layout.profile-layout--light .profile-header__noise {
+  display: none;
+}
+
+.profile-layout.profile-layout--light .profile-header {
+  background: transparent;
+  border-bottom: 1px solid var(--paper-line);
+  box-shadow: none;
+}
+
+.profile-layout.profile-layout--light .profile-header__cover:not(.profile-header__cover--image) {
+  opacity: 0;
+}
+
+.profile-layout.profile-layout--light .profile-header__cover::after {
+  display: none;
+}
+
+.profile-layout.profile-layout--light .profile-header__name,
+.profile-layout.profile-layout--light .profile-header__username,
+.profile-layout.profile-layout--light .profile-header__bio,
+.profile-layout.profile-layout--light .profile-header__quote-text,
+.profile-layout.profile-layout--light .profile-header__status-text,
+.profile-layout.profile-layout--light .tier-display__name,
+.profile-layout.profile-layout--light .bridge-display__name {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.profile-layout.profile-layout--light .profile-header__tier-watermark {
+  color: var(--paper-watermark);
+}
+
+.profile-layout.profile-layout--light .profile-stat {
+  background: var(--paper-chip);
+}
+
+/*
+ * Блоки конструктора на светлом макете. Раньше у них оставалась тёмная
+ * подложка и принудительный светлый текст (.pb-text--light), а вложенные
+ * панели красились в кремовый: получалось белое на белом. Теперь блок с
+ * обычным фоном берёт бумагу и чернила макета, а выбранный «светлый» текст
+ * на светлой бумаге не применяется. Блоки со своим фоном (неон, стекло,
+ * градиент и т. п.) не трогаем: цвет там задаёт сам автор.
+ */
+.profile-layout.profile-layout--light .pb-block:is(.pb-tone--default, .pb-tone--glass, .pb-tone--outline, .pb-tone--transparent) {
+  --text: var(--ink);
+  --text-dim: var(--ink-soft);
+  --text-muted: var(--ink-muted);
+
+  color: var(--ink);
+}
+
+.profile-layout.profile-layout--light .pb-block:is(.pb-tone--default, .pb-tone--glass, .pb-tone--outline, .pb-tone--transparent) :is(.block-title, .pb-block__title, .section-heading h3, h2, h3, h4) {
+  color: var(--ink);
+}
+
+.profile-layout.profile-layout--light .pb-block.pb-tone--default {
+  background: var(--paper-surface);
+  border-color: var(--paper-line, rgba(0, 0, 0, 0.12));
+}
+
+/*
+ * Стекло рассчитано на тёмный фон (белая дымка 8%): на светлой странице
+ * оно давало серую муть. Здесь это молочное стекло, сквозь которое виден узор.
+ */
+.profile-layout.profile-layout--light .pb-block.pb-tone--glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.52));
+  border-color: var(--paper-line, rgba(255, 255, 255, 0.8));
+  box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 8px 22px var(--paper-shadow-soft, rgba(0, 0, 0, 0.06));
+}
+
+/* Тёмная вуаль под блоками («Фон под блоками»): на светлой странице она светлая */
+.profile-layout.profile-layout--light .pb-backdrop--dim .pb-grid {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.profile-layout.profile-layout--light .pb-backdrop--blur .pb-grid {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/*
+ * Плашка клана: фон и название у неё заданы тёмной темой (светлое название
+ * на полупрозрачном тёмном). На светлом макете верх плашки серел, низ был
+ * светлым, и название читалось только наполовину. Здесь она молочная,
+ * текст чернилами макета. Селекторы длинные, чтобы перебить правило для
+ * «не обычных» тонов блока выше по файлу.
+ */
+.profile-layout.profile-layout--light .pb-block .pb-block__body .clan-badge,
+.profile-layout.profile-layout--light .pb-block:not(.pb-tone--default) .pb-block__body .clan-badge {
+  background: var(--paper-chip, rgba(255, 255, 255, 0.7));
+  border-color: var(--paper-line, rgba(0, 0, 0, 0.1));
+  box-shadow: 0 6px 16px var(--paper-shadow-soft, rgba(0, 0, 0, 0.06));
+}
+
+.profile-layout.profile-layout--light .clan-badge__name {
+  color: var(--ink);
+}
+
+.profile-layout.profile-layout--light .clan-badge__tag {
+  color: color-mix(in srgb, var(--clan-color) 72%, var(--ink));
+}
+
+.profile-layout.profile-layout--light .clan-badge__meta,
+.profile-layout.profile-layout--light .clan-badge__meta .separator,
+.profile-layout.profile-layout--light .clan-badge__label {
+  color: var(--ink-muted);
+}
+
+.profile-layout.profile-layout--light .clan-badge__arrow {
+  color: var(--ink-muted);
+  background: rgba(0, 0, 0, 0.03);
+  border-color: var(--paper-line, rgba(0, 0, 0, 0.1));
+}
+
+/* Вложенные панели прозрачные, как и на тёмных макетах: фон даёт блок */
+.profile-layout.profile-layout--light .pb-block .side-panel {
+  background: none;
+  box-shadow: none;
+}
+
+/*
+ * Вложенные блоки с «зашитыми» тёмными цветами (аспекты, соцсети,
+ * плашки в шапке): на пергаменте они выпадали тёмным пятном или
+ * становились нечитаемыми — перекрашиваем в бумагу и чернила.
+ */
+.profile-layout.profile-layout--light .aspects,
+.profile-layout.profile-layout--light .socials {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+}
+
+.profile-layout.profile-layout--light .section-line,
+.profile-layout.profile-layout--light .socials__eyebrow-line {
+  background: linear-gradient(90deg, var(--paper-line), transparent);
+}
+
+.profile-layout.profile-layout--light .aspect-card,
+.profile-layout.profile-layout--light .social-card {
+  background: var(--paper-chip);
+  border: 1px solid var(--paper-line);
+  box-shadow: inset 0 0 20px var(--paper-shadow-soft);
+}
+
+.profile-layout.profile-layout--light .aspect-card__glow,
+.profile-layout.profile-layout--light .social-card__glow {
+  display: none;
+}
+
+.profile-layout.profile-layout--light .section-title,
+.profile-layout.profile-layout--light .aspect-info h4,
+.profile-layout.profile-layout--light .stat-top strong,
+.profile-layout.profile-layout--light .socials__title,
+.profile-layout.profile-layout--light .social-card__label {
+  color: var(--ink);
+}
+
+.profile-layout.profile-layout--light .section-kicker,
+.profile-layout.profile-layout--light .aspect-label,
+.profile-layout.profile-layout--light .aspect-total span,
+.profile-layout.profile-layout--light .stat-top span,
+.profile-layout.profile-layout--light .stat-top small,
+.profile-layout.profile-layout--light .socials__eyebrow,
+.profile-layout.profile-layout--light .socials__count,
+.profile-layout.profile-layout--light .social-card__value,
+.profile-layout.profile-layout--light .social-card__arrow {
+  color: var(--ink-muted);
+}
+
+/* Цвет режима (жёлтый BedWars) на бумаге бледный — делаем «чернилами» того же цвета */
+.profile-layout.profile-layout--light .aspect-total strong {
+  filter: brightness(0.62) saturate(1.3);
+}
+
+.profile-layout.profile-layout--light .stat-track {
+  background: var(--paper-track);
+}
+
+/* Плашки «Клан / Дней», подпись очков тира, кнопка «Настроить» */
+.profile-layout.profile-layout--light .profile-header__stat,
+.profile-layout.profile-layout--light .profile-header__edit {
+  color: var(--ink-soft);
+  background: var(--paper-chip);
+  border: 1px solid var(--paper-line);
+  box-shadow: none;
+}
+
+.profile-layout.profile-layout--light .profile-header__stat-label,
+.profile-layout.profile-layout--light .tier-progress__head {
+  color: var(--ink-muted);
+}
+
+.profile-layout.profile-layout--light .profile-header__stat strong,
+.profile-layout.profile-layout--light .tier-progress__head strong {
+  color: var(--ink);
+}
+
+.profile-layout.profile-layout--light .tier-progress__track {
+  background: var(--paper-track);
+}
+
+.profile-layout.profile-layout--light .bio,
+.profile-layout.profile-layout--light .quote,
+.profile-layout.profile-layout--light .meta-pill {
+  color: var(--ink-soft);
+}
+
+.profile-layout.profile-layout--light .meta-pill {
+  background: var(--paper-chip);
+}
+
+/* Заголовки разделов и своя обложка на светлом фоне */
+.profile-layout.profile-layout--light .section-heading {
+  border-bottom: 1px solid var(--paper-line);
+  padding-bottom: 6px;
+}
+
+.profile-layout.profile-layout--light .section-heading h3 {
+  color: var(--ink-soft);
+}
+
+.profile-layout.profile-layout--light .profile-header__cover--image {
+  opacity: 0.22;
+}
+/* =========================================================
+   СИНТВЕЙВ — неоновый закат и сетка до горизонта
+   ========================================================= */
+
+.profile-layout.profile-layout--synthwave {
+  --layout-accent: #ec4899;
+  --layout-edge: #7e22ce;
+  --layout-radius: 12px;
+  --layout-page:
+      linear-gradient(180deg, #12052a 0%, #2a0845 45%, #4c0d4f 62%, #12052a 63%, #0a0318 100%);
+
+  /* Перспективная сетка в нижней части */
+  --layout-pattern:
+      linear-gradient(transparent 62%, rgba(236, 72, 153, 0.35) 62.3%, transparent 62.6%),
+      linear-gradient(90deg, rgba(34, 211, 238, 0.18) 1px, transparent 1px) 0 0 / 48px 100%,
+      linear-gradient(rgba(34, 211, 238, 0.18) 1px, transparent 1px) 0 0 / 100% 36px;
+  --layout-pattern-opacity: 0.9;
+
+  --bg-card: rgba(25, 8, 52, 0.88);
+  --bg: #12052a;
+  --border: #5b21b6;
+  --border-hover: #ec4899;
+  --text: #fdf4ff;
+  --text-dim: #f5d0fe;
+  --text-muted: #c084fc;
+  --accent-light: #22d3ee;
+}
+
+.profile-layout.profile-layout--synthwave .player-card,
+.profile-layout.profile-layout--synthwave .side-panel {
+  box-shadow:
+      0 0 0 1px rgba(236, 72, 153, 0.35),
+      0 0 24px rgba(236, 72, 153, 0.25),
+      inset 0 0 30px rgba(34, 211, 238, 0.06);
+}
+
+.profile-layout.profile-layout--synthwave .profile-header__name {
+  background: linear-gradient(90deg, #f472b6, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+.profile-layout.profile-layout--synthwave .section-heading h3 {
+  color: #22d3ee;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(34, 211, 238, 0.8), 2px 2px 0 #ec4899;
+}
+
+/* Аспекты сразу за шапкой */
+.profile-layout.profile-layout--synthwave [data-block="aspects"] { order: -5; }
+
+/* =========================================================
+   ТРОННЫЙ ЗАЛ — золото на пурпуре, шапка по центру
+   ========================================================= */
+
+.profile-layout.profile-layout--royal {
+  --layout-accent: #facc15;
+  --layout-edge: #a16207;
+  --layout-radius: 2px;
+  --layout-page: radial-gradient(ellipse at 50% 0%, #3b1a5c 0%, #1a0b29 60%, #0f0618 100%);
+
+  /* Узор ковра: золотые ромбы */
+  --layout-pattern:
+      linear-gradient(45deg, rgba(250, 204, 21, 0.06) 25%, transparent 25%, transparent 75%, rgba(250, 204, 21, 0.06) 75%) 0 0 / 28px 28px,
+      linear-gradient(45deg, rgba(250, 204, 21, 0.06) 25%, transparent 25%, transparent 75%, rgba(250, 204, 21, 0.06) 75%) 14px 14px / 28px 28px;
+  --layout-heading-font: Georgia, 'Times New Roman', serif;
+
+  --bg-card: #1f0f30;
+  --bg: #170a24;
+  --border: #6b4a12;
+  --border-hover: #facc15;
+  --text: #fef9e7;
+  --text-dim: #fde68a;
+  --text-muted: #c4a46a;
+  --accent-light: #fde68a;
+}
+
+/* Двойная золотая рамка */
+.profile-layout.profile-layout--royal .player-card,
+.profile-layout.profile-layout--royal .side-panel {
+  border: 2px solid #ca8a04;
+  box-shadow:
+      inset 0 0 0 4px #1f0f30,
+      inset 0 0 0 5px rgba(250, 204, 21, 0.45),
+      0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.profile-layout.profile-layout--royal .profile-header__content {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.profile-layout.profile-layout--royal .profile-header__name-row,
+.profile-layout.profile-layout--royal .profile-header__badges {
+  justify-content: center;
+}
+
+.profile-layout.profile-layout--royal .profile-header__name {
+  color: #fde68a;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 #713f12, 0 0 20px rgba(250, 204, 21, 0.35);
+}
+
+.profile-layout.profile-layout--royal .section-heading {
+  justify-content: center;
+}
+
+/* Заголовок между золотыми линиями: ——— ✦ История ✦ ——— */
+.profile-layout.profile-layout--royal .section-heading h3 {
+  color: #facc15;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+}
+
+.profile-layout.profile-layout--royal .section-heading h3::before { content: '✦ '; }
+.profile-layout.profile-layout--royal .section-heading h3::after { content: ' ✦'; }
+
+/* =========================================================
+   ДРЕВНИЙ ГОРОД — скалк, глубинный сланец, колонка слева
+   ========================================================= */
+
+.profile-layout.profile-layout--ancient_city {
+  --layout-accent: #2dd4bf;
+  --layout-edge: #134e4a;
+  --layout-radius: 6px;
+  --layout-page: linear-gradient(180deg, #071413 0%, #030807 100%);
+
+  /* Глубинный сланец: тёмные плиты с бирюзовыми прожилками скалка */
+  --layout-pattern:
+      radial-gradient(circle at 30% 40%, rgba(45, 212, 191, 0.18) 0 2px, transparent 3px) 0 0 / 46px 46px,
+      radial-gradient(circle at 70% 80%, rgba(20, 184, 166, 0.14) 0 1px, transparent 2px) 0 0 / 30px 30px,
+      conic-gradient(#0c1515 25%, #0f1a1a 0 50%, #0a1212 0 75%, #0e1818 0) 0 0 / 24px 24px;
+  --layout-pattern-opacity: 0.9;
+
+  --bg-card: #081413;
+  --bg: #050d0c;
+  --border: #134e4a;
+  --border-hover: #2dd4bf;
+  --text: #ccfbf1;
+  --text-dim: #99f6e4;
+  --text-muted: #4f8f86;
+  --accent-light: #5eead4;
+}
+
+.profile-layout.profile-layout--ancient_city .player-card,
+.profile-layout.profile-layout--ancient_city .side-panel {
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.1), 0 0 30px rgba(20, 184, 166, 0.12);
+}
+
+/* Скалковое мерцание по краю карточки */
+.profile-layout.profile-layout--ancient_city .player-card {
+  animation: layout-sculk 4s ease-in-out infinite;
+}
+
+@keyframes layout-sculk {
+  50% { box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.25), 0 0 46px rgba(45, 212, 191, 0.22); }
+}
+
+.profile-layout.profile-layout--ancient_city .section-heading h3 {
+  color: #5eead4;
+  letter-spacing: 0.05em;
+}
+
+/* =========================================================
+   ЛЕДЯНОЙ ПИК — матовое стекло, круглые углы, витрина сверху
+   ========================================================= */
+
+.profile-layout.profile-layout--frost {
+  --layout-accent: #7dd3fc;
+  --layout-edge: rgba(186, 230, 253, 0.35);
+  --layout-radius: 20px;
+  --layout-page: linear-gradient(160deg, #0f2236 0%, #0b1622 50%, #13263a 100%);
+
+  /* Иней: мелкие светлые снежинки */
+  --layout-pattern:
+      radial-gradient(circle, rgba(224, 242, 254, 0.35) 0 1px, transparent 1.5px) 0 0 / 22px 22px,
+      radial-gradient(circle, rgba(224, 242, 254, 0.2) 0 1px, transparent 1.5px) 11px 11px / 22px 22px;
+  --layout-pattern-opacity: 0.6;
+
+  --bg-card: rgba(19, 38, 58, 0.72);
+  --bg: #0b1622;
+  --border: rgba(125, 211, 252, 0.25);
+  --border-hover: #7dd3fc;
+  --text: #f0f9ff;
+  --text-dim: #bae6fd;
+  --text-muted: #7aa6c2;
+  --accent-light: #bae6fd;
+}
+
+.profile-layout.profile-layout--frost .player-card,
+.profile-layout.profile-layout--frost .side-panel {
+  backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 18px 50px rgba(2, 12, 27, 0.55);
+}
+
+.profile-layout.profile-layout--frost .profile-stat {
+  border-radius: 14px;
+  background: rgba(186, 230, 253, 0.06);
+}
+
+.profile-layout.profile-layout--frost .section-heading h3 {
+  color: #e0f2fe;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* =========================================================
+   САКУРА — розовые лепестки, белая бумага, круглые углы
+   ========================================================= */
+
+.profile-layout.profile-layout--sakura {
+  --layout-accent: #ec4899;
+  --layout-edge: #f4b6cf;
+  --layout-radius: 22px;
+  --layout-page: linear-gradient(160deg, #fbd3e3 0%, #f6c1d8 45%, #fde2ec 100%);
+
+  /* Лепестки: розовые овалы под углом, рассыпаны по фону */
+  --layout-pattern:
+      radial-gradient(ellipse 7px 4px at 20% 30%, rgba(236, 72, 153, 0.35), transparent 70%) 0 0 / 90px 90px,
+      radial-gradient(ellipse 5px 3px at 70% 60%, rgba(244, 114, 182, 0.4), transparent 70%) 0 0 / 70px 70px,
+      radial-gradient(ellipse 6px 4px at 45% 85%, rgba(251, 207, 232, 0.9), transparent 70%) 0 0 / 110px 110px;
+  --layout-pattern-opacity: 1;
+
+  --bg-card: #fff5f9;
+  --bg: #ffe9f2;
+  --border: #f3c4d8;
+  --border-hover: #ec4899;
+  --text: #5b2140;
+  --text-dim: #8a4a68;
+  --text-muted: #b07592;
+  --accent-light: #db2777;
+
+  --paper-surface: linear-gradient(180deg, #fffafc 0%, #fff1f7 100%);
+  --paper-veil: linear-gradient(180deg, rgba(255, 250, 252, 0.9), rgba(255, 241, 247, 0.94));
+  --paper-shadow: rgba(236, 72, 153, 0.12);
+  --paper-shadow-soft: rgba(236, 72, 153, 0.06);
+  --paper-line: #f3c4d8;
+  --paper-chip: rgba(255, 255, 255, 0.75);
+  --paper-track: rgba(236, 72, 153, 0.12);
+  --paper-watermark: rgba(236, 72, 153, 0.08);
+  --ink: #5b2140;
+  --ink-soft: #7a2d55;
+  --ink-muted: #b07592;
+}
+
+.profile-layout.profile-layout--sakura .player-card,
+.profile-layout.profile-layout--sakura .side-panel {
+  box-shadow: 0 10px 30px rgba(236, 72, 153, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+.profile-layout.profile-layout--sakura .section-heading h3::before {
+  content: '❀ ';
+  color: #f472b6;
+}
+
+/* =========================================================
+   КЛУБНИЧНОЕ МОЛОКО — пастель, горошек, ачивки сверху
+   ========================================================= */
+
+.profile-layout.profile-layout--strawberry_milk {
+  --layout-accent: #f472b6;
+  --layout-edge: #fbc4d4;
+  --layout-radius: 26px;
+  --layout-page: #ffe1e8;
+
+  /* Горошек, как на коробке молока */
+  --layout-pattern:
+      radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 5px, transparent 6px) 0 0 / 36px 36px,
+      radial-gradient(circle, rgba(244, 114, 182, 0.25) 0 4px, transparent 5px) 18px 18px / 36px 36px;
+  --layout-pattern-opacity: 1;
+
+  --bg-card: #fffaf5;
+  --bg: #fff1f3;
+  --border: #f9cdd8;
+  --border-hover: #f472b6;
+  --text: #6b2a3a;
+  --text-dim: #9b5466;
+  --text-muted: #c08795;
+  --accent-light: #ec4899;
+
+  --paper-surface: linear-gradient(180deg, #fffdf9 0%, #fff4f0 100%);
+  --paper-veil: linear-gradient(180deg, rgba(255, 253, 249, 0.9), rgba(255, 244, 240, 0.94));
+  --paper-shadow: rgba(244, 114, 182, 0.14);
+  --paper-shadow-soft: rgba(244, 114, 182, 0.06);
+  --paper-line: #f9cdd8;
+  --paper-chip: rgba(255, 255, 255, 0.8);
+  --paper-track: rgba(244, 114, 182, 0.14);
+  --paper-watermark: rgba(244, 114, 182, 0.08);
+  --ink: #6b2a3a;
+  --ink-soft: #8b3a4e;
+  --ink-muted: #c08795;
+}
+
+.profile-layout.profile-layout--strawberry_milk .player-card,
+.profile-layout.profile-layout--strawberry_milk .side-panel {
+  border-width: 2px;
+  box-shadow: 0 8px 0 #f9cdd8, 0 14px 30px rgba(244, 114, 182, 0.18);
+}
+
+.profile-layout.profile-layout--strawberry_milk .section-heading h3::before {
+  content: '♡ ';
+  color: #f472b6;
+}
+
+.profile-layout.profile-layout--strawberry_milk .profile-stat {
+  border-radius: 16px;
+}
+
+/* =========================================================
+   САХАРНАЯ ВАТА — облака на сиреневом небе, пастельный неон
+   ========================================================= */
+
+.profile-layout.profile-layout--cotton_candy {
+  --layout-accent: #f9a8d4;
+  --layout-edge: #6d5aa8;
+  --layout-radius: 20px;
+  --layout-page: linear-gradient(180deg, #2a1f45 0%, #3b2a63 55%, #4b3576 100%);
+
+  /* Облачка: пушистые пятна розового и голубого */
+  --layout-pattern:
+      radial-gradient(circle at 15% 25%, rgba(249, 168, 212, 0.28) 0 40px, transparent 70px),
+      radial-gradient(circle at 80% 15%, rgba(186, 230, 253, 0.22) 0 50px, transparent 90px),
+      radial-gradient(circle at 60% 80%, rgba(249, 168, 212, 0.18) 0 60px, transparent 110px),
+      radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.5px) 0 0 / 28px 28px;
+  --layout-pattern-opacity: 1;
+
+  --bg-card: rgba(53, 42, 90, 0.85);
+  --bg: #2a1f45;
+  --border: #5b4a90;
+  --border-hover: #f9a8d4;
+  --text: #fdf2f8;
+  --text-dim: #e9d5ff;
+  --text-muted: #b8a3dd;
+  --accent-light: #bae6fd;
+}
+
+.profile-layout.profile-layout--cotton_candy .player-card,
+.profile-layout.profile-layout--cotton_candy .side-panel {
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 0 1px rgba(249, 168, 212, 0.2), 0 12px 36px rgba(20, 10, 40, 0.5);
+}
+
+.profile-layout.profile-layout--cotton_candy .profile-header__name {
+  background: linear-gradient(90deg, #f9a8d4, #c4b5fd, #bae6fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+.profile-layout.profile-layout--cotton_candy .section-heading h3 {
+  color: #fbcfe8;
+}
+
+.profile-layout.profile-layout--cotton_candy .section-heading h3::before {
+  content: '☁ ';
+  color: #bae6fd;
+}
+/* ---------- Телефон: комната без лишних отступов ---------- */
+
+@media (max-width: 600px) {
+  .profile-layout.profile-layout--themed {
+    padding: 8px;
+  }
+
+  .profile-layout.profile-layout--side-top .side-column,
+  .profile-layout.profile-layout--side-bottom .side-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* На телефоне сначала сам профиль, витрина — под ним */
+  .profile-layout.profile-layout--side-top .side-column {
+    order: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-layout.profile-layout--themed *,
+  .profile-layout.profile-layout--themed {
+    animation: none !important;
+  }
+}
+
+/* =========================================================
+   КИБЕРПАНК — жёлтый и бирюзовый неон, рубленые углы, колонка слева
+   ========================================================= */
+
+.profile-layout.profile-layout--cyberpunk {
+  --layout-accent: #fcee0a;
+  --layout-edge: #2a2a3a;
+  --layout-radius: 0;
+  --layout-page: linear-gradient(160deg, #0a0a12 0%, #12091f 60%, #050508 100%);
+
+  /* Развёртка экрана и диагональные штрихи */
+  --layout-pattern:
+      repeating-linear-gradient(0deg, rgba(5, 217, 232, 0.05) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(135deg, transparent 0 22px, rgba(252, 238, 10, 0.04) 22px 24px);
+  --layout-heading-font: ui-monospace, 'Cascadia Code', monospace;
+
+  --bg-card: #10101a;
+  --bg: #0a0a12;
+  --border: #23233a;
+  --border-hover: #05d9e8;
+  --text: #f4f4f5;
+  --text-dim: #c7f9ff;
+  --text-muted: #7c8aa0;
+  --accent-light: #fcee0a;
+}
+
+/* Срезанный угол карточек, как в интерфейсах из будущего */
+.profile-layout.profile-layout--cyberpunk .player-card,
+.profile-layout.profile-layout--cyberpunk .side-panel {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  box-shadow: inset 0 0 0 1px rgba(5, 217, 232, 0.25);
+}
+
+.profile-layout.profile-layout--cyberpunk .section-heading h3 {
+  color: #fcee0a;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-shadow: 2px 0 #ff2a6d, -2px 0 #05d9e8;
+}
+
+.profile-layout.profile-layout--cyberpunk .profile-header__name {
+  text-shadow: 3px 0 #ff2a6d, -3px 0 #05d9e8;
+}
+
+/* =========================================================
+   СТЕКЛО — матовые панели над мягкими светящимися сферами
+   Тёмная подложка, три сферы по краям медленно плывут; панели —
+   полупрозрачные с размытием, бликом по верхней кромке и тонкой
+   светлой обводкой. Всё содержимое на одном «стекле», без пятен.
+   ========================================================= */
+
+.profile-layout.profile-layout--glass {
+  --layout-accent: #c4b5fd;
+  --layout-edge: rgba(255, 255, 255, 0.14);
+  --layout-radius: 20px;
+  --layout-page: linear-gradient(160deg, #0b1024 0%, #0a0d1c 55%, #070914 100%);
+
+  --bg-card: rgba(255, 255, 255, 0.055);
+  --bg: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-hover: rgba(255, 255, 255, 0.28);
+  --text: #f8fafc;
+  --text-dim: #e2e8f0;
+  --text-muted: #94a3b8;
+  --accent-light: #ddd6fe;
+
+  overflow: hidden;
+}
+
+/* Сферы света: по краям, не на тексте; медленно дрейфуют */
+.profile-layout.profile-layout--glass::before {
+  inset: -10%;
+
+  background:
+      radial-gradient(circle at 8% 12%, rgba(139, 92, 246, 0.55) 0, transparent 22%),
+      radial-gradient(circle at 92% 8%, rgba(56, 189, 248, 0.45) 0, transparent 20%),
+      radial-gradient(circle at 78% 92%, rgba(236, 72, 153, 0.4) 0, transparent 22%),
+      radial-gradient(circle at 20% 85%, rgba(45, 212, 191, 0.3) 0, transparent 18%);
+  filter: blur(24px);
+  opacity: 1;
+
+  animation: glass-orbs 18s ease-in-out infinite alternate;
+}
+
+@keyframes glass-orbs {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(2%, -2%) scale(1.06); }
+}
+
+/* Панели: матовое стекло с бликом по верхней кромке */
+.profile-layout.profile-layout--glass .player-card,
+.profile-layout.profile-layout--glass .side-panel {
+  background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+      0 24px 50px rgba(2, 6, 23, 0.55);
+}
+
+/* Шапка — тоже стекло, а не тёмная плашка поверх */
+.profile-layout.profile-layout--glass .profile-header {
+  background: transparent !important;
+}
+
+.profile-layout.profile-layout--glass .profile-header::before,
+.profile-layout.profile-layout--glass .profile-header__backdrop {
+  opacity: 0.35;
+}
+
+/* Плитки статистики и прочие вложенные карточки — светлее фона панели */
+.profile-layout.profile-layout--glass .stat-card,
+.profile-layout.profile-layout--glass .profile-stat,
+.profile-layout.profile-layout--glass .profile-header__stat,
+.profile-layout.profile-layout--glass .profile-header__edit {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.profile-layout.profile-layout--glass .section-heading h3 {
+  color: #f8fafc;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.profile-layout.profile-layout--glass .profile-header__name {
+  background: linear-gradient(180deg, #ffffff, #c7d2fe);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* =========================================================
+   НУАР — чёрно-белый журнал, засечки, колонка снизу
+   ========================================================= */
+
+.profile-layout.profile-layout--noir {
+  --layout-accent: #fafafa;
+  --layout-edge: #2a2a2a;
+  --layout-radius: 2px;
+  --layout-page: linear-gradient(180deg, #0b0b0b, #000);
+
+  /* Зерно плёнки */
+  --layout-pattern:
+      radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 3px 3px;
+  --layout-heading-font: Georgia, 'Times New Roman', serif;
+
+  --bg-card: #0f0f0f;
+  --bg: #080808;
+  --border: #262626;
+  --border-hover: #737373;
+  --text: #f5f5f5;
+  --text-dim: #d4d4d4;
+  --text-muted: #8a8a8a;
+  --accent-light: #ffffff;
+}
+
+.profile-layout.profile-layout--noir .profile-header__name {
+  font-style: italic;
+  letter-spacing: -0.02em;
+}
+
+.profile-layout.profile-layout--noir .section-heading h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  font-size: 13px;
+  border-bottom: 1px solid #404040;
+  padding-bottom: 6px;
+}
+
+/* Всё цветное в профиле — в оттенках серого, кроме аватара */
+.profile-layout.profile-layout--noir .player-card > :not([data-block="header"]) {
+  filter: grayscale(1);
+}
+
+/* =========================================================
+   ГАЛАКТИКА — туманность и звёзды, витрина сверху
+   ========================================================= */
+
+.profile-layout.profile-layout--galaxy {
+  --layout-accent: #a78bfa;
+  --layout-edge: #2e2263;
+  --layout-radius: 16px;
+  --layout-page:
+      radial-gradient(ellipse at 20% 10%, rgba(167, 139, 250, 0.4), transparent 45%),
+      radial-gradient(ellipse at 85% 60%, rgba(236, 72, 153, 0.28), transparent 45%),
+      radial-gradient(ellipse at 40% 95%, rgba(34, 211, 238, 0.2), transparent 45%),
+      #05031a;
+
+  --layout-pattern:
+      radial-gradient(1px 1px at 10px 20px, #fff, transparent) 0 0 / 90px 90px,
+      radial-gradient(1.5px 1.5px at 60px 50px, #f0abfc, transparent) 0 0 / 140px 140px,
+      radial-gradient(1px 1px at 30px 80px, #c7d2fe, transparent) 0 0 / 110px 110px;
+
+  --bg-card: rgba(18, 12, 51, 0.82);
+  --bg: #0b0726;
+  --border: #2e2263;
+  --border-hover: #7c3aed;
+  --text: #f5f3ff;
+  --text-dim: #ddd6fe;
+  --text-muted: #a5a0c8;
+  --accent-light: #f0abfc;
+}
+
+.profile-layout.profile-layout--galaxy::before {
+  animation: layout-twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes layout-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.profile-layout.profile-layout--galaxy .section-heading h3 {
+  background: linear-gradient(90deg, #c4b5fd, #f0abfc, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* =========================================================
+   БЕЗДНА — глубина океана, блики-каустики, мягкое свечение
+   ========================================================= */
+
+.profile-layout.profile-layout--abyss {
+  --layout-accent: #38bdf8;
+  --layout-edge: #0c3354;
+  --layout-radius: 14px;
+  --layout-page: linear-gradient(180deg, #06345a 0%, #031a30 40%, #010812 100%);
+
+  /* Каустики: светлые волнистые пятна сверху */
+  --layout-pattern:
+      radial-gradient(ellipse 30px 10px at 20% 6%, rgba(125, 211, 252, 0.25), transparent),
+      radial-gradient(ellipse 40px 12px at 60% 3%, rgba(94, 234, 212, 0.2), transparent),
+      radial-gradient(ellipse 26px 8px at 85% 9%, rgba(125, 211, 252, 0.2), transparent);
+
+  --bg-card: rgba(6, 24, 43, 0.9);
+  --bg: #031322;
+  --border: #0c3354;
+  --border-hover: #0ea5e9;
+  --text: #e0f2fe;
+  --text-dim: #bae6fd;
+  --text-muted: #6b93b3;
+  --accent-light: #5eead4;
+}
+
+.profile-layout.profile-layout--abyss::before {
+  animation: layout-caustics 6s ease-in-out infinite alternate;
+}
+
+@keyframes layout-caustics {
+  from { transform: translateX(-2%); opacity: 0.6; }
+  to { transform: translateX(2%); opacity: 1; }
+}
+
+.profile-layout.profile-layout--abyss .player-card,
+.profile-layout.profile-layout--abyss .side-panel {
+  box-shadow: 0 0 30px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-layout.profile-layout--glass::before,
+  .profile-layout.profile-layout--galaxy::before,
+  .profile-layout.profile-layout--abyss::before {
+    animation: none;
+  }
+}
+
+.profile-layout.profile-layout--noctis {
+  --layout-page:#0a0811; --layout-accent:#c5aedf; --layout-edge:#86709566; --layout-radius:12px;
+  --bg-card:#14101deF; --text:#eee7f7; --text-muted:#b0a1c0; --border:#73627d55;
+  --layout-heading-font:var(--font-body);
+  background:linear-gradient(#09060d88,#0b0812e8),url('/images/cosmetics/noctis/scene.webp') center top/cover no-repeat;
+}
+.profile-layout--noctis .profile-header { background:linear-gradient(110deg,#181122e6,#22192d99) !important; border-bottom:1px solid #a88abe66; }
+.profile-layout--noctis .side-panel { background:#14101df2; }
+.profile-layout--noctis .section-heading h3 { letter-spacing:.025em; }
+
+.profile-layout.profile-layout--desole_signature {
+  --layout-page:#090b13; --layout-accent:#c1b8ed; --layout-edge:#8da3c329; --layout-radius:18px;
+  --bg-card:#10141f; --bg:#090b13; --text:#e9edf6; --text-muted:#9ba8c0; --text-dim:#b4bed2;
+  --border:#839bbd29; --accent-light:#c1b8ed; --layout-heading-font:var(--font-body);
+  background:radial-gradient(ellipse at 0 0,#9b72cf15,transparent 45%),radial-gradient(ellipse at 100% 20%,#51b8d20e,transparent 40%),#090b13;
+  padding:18px;
+}
+body .profile-layout--desole_signature .profile-header {
+  min-height:430px; padding:40px 44px; border-radius:16px; border:1px solid #a8bad52b;
+  background:#0d111c; box-shadow:0 16px 48px #0004;
+}
+body .profile-layout--desole_signature .profile-header__cover { opacity:1; background-position:center top; mask-image:none; -webkit-mask-image:none; }
+body .profile-layout--desole_signature .profile-header__cover::after { background:linear-gradient(180deg,#080c1410 0%,#090d1440 30%,#090d14e8 100%); }
+body .profile-layout--desole_signature .profile-header__content { gap:42px; align-items:center; padding-top:190px; }
+body .profile-layout--desole_signature .profile-header__avatar-wrap { margin:0 10px; }
+body .profile-layout--desole_signature .profile-header__name { font-size:clamp(28px,3.6vw,48px); letter-spacing:-.035em; font-weight:800; }
+body .profile-layout--desole_signature .profile-header__avatar-glow { opacity:.2; }
+body .profile-layout--desole_signature .profile-header__peak { display:none; }
+body .profile-layout--desole_signature .profile-header__accent-line { opacity:.5; }
+body .profile-layout--desole_signature .pb-block { background:#111622ee; border:1px solid #839bbd29; box-shadow:0 8px 24px #0002; }
+body .profile-layout--desole_signature .pb-block__title { color:#dce4f4; font-size:13px; letter-spacing:.05em; }
+body .profile-layout--desole_signature .profile-stat { background:#171d2a; border:1px solid #839bbd20; border-radius:12px; }
+body .profile-layout--desole_signature .profile-header__pet { opacity:.9; }
+@media(max-width:700px) {
+  .profile-layout.profile-layout--desole_signature { padding:10px; border-radius:14px; }
+  body .profile-layout--desole_signature .profile-header { padding:24px 22px; min-height:420px; }
+  body .profile-layout--desole_signature .profile-header__content { padding-top:170px; gap:30px; }
+  body .profile-layout--desole_signature .profile-header__avatar-wrap { zoom:.9; }
+}
+
+body .profile-layout--desole_signature .profile-header__tier-watermark { display:none; }
+
+.profile-layout.profile-layout--lunar_shadow{--layout-page:#101019;--layout-accent:#baa9da;--layout-edge:#b8a7d938;--layout-radius:10px;--bg-card:#171621;--border:#b8a7d92d;--text:#e6e0ee;--text-muted:#b3a7c1;--layout-heading-font:var(--font-body);background:#101019}
+.profile-layout--lunar_shadow .profile-header{background:#171622!important;min-height:350px}
+.profile-layout--lunar_shadow .profile-header__cover{background-image:url('/images/cosmetics/lunar-shadow/banner.webp')!important;background-position:center top!important;background-size:cover!important;opacity:1!important}
+.profile-layout--lunar_shadow .profile-header__cover::after{background:linear-gradient(180deg,#10101900 20%,#10101930 50%,#101019f5 100%)!important}
+.profile-layout--lunar_shadow .profile-header__content{padding-top:135px;gap:32px}
+.profile-layout--lunar_shadow .profile-header__grid,.profile-layout--lunar_shadow .profile-header__aurora,.profile-layout--lunar_shadow .profile-header__noise,.profile-layout--lunar_shadow .profile-header__peak{display:none}
+.profile-layout--lunar_shadow .side-panel{background:#191722}
+@media(max-width:600px){.profile-layout--lunar_shadow .profile-header__content{padding-top:105px;gap:23px}}
+
+.profile-layout.profile-layout--frontier_commander {
+  --layout-page: #202827;
+  --layout-accent: #d3b88a;
+  --layout-edge: #a5905a50;
+  --bg-card: #283332;
+  --border: #655e48;
+  --text: #eee8d8;
+  --text-muted: #c9c4af;
+  background: #202827;
+}
+.profile-layout--frontier_commander .profile-header {
+  background: #202b2a;
+  border-color: #9c855a;
+}
+.profile-layout--frontier_commander .profile-header__cover {
+  background:
+    repeating-linear-gradient(128deg, transparent 0 28px, #c0a47224 29px 35px, transparent 36px 62px),
+    linear-gradient(147deg,#354542 0 45%,#273432 45% 59%,#43544a 59% 68%,#242f2d 68%);
+  opacity: 1;
+}

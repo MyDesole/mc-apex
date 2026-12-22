@@ -1,0 +1,14 @@
+name: BedWarsLobbyMenu
+version: 2.2.0
+main: local.bwmenu.BedWarsLobbyMenu
+depend: [BedWars1058, Citizens, DecentHolograms]
+commands:
+  bwmenu:
+    description: Найти арену BedWars
+  bwmenunpc:
+    description: Привязать NPC к меню BedWars
+permissions:
+  bw.rejoin:
+    default: true
+  bwmenu.admin:
+    default: op

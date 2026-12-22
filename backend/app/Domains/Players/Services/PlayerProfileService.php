@@ -5,6 +5,7 @@ namespace App\Domains\Players\Services;
 use App\Domains\Friends\Models\Friendship;
 use App\Domains\Players\Models\PlayerAspectBedwars;
 use App\Domains\Players\Models\PlayerAspectPvp;
+use App\Domains\Players\Services\RatingService;
 use App\Domains\Players\Models\ProfileRecommendation;
 use App\Domains\Users\Models\User;
 use App\Support\Concerns\StoresUserFiles;
@@ -31,7 +32,6 @@ class PlayerProfileService
         $player->load([
             'aspectPvp',
             'aspectBedwars',
-            'tierTests' => fn ($q) => $q->latest()->limit(10),
             'clanMember.clan',
             'achievements',
             'friendsList',
@@ -39,12 +39,23 @@ class PlayerProfileService
             'bridgeRank',
         ]);
 
+        $friendship = $this->friendshipPayload($player, $me);
+        if ($me?->id !== $player->id) {
+            abort_if(
+                $player->profile_visibility === 'private'
+                || ($player->profile_visibility === 'friends' && ($friendship['status'] ?? null) !== 'accepted'),
+                403,
+                'Этот профиль закрыт',
+            );
+        }
+
         [$position, $total] = $this->rankOf($player);
 
         return [
             'user' => (new PlayerProfileResource($player))->resolve(),
 
-            // Режим профиля: от него зависит порядок блоков на странице
+            // Режим профиля выбирает сам игрок: от него зависит порядок блоков
+            // и звание бриджера вместо тира
             'profile_mode' => $player->profile_mode ?? 'pvp',
 
             // Звание бриджера: в бридж-профиле это главный ранг
@@ -56,11 +67,13 @@ class PlayerProfileService
                     'color' => $player->bridgeRank->color,
                 ]
                 : null,
-            'friendship' => $this->friendshipPayload($player, $me),
+            'friendship' => $friendship,
             'rank' => [
                 'position' => $position,
                 'total' => $total,
             ],
+            // Из чего сложились очки рейтинга — для блока в профиле
+            'rating' => $player->isUnranked() ? null : app(RatingService::class)->breakdown($player),
             'bridge' => $this->bridgePayload($player),
             'recommendations' => $this->recommendations($player),
             'my_recommendation' => $me
@@ -75,33 +88,28 @@ class PlayerProfileService
     }
 
     /**
-     * Место в рейтинге по tier_score.
-     *
-     * Места нет в двух случаях: счёт нулевой и игрок состоит в персонале.
-     * Персонал не попадает в сам рейтинг, поэтому и место в профиле ему
-     * показывать нечего — иначе значок места был бы, а в списке его нет.
+     * Место по очкам среди пользователей, допущенных к рейтингу.
      *
      * @return array{0: ?int, 1: int}
      */
     public function rankOf(User $player): array
     {
-        if ((int) $player->tier_score <= 0 || $player->isStaff()) {
+        if ((int) $player->rating_points <= 0 || $player->isUnranked()) {
             return [null, 0];
         }
 
         return [
-            /*
-             * Считаем только тех, кто есть в рейтинге: без персонала.
-             * Иначе место смещалось бы на число персонала с большим счётом.
-             */
+            // При равных очках выше игрок с большим id, как в общем списке.
             User::query()
-                ->excludeStaff()
-                ->where('tier_score', '>', $player->tier_score)
+                ->inRanking()
+                ->where(fn ($q) => $q
+                    ->where('rating_points', '>', $player->rating_points)
+                    ->orWhere(fn ($q) => $q->where('rating_points', $player->rating_points)->where('id', '>', $player->id)))
                 ->count() + 1,
 
             User::query()
-                ->excludeStaff()
-                ->where('tier_score', '>', 0)
+                ->inRanking()
+                ->where('rating_points', '>', 0)
                 ->count(),
         ];
     }
@@ -158,7 +166,7 @@ class PlayerProfileService
     {
         return ProfileRecommendation::where('target_id', $player->id)
             ->where('is_hidden', false)
-            ->with('author:id,username,avatar,tier,is_verified,accent_color,banner_color')
+            ->with('author:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,is_verified,accent_color,banner_color')
             ->latest()
             ->limit(20)
             ->get();
@@ -173,7 +181,7 @@ class PlayerProfileService
     {
         if (isset($files['avatar'])) {
             $this->deleteStoredFile($user->avatar);
-            $data['avatar'] = $files['avatar']->store("users/{$user->id}", 'public');
+            $data['avatar'] = $this->storeAvatar($user, $files['avatar']);
         }
 
         if (isset($files['cover'])) {
@@ -188,6 +196,58 @@ class PlayerProfileService
         AchievementService::check($user);
 
         return $user->fresh();
+    }
+
+    /** Сторона аватара после сжатия: шапка рисует его не крупнее ~130px. */
+    private const AVATAR_SIDE = 512;
+
+    /**
+     * Аватар до 10 МБ: статичную картинку уменьшаем до 512px и сохраняем
+     * в WebP — профиль не тянет мегабайты. GIF не трогаем (анимация), без
+     * GD на сервере кладём файл как есть.
+     */
+    private function storeAvatar(User $user, \Illuminate\Http\UploadedFile $file): string
+    {
+        $dir = "users/{$user->id}";
+        $mime = $file->getMimeType();
+
+        if ($mime === 'image/gif' || ! function_exists('imagewebp')) {
+            return $file->store($dir, 'public');
+        }
+
+        $source = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($file->getRealPath()),
+            'image/png' => @imagecreatefrompng($file->getRealPath()),
+            'image/webp' => @imagecreatefromwebp($file->getRealPath()),
+            default => false,
+        };
+
+        if (! $source) {
+            return $file->store($dir, 'public');
+        }
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $scale = min(1, self::AVATAR_SIDE / max($width, $height));
+        $w = max(1, (int) round($width * $scale));
+        $h = max(1, (int) round($height * $scale));
+
+        $target = imagecreatetruecolor($w, $h);
+        imagealphablending($target, false);
+        imagesavealpha($target, true);
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $w, $h, $width, $height);
+
+        ob_start();
+        imagewebp($target, null, 86);
+        $binary = ob_get_clean();
+
+        imagedestroy($source);
+        imagedestroy($target);
+
+        $path = $dir . '/' . \Illuminate\Support\Str::random(40) . '.webp';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($path, $binary);
+
+        return $path;
     }
 
     /**

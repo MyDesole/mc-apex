@@ -2,6 +2,7 @@
 
 namespace App\Domains\Wallet\Services;
 
+use App\Support\GameDay;
 use App\Domains\Wallet\Models\CoinTransaction;
 use App\Domains\Users\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -60,6 +61,18 @@ class CoinService
 
         if ($idempotencyKey && CoinTransaction::where('idempotency_key', $idempotencyKey)->exists()) {
             return 0;
+        }
+
+        // Событие «xN ApexCoin» с «Пульта»: умножаем только заработок
+        // (тесты, ачивки, бонус, рефералы), а не покупки и подарки
+        if ($amount > 0 && in_array($source, \App\Domains\Control\Services\ControlService::BOOSTED_SOURCES, true)) {
+            $multiplier = \App\Domains\Control\Services\ControlService::multiplier();
+
+            if ($multiplier > 1) {
+                $amount *= $multiplier;
+                $options['meta'] = [...($options['meta'] ?? []), 'multiplier' => $multiplier];
+                $description = trim(($description ?? '').' · событие x'.$multiplier);
+            }
         }
 
         return DB::transaction(function () use ($user, $amount, $source, $description, $idempotencyKey, $options) {
@@ -123,6 +136,71 @@ class CoinService
     }
 
     /**
+     * Штраф: списание не больше остатка и без записи в «потрачено».
+     *
+     * Это не покупка, поэтому apex_coins_spent не растёт — иначе штраф
+     * попал бы в «заработано» (оно считается как баланс + потрачено).
+     *
+     * @return int сколько реально списали
+     */
+    public static function penalty(
+        User $user,
+        int $amount,
+        string $source,
+        ?string $description = null,
+        array $options = []
+    ): int {
+        $amount = abs($amount);
+
+        if ($amount === 0) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($user, $amount, $source, $description, $options) {
+            $query = User::whereKey($user->id);
+
+            if (self::supportsRowLock()) {
+                $query->lockForUpdate();
+            }
+
+            /** @var User $locked */
+            $locked = $query->firstOrFail();
+
+            $balance = (int) $locked->apex_coins;
+            $paid = min($amount, max(0, $balance));
+
+            if ($paid === 0) {
+                $user->setAttribute('apex_coins', $balance);
+
+                return 0;
+            }
+
+            $balance -= $paid;
+
+            $locked->apex_coins = $balance;
+            $locked->save();
+
+            CoinTransaction::create([
+                'user_id' => $locked->id,
+                'amount' => -$paid,
+                'balance_after' => $balance,
+                'source' => $source,
+                'description' => $description,
+                'reference_type' => self::morphType($options['reference_type'] ?? null),
+                'reference_id' => $options['reference_id'] ?? null,
+                'idempotency_key' => $options['idempotency_key'] ?? null,
+                'actor_id' => $options['actor_id'] ?? null,
+                'meta' => $options['meta'] ?? null,
+            ]);
+
+            $user->setAttribute('apex_coins', $balance);
+            $user->syncOriginalAttributes(['apex_coins']);
+
+            return $paid;
+        });
+    }
+
+    /**
      * Списание с проверкой достаточности средств (без исключения).
      */
     public static function canAfford(User $user, int $amount): bool
@@ -148,6 +226,9 @@ class CoinService
      */
     public static function gift(User $from, User $to, int $amount): array
     {
+        // Стартовые монеты путеводителя неделю нельзя перегнать на другой аккаунт
+        \App\Domains\Players\Services\GuideService::assertCanTrade($from, 'Дарить монеты');
+
         // Правила подарков берём через ShopSettingService, чтобы значения,
         // изменённые в админке, действительно применялись.
         $gift = [
@@ -211,7 +292,7 @@ class CoinService
     {
         return (int) CoinTransaction::where('user_id', $user->id)
             ->where('source', CoinTransaction::SOURCE_GIFT_OUT)
-            ->whereDate('created_at', today())
+            ->where('created_at', '>=', GameDay::start())
             ->sum(DB::raw('abs(amount)'));
     }
 
@@ -225,7 +306,7 @@ class CoinService
 
         return ! CoinTransaction::where('user_id', $user->id)
             ->where('source', CoinTransaction::SOURCE_DAILY_BONUS)
-            ->whereDate('created_at', today())
+            ->where('created_at', '>=', GameDay::start())
             ->exists();
     }
 
@@ -245,7 +326,7 @@ class CoinService
             $amount,
             CoinTransaction::SOURCE_DAILY_BONUS,
             'Ежедневный бонус за вход',
-            'daily_bonus:' . $user->id . ':' . today()->toDateString()
+            'daily_bonus:' . $user->id . ':' . GameDay::date()
         );
     }
 

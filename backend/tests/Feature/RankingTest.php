@@ -27,6 +27,17 @@ class RankingTest extends TestCase
         return $user;
     }
 
+    public function test_ranking_includes_equipped_name_and_avatar_cosmetics(): void
+    {
+        $user = $this->player(['block_placing' => 20, 'rotka' => 20, 'movement' => 20, 'aim' => 20, 'game_sense' => 20]);
+        $user->forceFill(['name_effect' => 'gold', 'name_icon' => 'crown', 'avatar_frame' => 'noctis'])->save();
+        $this->getJson('/api/ranking?mode=pvp')->assertOk()
+            ->assertJsonPath('data.0.id', $user->id)
+            ->assertJsonPath('data.0.name_effect', 'gold')
+            ->assertJsonPath('data.0.name_icon', 'crown')
+            ->assertJsonPath('data.0.avatar_frame', 'noctis');
+    }
+
     public function test_ranking_sorts_by_score_and_paginates_by_cursor(): void
     {
         // 7 игроков с разными очками
@@ -45,6 +56,12 @@ class RankingTest extends TestCase
         $first = $this->getJson('/api/ranking?limit=5')->assertOk();
 
         $this->assertCount(5, $first->json('data'));
+        foreach ($first->json('data') as $row) {
+            $rating = $row['rating_breakdown'];
+            $this->assertSame($row['rating_score'], $rating['total']);
+            $this->assertSame($rating['total'], $rating['tiers_points'] + $rating['match_points'] + $rating['tournament_points'] + $rating['war_points'] + $rating['war_win_points']);
+        }
+
         $this->assertTrue($first->json('has_more'));
 
         // По убыванию очков
@@ -87,10 +104,6 @@ class RankingTest extends TestCase
             "/api/ranking?limit=5&cursor_score={$cursor['score']}&cursor_id={$cursor['id']}&offset={$cursor['offset']}"
         )->assertOk();
 
-        fwrite(STDERR, "first: " . json_encode(collect($first->json('data'))->map(fn($p) => [$p['position'], $p['id'], $p['rating_score']])->all()) . "\n");
-        fwrite(STDERR, "cursor: " . json_encode($cursor) . "\n");
-        fwrite(STDERR, "second: " . json_encode(collect($second->json('data'))->map(fn($p) => [$p['position'], $p['id'], $p['rating_score']])->all()) . "\n");
-
         $this->assertSame([6], collect($second->json('data'))->pluck('position')->all());
     }
 
@@ -108,11 +121,9 @@ class RankingTest extends TestCase
         $this->assertSame($bwKing->id, $bw->json('data.0.id'));
         $this->assertSame(100, $bw->json('data.0.rating_score'));
 
-        // В общем режиме баллы обоих режимов складываются.
-        // Раньше считалось среднее, но при делении на 2 слабые игроки
-        // обнулялись и выпадали из рейтинга.
+        // Общий режим — очки рейтинга: среднее трёх тиров, округлённое вверх
         $overall = $this->getJson('/api/ranking?mode=overall')->assertOk();
-        $this->assertSame(100, $overall->json('data.0.rating_score'));
+        $this->assertSame(34, $overall->json('data.0.rating_score'));
     }
 
     /**
@@ -133,7 +144,7 @@ class RankingTest extends TestCase
         $this->assertTrue($ids->contains($strong->id));
 
         $this->assertSame($strong->id, $overall->json('data.0.id'));
-        $this->assertSame(100, $overall->json('data.0.rating_score'));
+        $this->assertSame(34, $overall->json('data.0.rating_score'));
     }
 
     public function test_staff_is_excluded_from_ranking(): void

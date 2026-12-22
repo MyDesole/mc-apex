@@ -6,15 +6,26 @@
  * Сначала отправляем пачкой, а при отказе сервера разбираем её
  * по одному файлу, чтобы сохранить валидные вложения.
  */
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { chatApi } from '@/services/chat/chat.js'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   max: { type: Number, default: 10 },
+  // Кнопка выбора живёт у родителя (в поле ввода), здесь — только файлы
+  inline: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])
+let disposed = false
+onUnmounted(() => { disposed = true })
+
+const fileInput = ref(null)
+
+/** Открыть выбор файлов — для кнопки-скрепки родителя. */
+function open() {
+  if (!uploading.value && files.value.length < props.max) fileInput.value?.click()
+}
 
 const MAX_KILOBYTES = 12288 // 12 МБ
 
@@ -45,7 +56,22 @@ async function onPick(event) {
   const picked = Array.from(event.target.files || [])
   resetInput(event)
 
-  if (!picked.length) return
+  await addFiles(picked)
+}
+
+/**
+ * Приложить файлы: из выбора, из буфера обмена (Ctrl+V) или перетаскиванием.
+ *
+ * @param {File[]} picked
+ */
+async function addFiles(picked) {
+  if (!picked?.length) return
+
+  // Пока идёт загрузка, вторая пачка перепутала бы порядок и прогресс
+  if (uploading.value) {
+    error.value = 'Подожди, пока загрузятся предыдущие файлы.'
+    return
+  }
 
   error.value = ''
 
@@ -96,7 +122,7 @@ async function onPick(event) {
   try {
     const added = await uploadBatch(accepted)
 
-    emit('update:modelValue', [...files.value, ...added])
+    if (!disposed) emit('update:modelValue', [...files.value, ...added])
   } catch (e) {
     error.value = describeError(e)
   } finally {
@@ -190,10 +216,29 @@ function openPreview(file) {
 function closePreview() {
   previewOpen.value = null
 }
+
+defineExpose({ open, addFiles, uploading, progress })
 </script>
 
 <template>
-  <div class="attach-bar">
+  <div class="attach-bar" :class="{ 'attach-bar--inline': inline }">
+    <!-- Скрытый выбор файлов для кнопки родителя -->
+    <input
+        v-if="inline"
+        ref="fileInput"
+        class="attach-hidden-input"
+        type="file"
+        multiple
+        :disabled="isBusy || files.length >= max"
+        @change="onPick"
+    >
+
+    <!-- Идёт загрузка (в режиме inline другой индикации нет) -->
+    <div v-if="inline && isBusy" class="attach-uploading">
+      <span class="attach-button__spinner" />
+      {{ progress.total > 1 ? `Загружаем ${progress.done}/${progress.total}…` : 'Загружаем файл…' }}
+    </div>
+
     <!-- Ошибка / предупреждение -->
     <Transition name="attach-fade">
       <div v-if="error" class="attach-error">
@@ -312,7 +357,7 @@ function closePreview() {
     </TransitionGroup>
 
     <!-- Нижняя панель -->
-    <div class="attach-footer">
+    <div v-if="!inline" class="attach-footer">
       <label
           class="attach-button"
           :class="{
@@ -373,7 +418,8 @@ function closePreview() {
     </div>
   </div>
 
-  <!-- Полноэкранный просмотр -->
+  <!-- Полноэкранный просмотр: в body, чтобы быть поверх шапки сайта -->
+  <Teleport to="body">
   <Transition name="attach-preview">
     <div
         v-if="previewOpen"
@@ -416,6 +462,7 @@ function closePreview() {
       </div>
     </div>
   </Transition>
+  </Teleport>
 </template>
 
 <style scoped>

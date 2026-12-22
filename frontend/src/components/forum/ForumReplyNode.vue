@@ -2,9 +2,15 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { userLink } from '@/utils/links.js'
+import UserName from '@/components/players/UserName.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
+import { openReport } from '@/composables/core/useReport.js'
+import ImageLightbox from '@/components/core/ImageLightbox.vue'
+import LinkifiedText from '@/components/core/LinkifiedText.vue'
 
 const props = defineProps({
+  topicAuthorId: {type:Number,default:null},
+  editingId: {type:Number,default:null},
   reply: {
     type: Object,
     required: true,
@@ -12,7 +18,7 @@ const props = defineProps({
 
   maxIndent: {
     type: Number,
-    default: 5,
+    default: 3,
   },
 
   canReply: {
@@ -130,6 +136,7 @@ const isAuthorMedia = computed(() => {
 })
 
 const authorRole = computed(() => {
+  if (author.value.role === 'curator') return 'CURATOR'
   if (author.value.role === 'admin') return 'ADMIN'
   if (author.value.role === 'moderator') return 'MOD'
   if (author.value.role === 'tester') return 'TESTER'
@@ -144,6 +151,19 @@ const body = computed(() => {
 const attachments = computed(() => {
   return props.reply.attachments ?? []
 })
+
+/** Просмотр картинок ответа: { images, start } или null. */
+const lightbox = ref(null)
+
+function openImage(attachment) {
+  const images = attachments.value
+      .filter((a) => isImage(a))
+      .map((a) => ({ url: attachmentUrl(a), name: attachmentName(a) }))
+
+  const start = images.findIndex((image) => image.url === attachmentUrl(attachment))
+
+  lightbox.value = { images, start: Math.max(0, start) }
+}
 
 function formatDate(value) {
   if (!value) return ''
@@ -227,376 +247,37 @@ function onDelete() {
 </script>
 
 <template>
-  <article
-      class="forum-reply"
-      :class="{
-      'forum-reply--deep': isDeep,
-      'forum-reply--deleted': isDeleted,
-      'forum-reply--liked': isLiked,
-    }"
-      :style="{ '--reply-depth': indent }"
-  >
-    <!-- THREAD -->
-    <div
-        v-if="depth > 0"
-        class="forum-reply__thread"
-        aria-hidden="true"
-    >
-      <button
-          v-if="hasChildren"
-          type="button"
-          class="forum-reply__thread-node"
-          :class="{
-          'forum-reply__thread-node--open': !collapsed,
-        }"
-          :aria-label="collapsed ? 'Развернуть ответы' : 'Свернуть ответы'"
-          @click="toggleCollapsed"
-      >
-        <AppIcon
-            :icon="collapsed ? 'send' : 'close'"
-            :size="10"
-        />
-      </button>
+ <article :id="'reply-'+reply.id" class="forum-reply" :class="{'forum-reply--deep':isDeep,'forum-reply--deleted':isDeleted}">
+  <div class="forum-reply__content">
+   <header class="forum-reply__header">
+    <RouterLink v-if="authorLink" :to="authorLink" class="forum-reply__avatar" tabindex="-1" aria-hidden="true"><img v-if="avatar" :src="avatar" alt="" loading="lazy"/><span v-else>{{authorName.charAt(0).toUpperCase()}}</span></RouterLink>
+    <span v-else class="forum-reply__avatar">{{authorName.charAt(0).toUpperCase()}}</span>
+    <div class="forum-reply__identity"><div class="forum-reply__author-row"><RouterLink v-if="authorLink" :to="authorLink"><UserName :user="author" compact/></RouterLink><b v-else>{{authorName}}</b><span v-if="topicAuthorId&&Number(author.id)===Number(topicAuthorId)" class="forum-reply__op">Автор темы</span><span v-if="authorRole" class="forum-reply__role">{{authorRole}}</span></div><time :datetime="reply.created_at||reply.createdAt">{{formatDate(reply.created_at||reply.createdAt)}}</time></div>
+    <div class="forum-reply__header-actions"><button v-if="hasChildren&&!collapsed" type="button" class="forum-reply__collapse" aria-label="Свернуть ветку" @click="toggleCollapsed">Свернуть</button><a :href="'#reply-'+reply.id" class="forum-reply__permalink" :aria-label="'Ссылка на ответ '+reply.id">#{{reply.id}}</a></div>
+   </header>
+   <slot v-if="editingId===reply.id" name="editor" :reply="reply"/>
+   <div v-else class="forum-reply__body">
+    <p v-if="isDeleted" class="forum-reply__deleted">Сообщение удалено</p>
+    <div v-else class="forum-reply__text"><LinkifiedText :text="body"/></div>
+    <div v-if="!isDeleted&&attachments.length" class="forum-reply__attachments">
+     <template v-for="(attachment,index) in attachments" :key="attachment.id??index">
+      <button v-if="isImage(attachment)" type="button" class="forum-reply__attachment-image" :aria-label="'Открыть '+attachmentName(attachment)" @click="openImage(attachment)"><img :src="attachmentUrl(attachment)" :alt="attachmentName(attachment)" loading="lazy"/></button>
+      <a v-else :href="attachmentUrl(attachment)" target="_blank" rel="noopener noreferrer" class="forum-reply__attachment-file"><AppIcon icon="doc" :size="20"/><span><b>{{attachmentName(attachment)}}</b><small>{{attachment.size_human||attachment.size||'Файл'}}</small></span></a>
+     </template>
     </div>
-
-    <!-- MAIN -->
-    <div class="forum-reply__content">
-      <!-- HEADER -->
-      <header class="forum-reply__header">
-        <div class="forum-reply__identity">
-          <RouterLink
-              v-if="authorLink"
-              :to="authorLink"
-              class="forum-reply__avatar"
-              :class="{
-              'forum-reply__avatar--image': avatar,
-            }"
-          >
-            <img
-                v-if="avatar"
-                :src="avatar"
-                :alt="authorName"
-                loading="lazy"
-            />
-
-            <span v-else>
-              {{ authorName.charAt(0).toUpperCase() }}
-            </span>
-          </RouterLink>
-
-          <div
-              v-else
-              class="forum-reply__avatar"
-              :class="{
-              'forum-reply__avatar--image': avatar,
-            }"
-          >
-            <img
-                v-if="avatar"
-                :src="avatar"
-                :alt="authorName"
-                loading="lazy"
-            />
-
-            <span v-else>
-              {{ authorName.charAt(0).toUpperCase() }}
-            </span>
-          </div>
-
-          <div class="forum-reply__meta">
-            <div class="forum-reply__author-row">
-              <RouterLink
-                  v-if="userId"
-                  :to="authorLink"
-                  class="forum-reply__author"
-              >
-                {{ authorName }}
-              </RouterLink>
-
-              <span
-                  v-else
-                  class="forum-reply__author"
-              >
-                {{ authorName }}
-              </span>
-
-              <span
-                  v-if="isVerified"
-                  class="forum-reply__verified"
-                  title="Подтверждённый аккаунт"
-              >
-                <AppIcon
-                    icon="check"
-                    :size="10"
-                />
-              </span>
-
-              <span
-                  v-if="isAuthorMedia"
-                  class="forum-reply__media"
-              >
-                MEDIA
-              </span>
-
-              <span
-                  v-if="authorRole"
-                  class="forum-reply__role"
-              >
-                {{ authorRole }}
-              </span>
-            </div>
-
-            <div class="forum-reply__submeta">
-              <time
-                  :datetime="reply.created_at || reply.createdAt"
-              >
-                {{ formatDate(reply.created_at || reply.createdAt) }}
-              </time>
-
-              <span
-                  v-if="depth > 0"
-                  class="forum-reply__depth"
-              >
-                #{{ depth }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="forum-reply__header-actions">
-          <button
-              v-if="hasChildren"
-              type="button"
-              class="forum-reply__collapse"
-              :class="{
-              'forum-reply__collapse--active': collapsed,
-            }"
-              @click="toggleCollapsed"
-          >
-            <AppIcon
-                :icon="collapsed ? 'send' : 'close'"
-                :size="12"
-            />
-
-            <span v-if="collapsed">
-              {{ hiddenCount }} {{ hiddenCount === 1 ? 'ответ' : 'ответов' }}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      <!-- BODY -->
-      <div class="forum-reply__body">
-        <div
-            v-if="isDeleted"
-            class="forum-reply__deleted"
-        >
-          <span class="forum-reply__deleted-icon">
-            <AppIcon
-                icon="trash"
-                :size="14"
-            />
-          </span>
-
-          <div>
-            <strong>Сообщение удалено</strong>
-            <span>Содержимое этого ответа больше недоступно.</span>
-          </div>
-        </div>
-
-        <div
-            v-else
-            class="forum-reply__text"
-        >
-          {{ body }}
-        </div>
-
-        <!-- ATTACHMENTS -->
-        <div
-            v-if="!isDeleted && attachments.length"
-            class="forum-reply__attachments"
-        >
-          <a
-              v-for="(attachment, index) in attachments"
-              :key="attachment.id ?? attachment.uuid ?? index"
-              :href="attachmentUrl(attachment)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="forum-reply__attachment"
-              :class="{
-              'forum-reply__attachment--image': isImage(attachment),
-            }"
-          >
-            <template v-if="isImage(attachment)">
-              <img
-                  :src="attachmentUrl(attachment)"
-                  :alt="attachmentName(attachment)"
-                  loading="lazy"
-              />
-
-              <span class="forum-reply__attachment-overlay">
-                <AppIcon
-                    icon="send"
-                    :size="15"
-                />
-              </span>
-            </template>
-
-            <template v-else>
-              <span class="forum-reply__file-icon">
-                <AppIcon
-                    icon="doc"
-                    :size="15"
-                />
-              </span>
-
-              <span class="forum-reply__file-info">
-                <strong>{{ attachmentName(attachment) }}</strong>
-
-                <small>
-                  {{ attachment.size_human || attachment.type || 'Файл' }}
-                </small>
-              </span>
-
-              <AppIcon
-                  icon="send"
-                  :size="13"
-              />
-            </template>
-          </a>
-        </div>
-      </div>
-
-      <!-- ACTIONS -->
-      <footer
-          v-if="!isDeleted"
-          class="forum-reply__footer"
-      >
-        <div class="forum-reply__actions">
-          <button
-              type="button"
-              class="forum-reply__action"
-              :class="{
-              'forum-reply__action--liked': isLiked,
-            }"
-              @click="onLike"
-          >
-            <AppIcon
-                icon="heart"
-                :size="13"
-            />
-
-            <span v-if="likeCount">
-              {{ likeCount }}
-            </span>
-          </button>
-
-          <button
-              v-if="canReply"
-              type="button"
-              class="forum-reply__action"
-              @click="onReply"
-          >
-            <AppIcon
-                icon="send"
-                :size="13"
-            />
-
-            <span>Ответить</span>
-          </button>
-
-          <button
-              v-if="reply.can_edit || reply.is_owner"
-              type="button"
-              class="forum-reply__action"
-              @click="onEdit"
-          >
-            <AppIcon
-                icon="palette"
-                :size="13"
-            />
-
-            <span>Изменить</span>
-          </button>
-
-          <button
-              v-if="reply.can_delete || reply.is_owner"
-              type="button"
-              class="forum-reply__action forum-reply__action--danger"
-              @click="onDelete"
-          >
-            <AppIcon
-                icon="trash"
-                :size="13"
-            />
-
-            <span>Удалить</span>
-          </button>
-        </div>
-
-        <div
-            v-if="hasChildren && !collapsed"
-            class="forum-reply__children-label"
-        >
-          <span class="forum-reply__children-dot" />
-          {{ children.length }}
-          {{ children.length === 1 ? 'ответ' : 'ответов' }}
-        </div>
-      </footer>
-
-      <!-- CHILDREN -->
-      <Transition name="reply-children">
-        <div
-            v-if="hasChildren && !collapsed"
-            class="forum-reply__children"
-        >
-          <ForumReplyNode
-              v-for="child in children"
-              :key="child.id"
-              :reply="child"
-              :max-indent="maxIndent"
-              :can-reply="canReply"
-              @reply="$emit('reply', $event)"
-              @like="$emit('like', $event)"
-              @edit="$emit('edit', $event)"
-              @delete="$emit('delete', $event)"
-          />
-        </div>
-      </Transition>
-
-      <!-- COLLAPSED -->
-      <button
-          v-if="hasChildren && collapsed"
-          type="button"
-          class="forum-reply__collapsed"
-          @click="toggleCollapsed"
-      >
-        <span class="forum-reply__collapsed-line" />
-
-        <span class="forum-reply__collapsed-main">
-          <span class="forum-reply__collapsed-icon">
-            <AppIcon
-                icon="send"
-                :size="12"
-            />
-          </span>
-
-          <span>
-            Показать
-            <strong>{{ hiddenCount }}</strong>
-            {{ hiddenCount === 1 ? 'ответ' : 'ответов' }}
-          </span>
-        </span>
-
-        <AppIcon
-            icon="send"
-            :size="12"
-        />
-      </button>
-    </div>
-  </article>
+   </div>
+   <footer v-if="!isDeleted&&editingId!==reply.id" class="forum-reply__footer">
+    <button type="button" :class="{'is-liked':isLiked}" :aria-label="isLiked?'Убрать отметку нравится':'Нравится'" @click="onLike"><AppIcon icon="heart" :size="14"/><span v-if="likeCount">{{likeCount}}</span></button>
+    <button v-if="canReply" type="button" @click="onReply">Ответить</button>
+    <button v-if="reply.can_edit||reply.is_owner" type="button" @click="onEdit">Изменить</button>
+    <details v-if="(canReply&&!reply.is_owner)||reply.can_delete" class="forum-reply__more"><summary aria-label="Действия с ответом">•••</summary><div><button v-if="canReply&&!reply.is_owner" type="button" @click="openReport({type:'forum_reply',id:reply.id,name:'Ответ от '+authorName})">Пожаловаться</button><button v-if="reply.can_delete" type="button" @click="onDelete">Удалить</button></div></details>
+   </footer>
+   <div v-if="hasChildren&&!collapsed" class="forum-reply__children">
+    <ForumReplyNode v-for="child in children" :key="child.id" :reply="child" :max-indent="maxIndent" :topic-author-id="topicAuthorId" :editing-id="editingId" :can-reply="canReply" @reply="$emit('reply',$event)" @like="$emit('like',$event)" @edit="$emit('edit',$event)" @delete="$emit('delete',$event)"><template #editor="slotProps"><slot name="editor" v-bind="slotProps"/></template></ForumReplyNode>
+   </div>
+   <button v-if="hasChildren&&collapsed" type="button" class="forum-reply__collapsed" @click="toggleCollapsed">Показать ответы ({{hiddenCount}})</button>
+  </div>
+  <ImageLightbox v-if="lightbox" :images="lightbox.images" :start="lightbox.start" @close="lightbox=null"/>
+ </article>
 </template>
-
-<style scoped>
-@import "@/components/forum/ForumReplyNode.css";
-</style>
+<style scoped>@import './ForumReplyNode.css';</style>

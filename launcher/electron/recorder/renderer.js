@@ -1,0 +1,10 @@
+let stream,buffer,preview;
+async function stop(){buffer?.stop();stream?.getTracks().forEach(t=>t.stop());preview?.remove();stream=null;buffer=null;preview=null;}
+async function start(options){
+ let warning='';try{stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:options.audio})}catch(error){if(!options.audio)throw error;stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});warning='Звук Windows недоступен — записывается только видео.'}
+ const track=stream.getVideoTracks()[0];if(!track)throw Error('Minecraft не передаёт видеодорожку');await track.applyConstraints({width:{max:Math.round(options.height*16/9)},height:{max:options.height},frameRate:{max:30}});
+ preview=document.createElement('video');preview.muted=true;preview.autoplay=true;preview.style.cssText='width:2px;height:2px;position:absolute;left:0;top:0';document.body.appendChild(preview);preview.srcObject=stream;await preview.play();
+ await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(Error('Нет кадров от Minecraft. Разверните игру и используйте оконный режим.')),10000);preview.requestVideoFrameCallback(()=>{clearTimeout(timer);resolve()})});
+ buffer=new ReplayBuffer(stream,{seconds:options.seconds,onError:error=>window.capture.reply(0,null,error)});buffer.start();track.addEventListener('ended',()=>{buffer?.stop();window.capture.reply(0,null,'Окно Minecraft закрыто. Запись остановлена.')});const settings=track.getSettings();return{audio:stream.getAudioTracks().length>0,width:settings.width,height:settings.height,fps:settings.frameRate,warning};
+}
+window.apexCaptureCommand=async({id,action,options={}})=>{try{let result=true;if(action==='start')result=await start(options);else if(action==='save'){if(!buffer)throw Error('Буфер записи выключен');result=new Uint8Array(await(await buffer.save()).arrayBuffer())}else if(action==='stop'){await stop();result=false}window.capture.reply(id,result)}catch(error){if(action==='start')await stop();window.capture.reply(id,null,error.message)}};

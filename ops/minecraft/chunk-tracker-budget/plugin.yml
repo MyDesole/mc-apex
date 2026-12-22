@@ -1,0 +1,11 @@
+name: ApexBwChunkBudget
+version: 1.0.0
+main: ru.mcapex.chunkbudget.ChunkBudget
+depend: [BedWars1058]
+commands:
+  bwchunks:
+    description: BedWars chunk preparation status
+    permission: apex.bwchunks.admin
+permissions:
+  apex.bwchunks.admin:
+    default: op

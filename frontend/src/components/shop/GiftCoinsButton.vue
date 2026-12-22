@@ -149,6 +149,8 @@ async function send() {
        КНОПКА
   ====================================================== -->
 
+  <!-- Свою кнопку можно подставить слотом (например, иконкой в карточке друга) -->
+  <slot name="trigger" :open="openModal">
   <button
       class="gift-btn"
       type="button"
@@ -174,6 +176,7 @@ async function send() {
       />
     </span>
   </button>
+  </slot>
 
   <!-- =====================================================
        MODAL
@@ -195,9 +198,6 @@ async function send() {
           <div class="modal__header">
 
             <div class="modal__title-wrap">
-              <div class="modal__eyebrow">
-                APEX / GIFT
-              </div>
 
               <h3>
                 Подарок игроку

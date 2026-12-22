@@ -171,7 +171,7 @@ class ClanTest extends TestCase
 
     public function test_authenticated_user_can_create_clan_and_becomes_leader(): void
     {
-        $leader = $this->user();
+        $leader = $this->user(['apex_coins'=>30000]);
 
         $response = $this->actingAs($leader)->postJson('/api/clans', [
             'name' => 'Night Owls',
@@ -205,7 +205,7 @@ class ClanTest extends TestCase
 
     public function test_clan_store_respects_is_open_and_banner_color(): void
     {
-        $leader = $this->user();
+        $leader = $this->user(['apex_coins'=>30000]);
 
         $this->actingAs($leader)->postJson('/api/clans', [
             'name' => 'Closed Circle',
@@ -791,7 +791,8 @@ class ClanTest extends TestCase
         $leader = $this->user();
         $clan = $this->clan($leader, ['power' => 100]);
 
-        $this->member($clan, $this->user(), 'member');
+        $this->member($clan, $this->user(['rating_points' => 200]), 'member');
+        $this->assertSame(100, $clan->fresh()->power);
 
         $this->actingAs($leader)
             ->postJson("/api/clans/{$clan->id}/leave")

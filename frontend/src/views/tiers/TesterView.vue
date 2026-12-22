@@ -1,8 +1,11 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { canAccessStaff } from '@/utils/routeAccess.js'
 import { useAuthStore } from '@/stores/core/auth.js'
 import { testerApi } from '@/services/tiers/tester.js'
+import { tierChatApi } from '@/services/tiers/tierChat.js'
+import TierTestChat from '@/components/tiers/TierTestChat.vue'
 import TesterTierTestModal from '@/components/tiers/tester/TesterTierTestModal.vue'
 import AppIcon from '@/components/core/AppIcon.vue'
 import TabTransition from '@/components/core/TabTransition.vue'
@@ -10,7 +13,7 @@ import TabTransition from '@/components/core/TabTransition.vue'
 const auth = useAuthStore()
 
 const role = computed(() => auth.user?.role)
-const isTester = computed(() => ['tester', 'admin'].includes(role.value))
+const isTester = computed(() => canAccessStaff(auth.user, ['tester', 'admin'], false, ['tier-conduct']))
 
 const tests = ref([])
 const stats = ref(null)
@@ -128,6 +131,35 @@ function priorityLabel(test) {
   return 'Приоритетная заявка'
 }
 
+// Чаты с тестируемыми: сколько непрочитанного по каждой заявке
+const chatUnread = ref({})
+const chatTest = ref(null)
+let chatTimer = null
+
+async function pollChats() {
+  if (document.hidden) return
+
+  try {
+    const { chats } = await tierChatApi.active()
+    const next = {}
+
+    for (const c of chats ?? []) {
+      if (c.role === 'tester') next[c.tier_test_id] = c.unread
+    }
+
+    chatUnread.value = next
+  } catch {
+    // Следующий опрос поправит
+  }
+}
+
+function closeChat() {
+  chatTest.value = null
+  pollChats()
+}
+
+onBeforeUnmount(() => clearInterval(chatTimer))
+
 onMounted(() => {
   if (!isTester.value) {
     loading.value = false
@@ -135,11 +167,12 @@ onMounted(() => {
   }
 
   load()
+  pollChats()
+  chatTimer = setInterval(pollChats, 15000)
 })
 </script>
 
 <template>
-  <!-- ACCESS DENIED -->
   <div v-if="!isTester" class="denied">
     <div class="denied__glow"></div>
 
@@ -147,7 +180,6 @@ onMounted(() => {
       <AppIcon icon="shield" :size="38" />
     </div>
 
-    <span class="eyebrow">APEX / ACCESS CONTROL</span>
 
     <h1 class="denied__code">403</h1>
 
@@ -163,16 +195,12 @@ onMounted(() => {
     </RouterLink>
   </div>
 
-  <!-- TESTER PAGE -->
   <main v-else class="tester-page">
 
     <!-- ================= HEADER ================= -->
 
     <header class="tester-head">
       <div class="tester-head__content">
-        <span class="eyebrow">
-          APEX / TESTER CONTROL
-        </span>
 
         <div class="tester-head__title-row">
           <div>
@@ -184,6 +212,10 @@ onMounted(() => {
               Проводите тир-тесты и помогайте игрокам расти.
             </p>
           </div>
+
+          <RouterLink to="/tester-dashboard" class="tester-head__cabinet">
+            Кабинет · календарь и заработок
+          </RouterLink>
 
           <div
               class="role-badge"
@@ -224,7 +256,7 @@ onMounted(() => {
             </div>
 
             <span class="stat-card__eyebrow">
-              QUEUE
+              В очереди
             </span>
           </div>
 
@@ -244,7 +276,7 @@ onMounted(() => {
             </div>
 
             <span class="stat-card__eyebrow">
-              ACTIVE
+              Активен
             </span>
           </div>
 
@@ -264,7 +296,7 @@ onMounted(() => {
             </div>
 
             <span class="stat-card__eyebrow">
-              TODAY
+              Сегодня
             </span>
           </div>
 
@@ -284,7 +316,7 @@ onMounted(() => {
             </div>
 
             <span class="stat-card__eyebrow">
-              TOTAL
+              Всего
             </span>
           </div>
 
@@ -305,9 +337,6 @@ onMounted(() => {
     <section class="toolbar">
 
       <div class="toolbar__left">
-        <span class="eyebrow eyebrow--small">
-          TEST QUEUE
-        </span>
 
         <h2 class="toolbar__title">
           {{ filteredTitle }}
@@ -389,7 +418,7 @@ onMounted(() => {
       </div>
 
       <span class="eyebrow eyebrow--small">
-        QUEUE EMPTY
+        Очередь пуста
       </span>
 
       <strong>Заявок нет</strong>
@@ -412,9 +441,6 @@ onMounted(() => {
 
         <span class="tests__head-line"></span>
 
-        <span class="tests__head-status">
-          LIVE QUEUE
-        </span>
       </div>
 
       <div class="tests__list">
@@ -493,7 +519,7 @@ onMounted(() => {
                 </span>
 
                 <span class="priority-badge__text">
-                  PRIORITY
+                  Приоритет
                 </span>
 
                 <span
@@ -532,7 +558,7 @@ onMounted(() => {
               </span>
 
               <span class="meta-item">
-                <span class="meta-item__label">SCORE</span>
+                <span class="meta-item__label">Очки</span>
                 {{ test.user?.tier_score ?? 0 }}%
               </span>
 
@@ -548,6 +574,7 @@ onMounted(() => {
                 </span>
               </template>
 
+              <template v-if="test.servers?.length"><span class="meta-separator">•</span><span class="meta-servers">{{ test.servers.join(' · ') }}</span></template>
               <template v-if="test.preferred_time">
                 <span class="meta-separator">•</span>
 
@@ -566,7 +593,7 @@ onMounted(() => {
               class="priority-info"
           >
             <span class="priority-info__label">
-              PRIORITY
+              Приоритет
             </span>
 
             <span class="priority-info__text">
@@ -604,6 +631,18 @@ onMounted(() => {
 
           </div>
 
+          <!-- Чат с тестируемым: только для заявок, которые я веду -->
+          <button
+              v-if="isMine(test)"
+              type="button"
+              class="btn-chat"
+              :class="{ 'btn-chat--unread': chatUnread[test.id] }"
+              @click="chatTest = test"
+          >
+            Чат
+            <span v-if="chatUnread[test.id]" class="btn-chat__badge">{{ chatUnread[test.id] }}</span>
+          </button>
+
           <!-- Action -->
           <button
               type="button"
@@ -627,6 +666,17 @@ onMounted(() => {
     </TabTransition>
 
 
+    <!-- ================= ЧАТ С ТЕСТИРУЕМЫМ ================= -->
+
+    <div v-if="chatTest" class="chat-modal" @click.self="closeChat">
+      <div class="chat-modal__box">
+        <button type="button" class="chat-modal__close" aria-label="Закрыть" @click="closeChat">
+          ×
+        </button>
+        <TierTestChat :test-id="chatTest.id" @unread-cleared="chatUnread[chatTest.id] = 0" />
+      </div>
+    </div>
+
     <!-- ================= MODAL ================= -->
 
     <TesterTierTestModal
@@ -641,4 +691,7 @@ onMounted(() => {
 
 <style scoped>
 @import "@/views/tiers/TesterView.css";
+@import "@/views/tiers/TesterChat.css";
 </style>
+
+<style scoped>.meta-servers{color:#c4afd9;overflow-wrap:anywhere;max-width:100%;font-size:12px}</style>

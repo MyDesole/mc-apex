@@ -1,11 +1,16 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { tierTestsApi } from '@/services/tiers/tierTests.js'
+import BridgeTechniqueForm from '@/components/bridge/BridgeTechniqueForm.vue'
+import BridgeRankingHint from '@/components/bridge/BridgeRankingHint.vue'
 import { useAuthStore } from '@/stores/core/auth.js'
-import { tierForScore } from '@/composables/tiers/tierTestState.js'
+import TierTestServerPicker from './TierTestServerPicker.vue'
+import TesterSlotPicker from './TesterSlotPicker.vue'
+import { ref, watch } from 'vue'
+import { tierTestsApi } from '@/services/tiers/tierTests.js'
+import { testerCabinetApi } from '@/services/testers/cabinet.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
+  initialMode: { type: String, default: 'pvp' },
 
   /*
    * Активная заявка игрока, если она есть. Пока заявка в очереди или в
@@ -14,81 +19,117 @@ const props = defineProps({
   activeTest: { type: Object, default: null },
 })
 
-const emit = defineEmits(['update:modelValue', 'created'])
+const emit = defineEmits(['update:modelValue', 'created', 'bridge-created'])
+const auth = useAuthStore()
+const bridgeOpen = ref(false)
 
 const loading = ref(false)
 const error = ref('')
 const success = ref(false)
 
+/* Свободные слоты тестеров: игрок может записаться на конкретное время */
+const slotTesters = ref([])
+const slotsLoading = ref(false)
+const slotId = ref(null)
+const chosenSlot = ref(null)
+const slotWarning = ref('')
+
+async function loadSlots() {
+  slotsLoading.value = true
+
+  try {
+    slotTesters.value = (await testerCabinetApi.openSlots(14)).testers ?? []
+  } catch {
+    // Календарь может быть пустым или недоступным — форма работает и без него
+    slotTesters.value = []
+  } finally {
+    slotsLoading.value = false
+  }
+}
+
+function pickSlot(slot) {
+  const oldLabel = chosenSlot.value ? slotLabel(chosenSlot.value) : ''
+  if (!slot || slotId.value === slot.id) {
+    slotId.value = null
+    chosenSlot.value = null
+    if (form.value.preferred_time === oldLabel) form.value.preferred_time = ''
+    return
+  }
+  slotId.value = slot.id
+  chosenSlot.value = slot
+  form.value.preferred_time = slotLabel(slot)
+}
+
+const slotLabel = (slot) => {
+  const date = new Date(slot.starts_at)
+
+  const day = date.toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit' })
+  const from = date.toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+  const to = new Date(slot.ends_at).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+
+  return `${day} ${from}–${to}`
+}
+
 const form = ref({
-  mode: 'pvp',
-  expected_tier: null,
+  mode: ['bedwars', 'bridge'].includes(props.initialMode) ? props.initialMode : 'pvp',
   contact_type: 'discord',
   contact_value: '',
   preferred_time: '',
   notes: '',
+  servers: [],
 })
 
 // сброс формы при каждом открытии
 watch(() => props.modelValue, (open) => {
   if (open) {
+    bridgeOpen.value = false
     success.value = false
     error.value = ''
+    slotWarning.value = ''
+    slotId.value = null
+    chosenSlot.value = null
+    loadSlots()
     form.value = {
-      mode: 'pvp',
-      expected_tier: null,
-      contact_type: 'discord',
+      mode: ['bedwars', 'bridge'].includes(props.initialMode) ? props.initialMode : 'pvp',
+          contact_type: 'discord',
       contact_value: '',
       preferred_time: '',
       notes: '',
+      servers: [],
     }
   }
-})
-
-/*
- * Предсказание результата по текущим аспектам игрока.
- *
- * Сумма аспектов выбранного режима — это и есть итоговый балл теста.
- * Пороги тира совпадают с серверным TierTestService::tierFor().
- */
-const auth = useAuthStore()
-
-const ASPECT_FIELDS = {
-  pvp: ['block_placing', 'rotka', 'movement', 'aim', 'game_sense'],
-  bedwars: ['pvp', 'game_sense', 'bed_play', 'teamplay', 'building'],
-}
-
-const predictedScore = computed(() => {
-  const aspects = auth.user?.aspects?.[form.value.mode]
-
-  if (!aspects) return null
-
-  const fields = ASPECT_FIELDS[form.value.mode]
-
-  const total = fields.reduce((sum, field) => sum + (Number(aspects[field]) || 0), 0)
-
-  return fields.every(field => aspects[field] !== null && aspects[field] !== undefined)
-      ? total
-      : null
-})
-
-const predictedTier = computed(() => tierForScore(predictedScore.value))
+}, { immediate: true })
 
 function close() {
+  bridgeOpen.value = false
   emit('update:modelValue', false)
 }
 
 async function submit() {
+  if (form.value.mode === 'bridge') {
+    bridgeOpen.value = true
+    return
+  }
   loading.value = true
   error.value = ''
 
   try {
     const data = await tierTestsApi.create(form.value)
+    const created = data?.tier_test ?? null
+
+    // Выбрано время — бронируем слот. Не вышло (уже заняли) — не теряем заявку
+    if (created && slotId.value) {
+      try {
+        await testerCabinetApi.book(created.id, slotId.value)
+      } catch (e) {
+        slotWarning.value = e.message || 'Выбранное время уже заняли — тестер свяжется и предложит другое.'
+      }
+    }
 
     success.value = true
 
     // Отдаём созданную заявку: родитель обновит состояние сразу
-    emit('created', data?.tier_test ?? null)
+    emit('created', created)
   } catch (e) {
     error.value = e.message || 'Ошибка'
   } finally {
@@ -100,7 +141,7 @@ async function submit() {
 <template>
   <Teleport to="body">
   <!-- ===== МОДАЛКА ЗАПИСИ ===== -->
-  <div v-if="modelValue && !success" class="modal-bg" @click.self="close">
+  <div v-if="modelValue && !success && !bridgeOpen" class="modal-bg" @click.self="close">
     <div class="modal">
       <header class="modal-head">
         <h2>Запись на тир-тест</h2>
@@ -115,61 +156,20 @@ async function submit() {
         <div v-if="error" class="error">{{ error }}</div>
 
         <div class="field">
-          <label>Режим</label>
-          <select v-model="form.mode">
+          <label for="tier-test-mode">Режим</label>
+          <select id="tier-test-mode" v-model="form.mode">
             <option value="pvp">PvP (p-ранг)</option>
             <option value="bedwars">BedWars (b-ранг)</option>
+            <option value="bridge">Бридж</option>
           </select>
         </div>
 
-        <!-- Предсказание по текущим аспектам -->
-        <div class="predict">
-          <template v-if="predictedTier">
-            <div class="predict__tier">
-              <span class="predict__tier-badge">
-                {{ predictedTier }}
-              </span>
-
-              <span class="predict__label">
-                примерный тир
-              </span>
-            </div>
-
-            <div class="predict__score">
-              {{ predictedScore }} / 100
-            </div>
-
-            <div class="predict__hint">
-              По текущим аспектам. Итог зависит от тестера.
-            </div>
-          </template>
-
-          <div
-              v-else
-              class="predict predict--empty"
-          >
-            <span class="predict__label">
-              Аспектов ещё нет — результат спрогнозировать нельзя
-            </span>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Ожидаемый ранг</label>
-          <select v-model="form.expected_tier">
-            <option :value="null">— не знаю, на усмотрение тестера —</option>
-            <option value="S+">S+</option>
-            <option value="S">S</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="D">D</option>
-            <option value="E">E</option>
-          </select>
-          <small class="hint">
-            Помогает подобрать тестера под твой уровень
-          </small>
-        </div>
+        <template v-if="form.mode === 'bridge'">
+          <p class="hint">Для сдачи бриджа выбери вид и загрузи видео. Тестер проверит запись и выставит оценки.</p>
+          <BridgeRankingHint />
+        </template>
+        <template v-else>
+        <div class="field field--servers"><TierTestServerPicker v-model="form.servers" /></div>
 
         <div class="field">
           <label>Способ связи</label>
@@ -224,10 +224,25 @@ async function submit() {
           <small class="hint">Когда тебе удобно пройти тест</small>
         </div>
 
+        <div v-if="slotTesters.length" class="field field--schedule">
+          <label>Свободное время тестеров</label>
+
+          <TesterSlotPicker :testers="slotTesters" :selected-id="slotId" @select="pickSlot" />
+
+          <small class="hint">
+            Можно записаться без выбора времени — тестер свяжется с вами сам.
+          </small>
+        </div>
+
+        <div v-if="slotsLoading" class="field">
+          <small class="hint">Загружаем свободное время…</small>
+        </div>
+
         <div class="field">
           <label>Комментарий (опционально)</label>
           <textarea v-model="form.notes" rows="3" maxlength="1000" placeholder="Что хочешь показать?" />
         </div>
+        </template>
       </div>
 
       <footer class="modal-foot">
@@ -238,10 +253,10 @@ async function submit() {
         <button
             v-if="!activeTest"
             class="btn-submit"
-            :disabled="loading || !form.contact_value || !form.preferred_time"
+            :disabled="loading || (form.mode !== 'bridge' && (!form.contact_value || !form.preferred_time || !form.servers.length))"
             @click="submit"
         >
-          {{ loading ? 'Отправка...' : 'Записаться' }}
+          {{ form.mode === 'bridge' ? 'Перейти к сдаче бриджа' : loading ? 'Отправка...' : 'Записаться' }}
         </button>
       </footer>
     </div>
@@ -264,20 +279,26 @@ async function submit() {
         Ожидайте — тестер свяжется с вами по указанному контакту.
       </p>
 
-      <div class="splash__info">
+      <div class="splash__info"><div class="info-row"><span class="info-label">Серверы:</span><span class="info-value">{{ form.servers.join(', ') }}</span></div>
         <div class="info-row">
           <span class="info-label">Связь:</span>
           <span class="info-value">{{ form.contact_value }}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Время:</span>
-          <span class="info-value">{{ form.preferred_time }}</span>
+          <span class="info-value">
+            {{ chosenSlot ? slotLabel(chosenSlot) : form.preferred_time }}
+            <template v-if="chosenSlot"> · забронировано</template>
+          </span>
         </div>
+
+        <p v-if="slotWarning" class="splash__warn">{{ slotWarning }}</p>
       </div>
 
       <button class="btn-ok" @click="close">Понятно</button>
     </div>
   </div>
+  <BridgeTechniqueForm :model-value="modelValue && bridgeOpen" @update:model-value="close" @created="auth.fetchMe(); emit('bridge-created')" />
   </Teleport>
 </template>
 

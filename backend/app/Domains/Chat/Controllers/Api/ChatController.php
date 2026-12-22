@@ -2,10 +2,14 @@
 
 namespace App\Domains\Chat\Controllers\Api;
 
+use App\Domains\Chat\Events\ConversationChanged;
 use App\Domains\Chat\Events\MessageSent;
 use App\Domains\Chat\Events\MessagesRead;
 use App\Domains\Chat\Events\UserTyping;
-use App\Http\Controllers\Controller;
+use App\Domains\Chat\Models\Conversation;
+use App\Domains\Chat\Models\Message;
+use App\Domains\Chat\Models\MessageAttachment;
+use App\Domains\Chat\Models\MessageReaction;
 use App\Domains\Chat\Requests\Chat\ConversationHistoryRequest;
 use App\Domains\Chat\Requests\Chat\ForwardMessageRequest;
 use App\Domains\Chat\Requests\Chat\SendMessageRequest;
@@ -13,14 +17,19 @@ use App\Domains\Chat\Requests\Chat\StartClanRequest;
 use App\Domains\Chat\Requests\Chat\StartDirectRequest;
 use App\Domains\Chat\Requests\Chat\UpdateMessageRequest;
 use App\Domains\Chat\Requests\Chat\UploadAttachmentRequest;
-use App\Http\Responses\ApiResponse;
-use App\Domains\Chat\Models\Conversation;
-use App\Domains\Chat\Models\Message;
-use App\Domains\Chat\Models\MessageAttachment;
-use App\Domains\Chat\Services\ChatService;
 use App\Domains\Chat\Resources\MessageResource;
+use App\Domains\Chat\Services\ChatGroupService;
+use App\Domains\Chat\Services\ChatService;
+use App\Domains\Users\Models\User;
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
+use App\Support\Broadcasting\SafeBroadcast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 /**
  * Чат. Контроллер тонкий: принимает запрос, проверяет права, отдаёт результат.
@@ -32,8 +41,7 @@ class ChatController extends Controller
 
     public function __construct(
         private readonly ChatService $chat,
-    ) {
-    }
+    ) {}
 
     /* ----------------------------- Диалоги ----------------------------- */
 
@@ -49,6 +57,9 @@ class ChatController extends Controller
         $this->authorize('view', $conversation);
 
         $me = $request->user();
+        if ($request->filled('around_id')) {
+            return response()->json($this->chat->context($conversation, $me, $request->integer('around_id')));
+        }
 
         $history = $this->chat->history(
             conversation: $conversation,
@@ -59,6 +70,10 @@ class ChatController extends Controller
             markRead: $request->boolean('mark_read', true),
         );
 
+        if ($request->boolean('messages_only')) {
+            return response()->json($history);
+        }
+
         return response()->json([
             'conversation' => $this->chat->conversationPayload($conversation),
             ...$history,
@@ -66,6 +81,40 @@ class ChatController extends Controller
                 ->where('user_id', '!=', $me->id)
                 ->count(),
         ]);
+    }
+
+    public function attachments(Request $request, Conversation $conversation): JsonResponse
+    {
+        $this->authorize('view', $conversation);
+        $data = $request->validate([
+            'type' => ['nullable', 'in:all,image,video,voice,file'],
+            'before_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $query = MessageAttachment::query()
+            ->whereHas('message', fn ($q) => $q->where('conversation_id', $conversation->id))
+            ->with('message.user:id,username');
+        match ($data['type'] ?? 'all') {
+            'image' => $query->where('is_image', true),
+            'voice' => $query->where('is_voice', true),
+            'video' => $query->where('is_voice', false)->where('mime', 'like', 'video/%'),
+            'file' => $query->where('is_image', false)->where('is_voice', false)->where('mime', 'not like', 'video/%'),
+            default => null,
+        };
+        if (! empty($data['before_id'])) {
+            $query->where('id', '<', $data['before_id']);
+        }
+        $items = $query->orderByDesc('id')->limit(41)->get();
+        $more = $items->count() > 40;
+        $items = $items->take(40);
+
+        return response()->json(['attachments' => $items->map(fn (MessageAttachment $a) => [
+            'id' => $a->id, 'message_id' => $a->message_id, 'name' => $a->original_name,
+            'url' => $a->url, 'size' => $a->human_size, 'mime' => $a->mime,
+            'is_image' => $a->is_image, 'is_voice' => $a->is_voice,
+            'is_video' => ! $a->is_voice && str_starts_with((string) $a->mime, 'video/'),
+            'duration' => $a->duration, 'created_at' => $a->created_at?->toIso8601String(),
+            'user' => $a->message->user ? ['id' => $a->message->user->id, 'username' => $a->message->user->username] : null,
+        ])->values(), 'has_more' => $more, 'next_cursor' => $more ? $items->last()->id : null]);
     }
 
     public function startDirect(StartDirectRequest $request): JsonResponse
@@ -84,7 +133,7 @@ class ChatController extends Controller
         return response()->json([
             'conversation' => $conversation->load([
                 'clan:id,name,tag,banner_color,avatar',
-                'author:id,username,avatar,tier,is_verified',
+                'author:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,is_verified',
             ]),
         ], 201);
     }
@@ -100,13 +149,10 @@ class ChatController extends Controller
             me: $request->user(),
             body: $request->input('body'),
             replyToId: $request->filled('reply_to_id') ? $request->integer('reply_to_id') : null,
-            forwardedFromUserId: $request->filled('forwarded_from_user_id')
-                ? $request->integer('forwarded_from_user_id')
-                : null,
             attachmentIds: $request->input('attachments', []),
         );
 
-        broadcast(new MessageSent($message))->toOthers();
+        SafeBroadcast::send(new MessageSent($message), toOthers: true);
 
         return response()->json([
             'message' => new MessageResource($message),
@@ -123,7 +169,7 @@ class ChatController extends Controller
 
         $forwarded = $this->chat->forward($message, $target, $request->user());
 
-        broadcast(new MessageSent($forwarded))->toOthers();
+        SafeBroadcast::send(new MessageSent($forwarded), toOthers: true);
 
         return response()->json([
             'message' => new MessageResource($forwarded),
@@ -134,7 +180,11 @@ class ChatController extends Controller
     {
         $this->authorize('update', $message);
 
-        $updated = $this->chat->updateMessage($message, $request->string('body')->toString());
+        $updated = $this->chat->updateMessage($message, $request->user(), $request->string('body')->toString());
+
+        $this->changed($updated->conversation, 'message.updated', [
+            'message' => (new MessageResource($updated))->resolve(),
+        ]);
 
         return response()->json([
             'message' => new MessageResource($updated),
@@ -145,9 +195,192 @@ class ChatController extends Controller
     {
         $this->authorize('delete', $message);
 
+        $conversation = $message->conversation;
+        $messageId = $message->id;
+
         $this->chat->deleteMessage($message);
 
+        // Собеседник видит удаление сразу, превью списка — по новому последнему
+        $this->changed($conversation->fresh(), 'message.deleted', [
+            'message_id' => $messageId,
+            'last_message' => $this->chat->lastMessagePayload($conversation),
+        ]);
+
         return response()->json(['ok' => true]);
+    }
+
+    /** Реакция на сообщение: поставить или снять. */
+    public function react(Request $request, Message $message): JsonResponse
+    {
+        $this->authorize('view', $message->conversation);
+
+        $data = $request->validate(['emoji' => ['required', 'string', Rule::in(MessageReaction::EMOJI)]]);
+
+        $reactions = $this->chat->toggleReaction($message, $request->user(), $data['emoji']);
+
+        $this->changed($message->conversation, 'reactions', [
+            'message_id' => $message->id,
+            'reactions' => $reactions,
+        ]);
+
+        return response()->json(['reactions' => $reactions]);
+    }
+
+    /** Подарок монет собеседнику прямо из личного диалога. */
+    public function gift(Request $request, Conversation $conversation): JsonResponse
+    {
+        $this->authorize('send', $conversation);
+
+        $data = $request->validate([
+            'amount' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'note' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $message = $this->chat->gift($conversation, $request->user(), (int) $data['amount'], $data['note'] ?? null);
+
+        SafeBroadcast::send(new MessageSent($message), toOthers: true);
+
+        return response()->json([
+            'message' => new MessageResource($message),
+            'balance' => (int) $request->user()->fresh()->apex_coins,
+        ], 201);
+    }
+
+    /** Голосовое: загрузка «про запас», id уходит при отправке. */
+    public function uploadVoice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            // Браузеры пишут по-разному: Chrome и Firefox — webm/ogg, Safari — mp4
+            'file' => ['required', 'file', 'max:4096', 'mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/mp4,video/mp4,audio/x-m4a,audio/aac,audio/mpeg'],
+            'duration' => ['required', 'integer', 'min:1', 'max:'.ChatService::VOICE_MAX_SECONDS],
+        ], [
+            'file.mimetypes' => 'Не удалось распознать запись — попробуй ещё раз.',
+            'file.max' => 'Запись слишком большая.',
+        ]);
+
+        $file = $this->chat->uploadVoice($request->user(), $data['file'], (int) $data['duration']);
+
+        return response()->json([
+            'attachment' => [
+                'id' => $file->id,
+                'name' => $file->original_name,
+                'url' => $file->url,
+                'size' => $file->human_size,
+                'is_image' => false,
+                'is_voice' => true,
+                'duration' => $file->duration,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Сообщить участникам об изменении в диалоге.
+     *
+     * Себе тоже: другие вкладки того же игрока должны обновиться. Эта
+     * вкладка отсеивается по X-Socket-ID.
+     */
+    private function changed(Conversation $conversation, string $kind, array $data = [], array $extraUserIds = []): void
+    {
+        SafeBroadcast::send(new ConversationChanged($conversation, $kind, $data, $extraUserIds), toOthers: true);
+    }
+
+    /** Закрепить сообщение в диалоге или открепить (message_id = null). */
+    public function pin(Request $request, Conversation $conversation): JsonResponse
+    {
+        $this->authorize('send', $conversation);
+
+        $data = $request->validate(['message_id' => ['present', 'nullable', 'integer']]);
+
+        $message = $data['message_id']
+            ? Message::where('conversation_id', $conversation->id)->findOrFail($data['message_id'])
+            : null;
+
+        $this->chat->pin($conversation, $message);
+
+        $payload = $this->chat->conversationPayload($conversation->fresh());
+
+        $this->changed($conversation, 'pinned', [
+            'pinned_message_id' => $payload['pinned_message_id'] ?? null,
+            'pinned_message' => $payload['pinned_message'] ?? null,
+        ]);
+
+        return response()->json(['conversation' => $payload]);
+    }
+
+    /* ----------------------------- Беседы ----------------------------- */
+
+    public function createGroup(Request $request, ChatGroupService $groups): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:64'],
+            'user_ids' => ['required', 'array', 'min:1', 'max:'.ChatGroupService::MAX_MEMBERS],
+            'user_ids.*' => ['integer'],
+        ]);
+
+        [$conversation, $message] = $groups->create($request->user(), $data['title'], $data['user_ids']);
+
+        SafeBroadcast::send(new MessageSent($message), toOthers: true);
+
+        return response()->json([
+            'conversation' => $this->chat->conversationPayload($conversation),
+        ], 201);
+    }
+
+    public function addMembers(Request $request, Conversation $conversation, ChatGroupService $groups): JsonResponse
+    {
+        $this->authorize('send', $conversation);
+
+        $data = $request->validate([
+            'user_ids' => ['required', 'array', 'min:1', 'max:'.ChatGroupService::MAX_MEMBERS],
+            'user_ids.*' => ['integer'],
+        ]);
+
+        $message = $groups->addMembers($conversation, $request->user(), $data['user_ids']);
+
+        return $this->groupChanged($conversation, $message);
+    }
+
+    public function removeMember(Request $request, Conversation $conversation, User $user, ChatGroupService $groups): JsonResponse
+    {
+        $this->authorize('send', $conversation);
+
+        $message = $groups->removeMember($conversation, $request->user(), $user);
+
+        // Ушёл последний — беседы больше нет
+        if (! $message) {
+            return response()->json(['ok' => true, 'conversation' => null]);
+        }
+
+        return $this->groupChanged($conversation, $message, [$user->id]);
+    }
+
+    public function renameGroup(Request $request, Conversation $conversation, ChatGroupService $groups): JsonResponse
+    {
+        $this->authorize('send', $conversation);
+
+        $data = $request->validate(['title' => ['required', 'string', 'max:64']]);
+
+        $message = $groups->rename($conversation, $request->user(), $data['title']);
+
+        return $this->groupChanged($conversation, $message);
+    }
+
+    /**
+     * Беседа изменилась: служебная отметка уходит в ленту, а новый состав
+     * и название — всем участникам и тому, кого исключили.
+     */
+    private function groupChanged(Conversation $conversation, Message $message, array $extraUserIds = []): JsonResponse
+    {
+        SafeBroadcast::send(new MessageSent($message), toOthers: true);
+
+        $payload = $this->chat->conversationPayload($conversation->fresh());
+
+        $this->changed($conversation, 'conversation', ['conversation' => $payload], $extraUserIds);
+
+        return response()->json([
+            'conversation' => $payload,
+            'message' => new MessageResource($message),
+        ]);
     }
 
     /* ----------------------------- Вложения ----------------------------- */
@@ -180,14 +413,30 @@ class ChatController extends Controller
         ], 201);
     }
 
-    public function downloadAttachment(Request $request, MessageAttachment $attachment)
+    public function downloadAttachment(MessageAttachment $attachment): BinaryFileResponse
     {
         $this->authorize('download', $attachment);
 
-        $path = $this->chat->attachmentPath($attachment);
+        $disk = Storage::disk($attachment->storageDisk());
+        abort_unless($disk->exists($attachment->path), 404);
 
-        return \Illuminate\Support\Facades\Storage::disk('public')
-            ->download($path, $attachment->original_name);
+        $mime = $disk->mimeType($attachment->path) ?: 'application/octet-stream';
+        $inline = in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm',
+            'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/webm', 'application/ogg', 'audio/x-m4a', 'audio/aac'], true);
+
+        $response = response()->file($disk->path($attachment->path), [
+            'Content-Type' => $inline ? $mime : 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+        $response->setPrivate();
+        $response->setContentDisposition(
+            $inline ? ResponseHeaderBag::DISPOSITION_INLINE : ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            $attachment->original_name,
+            'attachment',
+        );
+
+        return $response;
     }
 
     /**
@@ -200,7 +449,7 @@ class ChatController extends Controller
     {
         $this->authorize('view', $conversation);
 
-        broadcast(new UserTyping($conversation, $request->user()));
+        SafeBroadcast::send(new UserTyping($conversation, $request->user()));
 
         return response()->json(['ok' => true]);
     }
@@ -217,7 +466,7 @@ class ChatController extends Controller
          * Автору сообщения — чтобы галочка встала сразу. Собираем через
          * диалог: он знает всех участников.
          */
-        broadcast(MessagesRead::forConversation($message->conversation, $request->user()));
+        SafeBroadcast::send(MessagesRead::forConversation($message->conversation, $request->user()));
 
         // Формат плоский (unread_count в корне) — так его читает фронтенд
         return response()->json([
@@ -236,7 +485,7 @@ class ChatController extends Controller
          * Сообщаем автору: иначе галочка прочтения появлялась только
          * после обновления страницы.
          */
-        broadcast(MessagesRead::forConversation($conversation, $request->user()));
+        SafeBroadcast::send(MessagesRead::forConversation($conversation, $request->user()));
 
         return response()->json([
             'ok' => true,

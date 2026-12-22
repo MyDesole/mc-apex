@@ -1,0 +1,34 @@
+name: ApexClanWars
+version: 1.2.1
+main: ru.mcapex.clanwars.ApexClanWars
+author: Apex
+description: "Клановые войны mc-apex.ru - готовность лидеров, выбор дуэлей или BedWars, итог на сайт"
+website: https://mc-apex.ru
+api-version: '1.8'
+depend: [Alley]
+softdepend: [BedWars1058, ProtocolLib]
+
+commands:
+  cw:
+    description: Клановые войны
+    usage: "/cw [номер | ready | unready | rules | watch]"
+    aliases: [clanwar, kv]
+  cwmap:
+    description: Допуск карт BedWars для КВ
+    usage: "/cwmap [allow|deny|list] [арена]"
+    permission: apexclanwars.maps
+  cwadmin:
+    description: Допуск участников и гостей к КВ
+    usage: "/cwadmin [allow|revoke|list] [КВ] [ник] [red|blue]"
+    permission: apexclanwars.admissions
+  bwpos:
+    description: "Записать точку для настройки арен BedWars (оператор)"
+    usage: "/bwpos <метка>"
+
+permissions:
+  apexclanwars.admissions:
+    description: Управление допусками на клановые войны
+    default: op
+  apexclanwars.maps:
+    description: Управление списком карт КВ
+    default: op

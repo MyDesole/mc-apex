@@ -1,0 +1,18 @@
+/* Shared illustrated world rooms; game mechanics stay in their existing views. */
+.world .room{background:#172033;image-rendering:auto;color:#e3e8f4;font-family:var(--font-body,'Golos Text',sans-serif)}
+.world .room__top{height:58px;min-height:58px;background:#1b2234;border-bottom:1px solid #8c95b15c;padding:0 24px;box-shadow:none;gap:16px}
+.world .room__exit{background:#252d42;border:1px solid #7e87a95c;box-shadow:none;border-radius:5px;font:inherit;font-size:12px;color:#d6c2f7;padding:9px 13px}
+.world .room__sign{font-family:inherit;font-size:17px;letter-spacing:0;background:none;border:0;box-shadow:none;padding:0;text-shadow:none;color:#e9e7f4}
+.world .room__wallet .w-chip{font-family:inherit;background:none;border:0;box-shadow:none;color:#d6cbab;font-size:12px;padding:4px}
+.world .room__wall,.world .room__floor,.world .room__doors{display:none}
+.world .room__body{background:#141b2b;padding:0 20px 100px;border-top:0}
+.room__illustration{height:clamp(210px,35vh,350px);position:relative;overflow:hidden;margin:0 -20px 24px;background:#253149}
+.room__illustration>img{height:100%;width:100%;object-fit:cover;object-position:center 47%;image-rendering:pixelated}
+.room__illustration:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#141b2b 0,transparent 65%);pointer-events:none}
+.world .room__illustration .w-story-residents{position:absolute;left:24px;right:24px;bottom:10px;z-index:2;border:0;padding:0;margin:0}
+.world .room__illustration .w-story-residents button{background:#1b2235ed;border-color:#a69bbe88;flex:0 1 340px;padding:4px 16px 4px 4px;gap:12px}
+.world .room__illustration .w-story-residents small{font-size:12px}.world .room__illustration .w-story-residents b{font-size:15px}.world .room__illustration .w-story-residents i{font-style:normal;color:#cfb8f7;font-size:11px;margin-left:auto}
+@media(min-width:1180px){.world.has-story-sidebar{right:360px}}
+@media(max-width:760px){.world .room__top{padding:0 12px;gap:8px;flex-wrap:nowrap}.world .room__sign{font-size:14px}.world .room__wallet{display:none}.world .room__body{padding-left:12px;padding-right:12px}.room__illustration{margin-left:-12px;margin-right:-12px;height:250px}.world .room__illustration .w-story-residents{left:12px;right:12px;gap:6px;bottom:0;flex-wrap:nowrap;overflow-x:auto}.world .room__illustration .w-story-residents button{flex:0 0 270px;min-width:0}.world .room__illustration .w-story-residents small{font-size:11px}}
+
+.world.has-story-hud .room__body,.world .room__body{padding:0}

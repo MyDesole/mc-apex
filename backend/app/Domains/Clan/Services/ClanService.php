@@ -39,32 +39,84 @@ class ClanService
     /**
      * Список кланов по силе с числом участников.
      */
-    public function list(?string $search, ?User $me = null): LengthAwarePaginator
+    /** Сортировки списка кланов: ключ из запроса → описание для фронтенда. */
+    public const SORTS = ['power', 'members', 'wins', 'winrate', 'rating', 'new', 'name'];
+
+    /**
+     * @param  array{search?: ?string, sort?: ?string, open?: bool, has_slots?: bool}  $filters
+     */
+    public function list(array $filters, ?User $me = null): LengthAwarePaginator
     {
         // id своего клана: фронтенд по нему ведёт клик во вкладку «Мой клан»
         $myClanId = $me?->clanMember?->clan_id;
 
-        $clans = Clan::query()
+        $search = trim((string) ($filters['search'] ?? ''));
+        $sort = in_array($filters['sort'] ?? null, self::SORTS, true) ? $filters['sort'] : 'power';
+
+        $avgRating = User::query()->inRanking()
+            ->join('clan_members', 'clan_members.user_id', '=', 'users.id')
+            ->whereColumn('clan_members.clan_id', 'clans.id')
+            ->selectRaw('COALESCE(AVG(users.rating_points), 0)');
+        $winrate = 'CASE WHEN (clans.wins + clans.losses) = 0 THEN 0
+            ELSE clans.wins * 1.0 / (clans.wins + clans.losses) END';
+
+        $query = Clan::query()
+            ->select('clans.*')
+            ->selectSub($avgRating, 'avg_rating')
+            ->withCount('members')
             ->with('leader:id,username,avatar')
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('tag', 'like', "%{$search}%");
+            ->where('is_banned', false)->whereNull('frozen_at')
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw("name LIKE ? ESCAPE '!'", [$like])
+                        ->orWhereRaw("tag LIKE ? ESCAPE '!'", [$like]);
                 });
             })
-            ->orderByDesc('power')
-            ->paginate(self::PER_PAGE);
+            ->when(! empty($filters['open']), fn ($q) => $q->where('is_open', true))
+            ->when(! empty($filters['has_slots']), fn ($q) => $q->whereRaw(
+                // Уровень добавляет места — та же формула, что ClanLevel::memberCap
+                '(SELECT COUNT(*) FROM clan_members cm WHERE cm.clan_id = clans.id) < clans.max_members + ? * (clans.level - 1)',
+                [\App\Domains\Clan\Support\ClanLevel::SLOTS_PER_LEVEL]
+            ));
 
-        $counts = $this->memberCounts($clans->pluck('id'));
+        match ($sort) {
+            'members' => $query->orderByDesc('members_count'),
+            'wins' => $query->orderByDesc('wins')->orderBy('losses'),
+            'winrate' => $query->orderByRaw("{$winrate} DESC")->orderByDesc('wins'),
+            'rating' => $query->orderByDesc('avg_rating'),
+            'new' => $query->orderByDesc('clans.created_at'),
+            'name' => $query->orderBy('name'),
+            default => $query->orderByDesc('power'),
+        };
+
+        $clans = $query->orderBy('clans.id')->paginate(self::PER_PAGE);
+
+        $clans->getCollection()->load(['members' => fn ($q) => $q->orderBy('joined_at')->orderBy('id'),
+            'members.user:id,username,avatar,minecraft_username,custom_skin_at']);
+
+        $offset = ($clans->currentPage() - 1) * $clans->perPage();
 
         // Отдаём через ресурс: он считает признак подсветки с учётом срока
         // и отдаёт цвет с эффектом. Ручной transform этого не делал,
         // поэтому истёкшая подсветка продолжала подсвечиваться.
-        $clans->through(function (Clan $clan) use ($counts, $myClanId) {
-            $clan->members_count = (int) ($counts[$clan->id] ?? 0);
+        $clans->through(function (Clan $clan, $i) use ($myClanId, $offset) {
             $clan->my_clan_id = $clan->id === $myClanId ? $myClanId : null;
 
-            return (new ClanCardResource($clan))->resolve();
+            return [
+                ...(new ClanCardResource($clan))->resolve(),
+                // Место в текущей сортировке — для таблицы рейтинга кланов
+                'position' => $offset + $i + 1,
+                'avg_rating' => (int) round((float) $clan->avg_rating),
+                'members' => $clan->members->filter(fn ($m) => $m->user !== null)->map(fn ($m) => [
+                    'id' => $m->user->id,
+                    'username' => $m->user->username,
+                    'avatar_url' => $m->user->avatar_url,
+                    'minecraft_username' => $m->user->minecraft_username,
+                    'skin_version' => $m->user->skin_version,
+                    'role' => $m->role,
+                ])->sortBy(fn ($m) => $m['role'] === 'leader' ? 0 : ($m['role'] === 'officer' ? 1 : 2))->values()->all(),
+            ];
         });
 
         return $clans;
@@ -76,6 +128,7 @@ class ClanService
     public function top(): Collection
     {
         $clans = Clan::query()
+            ->whereNull('frozen_at')->where('is_banned',false)
             ->with('leader:id,username,avatar')
             ->orderByDesc('power')
             ->limit(self::TOP_LIMIT)
@@ -121,17 +174,26 @@ class ClanService
     public function view(Clan $clan, ?User $me): array
     {
         $clan->load([
-            'leader:id,username,avatar,tier',
-            'members.user:id,username,avatar,tier',
+            // minecraft_username и custom_skin_at — для голов скинов на странице клана
+            'leader:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,minecraft_username,custom_skin_at,rating_points,last_seen_at',
+            // rating_points и role — для вклада участника (ClanMember::contribution)
+            'members.user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,rating_points,role,minecraft_username,custom_skin_at,last_seen_at',
             'events.author:id,username,avatar',
         ]);
 
+        ClanWarEligibility::annotate($clan->members, (bool) $clan->frozen_at);
+
         return [
+            'war_eligibility' => ClanWarEligibility::status($me?->clanMember),
             'clan' => $clan,
             'is_member' => $me ? $clan->isMember($me->id) : false,
             'my_clan_id' => $me?->clanMember?->clan_id,
             'application' => $me ? $this->pendingApplication($clan, $me) : null,
             'members_count' => $clan->members()->count(),
+            // Вместимость с учётом уровня: по ней фронтенд прячет «Подать заявку» в заполненном клане
+            'member_cap' => \App\Domains\Clan\Support\ClanLevel::memberCap($clan),
+            // Витрина: уровень, место в рейтинге, форма в войнах, активность, трофеи
+            'showcase' => app(ClanShowcaseService::class)->build($clan),
             'incoming_wars' => $this->wars($clan, 'opponent_clan_id'),
             'outgoing_wars' => $this->wars($clan, 'challenger_clan_id'),
         ];
@@ -144,7 +206,7 @@ class ClanService
             ->with([
                 'challenger:id,name,tag,power,banner_color,avatar',
                 'opponent:id,name,tag,power,banner_color,avatar',
-                'participants.user:id,username,avatar,tier',
+                'participants.user:id,username,avatar,minecraft_username,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon',
                 'participants.clan:id,name,tag,banner_color',
             ])
             ->latest()
@@ -168,6 +230,11 @@ class ClanService
         }
 
         return DB::transaction(function () use ($leader, $data) {
+            $leader = User::whereKey($leader->id)->lockForUpdate()->firstOrFail();
+            if ($leader->clanMember()->exists()) $this->abortUnprocessable('Вы уже в клане.');
+            try { CoinService::credit($leader,-ClanFreezeService::CREATE_COST,'clan_create','Создание клана'); }
+            catch (\RuntimeException $e) { $this->abortUnprocessable($e->getMessage()); }
+
             $clan = Clan::create([
                 ...$data,
                 'leader_id' => $leader->id,
@@ -244,8 +311,17 @@ class ClanService
             $this->abortUnprocessable('Вы уже в клане.');
         }
 
+        if ($clan->frozen_at) $this->abortUnprocessable('Клан заморожен.');
+
         if (! $clan->is_open) {
             $this->abortUnprocessable('Клан закрыт для вступления.');
+        }
+
+        // Порог набора: клан просит минимум очков рейтинга. По приглашению порог не действует.
+        if ((int) $clan->min_rating > 0 && (int) $user->rating_points < (int) $clan->min_rating) {
+            $this->abortUnprocessable(
+                "Клан принимает игроков от {$clan->min_rating} очков рейтинга. У вас {$user->rating_points}."
+            );
         }
 
         $existing = ClanApplication::where('clan_id', $clan->id)
@@ -273,7 +349,7 @@ class ClanService
     {
         return ClanApplication::where('clan_id', $clan->id)
             ->where('status', 'pending')
-            ->with('user:id,username,avatar,tier,tier_score')
+            ->with('user:id,username,avatar,tier,bridge_primary,bridge_rank_id,profile_mode,name_effect,chat_bubble,profile_title,name_icon,tier_score')
             ->latest()
             ->get();
     }
@@ -283,7 +359,7 @@ class ClanService
      */
     public function acceptApplication(Clan $clan, ClanApplication $application): void
     {
-        if ($clan->members()->count() >= $clan->max_members) {
+        if ($clan->members()->count() >= \App\Domains\Clan\Support\ClanLevel::memberCap($clan)) {
             $this->abortUnprocessable('Клан заполнен.');
         }
 
@@ -485,7 +561,7 @@ class ClanService
             'promoted_by' => $actor->id,
         ]);
 
-        return $member->fresh()->load('user:id,username,avatar');
+        return $member->fresh()->load('user:id,username,avatar,rating_points,role');
     }
 
     /**

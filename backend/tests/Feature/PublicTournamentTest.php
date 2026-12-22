@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Clan\Models\Clan;
+use App\Domains\Clan\Models\ClanMember;
 use App\Domains\Tournaments\Models\Tournament;
 use App\Domains\Tournaments\Models\TournamentParticipant;
 use App\Domains\Users\Models\User;
@@ -101,6 +103,35 @@ class PublicTournamentTest extends TestCase
         $this->assertTrue($response->json('registration_open'));
         $this->assertCount(1, $response->json('tournament.participants'));
         $this->assertArrayHasKey('matches', $response->json('tournament'));
+    }
+
+    public function test_show_includes_clan_avatars_in_both_match_slots_and_for_the_champion(): void
+    {
+        $tournament = $this->tournament(['type' => 'clan', 'status' => 'completed']);
+        $clans = collect(['ALPHA', 'BETA'])->map(fn ($tag) => Clan::create([
+            'name' => $tag,
+            'tag' => $tag,
+            'leader_id' => User::factory()->create()->id,
+            'avatar' => "clans/{$tag}.png",
+        ]));
+        [$first, $second] = $clans->map(fn (Clan $clan) => $tournament->participants()->create([
+            'clan_id' => $clan->id,
+            'status' => 'approved',
+        ]))->all();
+        $tournament->matches()->create([
+            'round' => 1,
+            'position' => 0,
+            'status' => 'completed',
+            'participant1_id' => $first->id,
+            'participant2_id' => $second->id,
+            'winner_id' => $second->id,
+        ]);
+
+        $this->getJson("/api/tournaments/{$tournament->id}")
+            ->assertOk()
+            ->assertJsonPath('tournament.matches.0.participant1.clan.avatar_url', $clans[0]->avatar_url)
+            ->assertJsonPath('tournament.matches.0.participant2.clan.avatar_url', $clans[1]->avatar_url)
+            ->assertJsonPath('tournament.champion.avatar_url', $clans[1]->avatar_url);
     }
 
     public function test_show_returns_my_participation_for_logged_in_user(): void
@@ -313,12 +344,12 @@ class PublicTournamentTest extends TestCase
         $tournament = $this->tournament(['type' => 'clan']);
 
         $leader = User::factory()->create(['tier' => 'E']);
-        $clan = \App\Domains\Clan\Models\Clan::create([
+        $clan = Clan::create([
             'name' => 'Клан для турнира',
             'tag' => 'KTT',
             'leader_id' => $leader->id,
         ]);
-        \App\Domains\Clan\Models\ClanMember::create([
+        ClanMember::create([
             'clan_id' => $clan->id,
             'user_id' => $leader->id,
             'role' => 'leader',
@@ -333,7 +364,7 @@ class PublicTournamentTest extends TestCase
 
         // Второй участник того же клана получает отказ по дубликату
         $member = User::factory()->create(['tier' => 'E']);
-        \App\Domains\Clan\Models\ClanMember::create([
+        ClanMember::create([
             'clan_id' => $clan->id,
             'user_id' => $member->id,
             'role' => 'member',

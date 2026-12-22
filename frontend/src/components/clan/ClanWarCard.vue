@@ -6,9 +6,13 @@
  * пятисот строк внутри вкладки.
  */
 import { useClanWar, STATUS_SHORT_LABELS } from '@/composables/clan/useClanWar.js'
+import { useAuthStore } from '@/stores/core/auth.js'
+import PlayerHead from '@/components/players/PlayerHead.vue'
+import { clanLink, userLink } from '@/utils/links.js'
 
 const props = defineProps({
   war: { type: Object, required: true },
+  eligibility: { type: Object, default: null },
   clan: { type: Object, required: true },
   // Права участника: определяют, какие действия показывать
   permissions: { type: Object, default: () => ({}) },
@@ -20,7 +24,10 @@ const props = defineProps({
  * Действия, которые меняют список войн, выполняет родитель: карточка
  * только сообщает о намерении. Так у неё нет своей копии состояния.
  */
-const emit = defineEmits(['open-result', 'accept', 'decline'])
+const emit = defineEmits(['accept', 'decline', 'call'])
+
+// Шаблон отмечал «вы» среди участников через auth, но стор не был подключён
+const auth = useAuthStore()
 
 /* Короткие подписи статусов для карточки */
 const statusShortLabels = STATUS_SHORT_LABELS
@@ -38,15 +45,10 @@ const {
   getEnemyScore,
   didWin,
   isDraw,
-  toggleExpanded,
   isExpanded,
   joinWar,
   leaveWar,
 } = useClanWar(() => props.clan.id, () => props.onChanged())
-
-function openResult() {
-  emit('open-result', props.war)
-}
 
 function accept() {
   emit('accept', props.war)
@@ -54,6 +56,11 @@ function accept() {
 
 function decline() {
   emit('decline', props.war)
+}
+
+/** Позвать участников своего клана на эту войну. */
+function callMembers() {
+  emit('call', props.war)
 }
 
 function formatDate(value) {
@@ -106,9 +113,11 @@ function formatDate(value) {
       <div class="match">
         <!-- My clan -->
         <div class="team team--mine">
-          <div class="team__identity">
+          <!-- Ссылка на публичную страницу клана — как его видят соперники -->
+          <RouterLink :to="clanLink(props.clan)" class="team__identity team__identity--link">
             <div class="team__avatar team__avatar--mine">
-              {{ props.clan.tag?.charAt(0) || 'C' }}
+              <img v-if="props.clan.avatar_url" :src="props.clan.avatar_url" :alt="props.clan.name" />
+              <template v-else>{{ props.clan.tag?.charAt(0) || 'C' }}</template>
             </div>
 
             <div class="team__copy">
@@ -118,7 +127,7 @@ function formatDate(value) {
                 {{ props.clan.name }}
               </strong>
             </div>
-          </div>
+          </RouterLink>
 
           <div
               v-if="war.status === 'completed'"
@@ -141,14 +150,21 @@ function formatDate(value) {
 
         <!-- Opponent -->
         <div class="team team--enemy">
-          <div class="team__identity">
+          <component
+              :is="getOpponent(war) ? 'RouterLink' : 'div'"
+              :to="getOpponent(war) ? clanLink(getOpponent(war)) : undefined"
+              class="team__identity"
+              :class="{ 'team__identity--link': getOpponent(war) }"
+              :title="getOpponent(war) ? 'Открыть клан соперника' : undefined"
+          >
             <div
                 class="team__avatar"
                 :style="{
                 background: `linear-gradient(135deg, ${getOpponentColor(war)}, rgba(255,255,255,.12))`
               }"
             >
-              {{ getOpponentTag(war).charAt(0) || 'C' }}
+              <img v-if="getOpponent(war)?.avatar_url" :src="getOpponent(war).avatar_url" :alt="getOpponentName(war)" />
+              <template v-else>{{ getOpponentTag(war).charAt(0) || 'C' }}</template>
             </div>
 
             <div class="team__copy">
@@ -167,7 +183,7 @@ function formatDate(value) {
                 {{ getOpponentName(war) }}
               </strong>
             </div>
-          </div>
+          </component>
 
           <div
               v-if="war.status === 'completed'"
@@ -263,9 +279,37 @@ function formatDate(value) {
         <span>{{ war.notes }}</span>
       </div>
 
-      <!-- Pending actions -->
+      <!-- Призыв участников: руководство зовёт бойцов уведомлением -->
       <div
-          v-if="war.status === 'pending' && permissions.wars"
+          v-if="permissions.wars && ['pending', 'accepted'].includes(war.status)"
+          class="war-call"
+      >
+        <button
+            type="button"
+            class="active-action active-action--call"
+            @click="callMembers"
+        >
+          <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+
+          Позвать участников
+        </button>
+      </div>
+
+      <!-- Pending actions (только для того, кого вызвали) -->
+      <div
+          v-if="war.status === 'pending' && permissions.wars && war.direction === 'incoming'"
           class="war-actions"
       >
         <button
@@ -311,193 +355,109 @@ function formatDate(value) {
         </button>
       </div>
 
-      <!-- Active war -->
+      <!--
+        Составы двух кланов и запись на войну. Записаться можно и пока
+        соперник не принял вызов: иначе создатель войны не мог участвовать.
+      -->
       <div
-          v-if="war.status === 'accepted'"
-          class="active-war"
+          v-if="['pending', 'accepted'].includes(war.status)"
+          class="roster"
       >
-        <button
-            class="participants-toggle"
-            @click="toggleExpanded(war)"
-        >
-          <span class="participants-toggle__left">
-            <span class="participants-toggle__icon">
-              <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </span>
+        <div class="roster__title">
+          Составы
+          <b>{{ (war.participants || []).length }}</b>
+        </div>
 
-            <span>
-              Участники
-              <b>{{ (war.participants || []).length }}</b>
-            </span>
-          </span>
-
-          <svg
-              class="participants-toggle__chevron"
-              :class="{ rotated: isExpanded(war) }"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-
-        <div
-            v-if="isExpanded(war)"
-            class="participants"
-        >
-          <div class="participants__team">
-            <div class="participants__head">
-              <span class="participants__team-name">
-                <i class="team-dot team-dot--mine" />
-                {{ props.clan.tag }}
-              </span>
-
-              <span class="participants__count">
-                {{ myParticipants(war).length }}
-              </span>
+        <div class="roster__grid">
+          <!-- Наш клан -->
+          <div class="roster__side roster__side--mine">
+            <div class="roster__head">
+              <i class="team-dot team-dot--mine" />
+              <span>[{{ props.clan.tag }}]</span>
+              <b>{{ myParticipants(war).length }}</b>
             </div>
 
-            <div
-                v-if="!myParticipants(war).length"
-                class="participants__empty"
-            >
-              Пока никто не присоединился
-            </div>
-
-            <div
+            <RouterLink
                 v-for="participant in myParticipants(war)"
                 :key="participant.id"
-                class="participant"
+                :to="userLink(participant.user)"
+                class="fighter fighter--link"
+                :class="{ 'fighter--you': participant.user_id === auth.user?.id }"
             >
-              <div class="participant__avatar">
-                <img
-                    v-if="participant.user.avatar_url"
-                    :src="participant.user.avatar_url"
-                />
+              <PlayerHead :user="participant.user || {}" :size="30" />
+              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}<small v-if="participant.is_guest"> · гость</small></span>
+              <span v-if="participant.user_id === auth.user?.id" class="fighter__you">вы</span>
+            </RouterLink>
 
-                <template v-else>
-                  {{ participant.user.username?.charAt(0).toUpperCase() }}
-                </template>
-              </div>
-
-              <span>{{ participant.user.username }}</span>
-
-              <span
-                  v-if="participant.user_id === auth.user?.id"
-                  class="participant__you"
-              >
-                вы
-              </span>
+            <div v-if="!myParticipants(war).length" class="fighter fighter--empty">
+              Пока никто не записался
             </div>
           </div>
 
-          <div class="participants__divider">
-            <span>VS</span>
-          </div>
+          <div class="roster__vs">VS</div>
 
-          <div class="participants__team">
-            <div class="participants__head">
-              <span class="participants__team-name">
-                <i class="team-dot team-dot--enemy" />
-                {{ getOpponentTag(war) }}
-              </span>
-
-              <span class="participants__count">
-                {{ enemyParticipants(war).length }}
-              </span>
+          <!-- Соперник -->
+          <div class="roster__side roster__side--enemy">
+            <div class="roster__head">
+              <b>{{ enemyParticipants(war).length }}</b>
+              <span>[{{ getOpponentTag(war) }}]</span>
+              <i class="team-dot team-dot--enemy" />
             </div>
 
-            <div
-                v-if="!enemyParticipants(war).length"
-                class="participants__empty"
-            >
-              Пока никто не присоединился
-            </div>
-
-            <div
+            <RouterLink
                 v-for="participant in enemyParticipants(war)"
                 :key="participant.id"
-                class="participant"
+                :to="userLink(participant.user)"
+                class="fighter fighter--link"
             >
-              <div
-                  class="participant__avatar"
-                  :style="{
-                  background: `linear-gradient(135deg, ${getOpponentColor(war)}, #1a1a24)`
-                }"
-              >
-                <img
-                    v-if="participant.user.avatar_url"
-                    :src="participant.user.avatar_url"
-                />
+              <PlayerHead :user="participant.user || {}" :size="30" />
+              <span class="fighter__name">{{ participant.user?.username || 'Игрок' }}<small v-if="participant.is_guest"> · гость</small></span>
+            </RouterLink>
 
-                <template v-else>
-                  {{ participant.user.username?.charAt(0).toUpperCase() }}
-                </template>
-              </div>
-
-              <span>{{ participant.user.username }}</span>
+            <div v-if="!enemyParticipants(war).length" class="fighter fighter--empty">
+              Пока никто не записался
             </div>
           </div>
         </div>
 
-        <div class="active-actions">
+        <p v-if="!isParticipant(war) && eligibility && !eligibility.can_join" class="war-access-note">
+          {{ eligibility.seniority?.title }} · {{ eligibility.reason }}
+        </p>
+        <div class="roster__actions">
           <button
-              v-if="!isParticipant(war)"
-              class="active-action active-action--join"
+              v-if="!isParticipant(war) && eligibility?.can_join"
+              class="roster-button roster-button--join"
               :disabled="processing === `join-${war.id}`"
               @click="joinWar(war)"
           >
-            <template v-if="processing === `join-${war.id}`">
-              ...
-            </template>
+            <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+              <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+              <path d="m13 19 6-6" />
+              <path d="m16 16 4 4" />
+              <path d="m19 21 2-2" />
+            </svg>
 
-            <template v-else>
-              <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-
-              В бой
-            </template>
+            {{ processing === `join-${war.id}` ? 'Записываем…' : 'Принять участие' }}
           </button>
 
           <button
-              v-else
-              class="active-action active-action--leave"
+              v-else-if="isParticipant(war)"
+              class="roster-button roster-button--leave"
               :disabled="processing === `leave-${war.id}`"
               @click="leaveWar(war)"
           >
             <svg
-                width="14"
-                height="14"
+                width="15"
+                height="15"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -505,35 +465,12 @@ function formatDate(value) {
                 stroke-linecap="round"
                 stroke-linejoin="round"
             >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="m16 17 5-5-5-5" />
-              <path d="M21 12H9" />
+              <path d="M18 6 6 18M6 6l12 12" />
             </svg>
 
-            Покинуть
+            {{ processing === `leave-${war.id}` ? 'Выходим…' : 'Отказаться от участия' }}
           </button>
 
-          <button
-              v-if="permissions.wars"
-              class="active-action active-action--result"
-              @click="openResult"
-          >
-            <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-
-            Результат
-          </button>
         </div>
       </div>
 
@@ -648,7 +585,7 @@ function formatDate(value) {
   }
 
   .hero-copy p {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .hero-stats {
@@ -721,7 +658,7 @@ function formatDate(value) {
 
   .modal {
     max-height: calc(100vh - 20px);
-    border-radius: 14px;
+    border-radius: 6px;
   }
 }
 
@@ -803,7 +740,7 @@ function formatDate(value) {
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 8px;
 
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -817,7 +754,7 @@ function formatDate(value) {
 
   border-radius: 8px;
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 
   cursor: pointer;
@@ -862,7 +799,7 @@ function formatDate(value) {
 
   cursor: pointer;
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 
   transition:
@@ -891,7 +828,7 @@ function formatDate(value) {
 
   color: var(--text);
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -909,7 +846,7 @@ function formatDate(value) {
 
   border-radius: 8px;
 
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 
   cursor: pointer;
@@ -933,10 +870,32 @@ function formatDate(value) {
   border: 1px solid rgba(239, 68, 68, 0.16);
 }
 
+.war-call {
+  padding: 0 14px 12px;
+}
+
+.war-call .active-action {
+  width: 100%;
+}
+
+.active-action--call {
+  color: #fde68a;
+  background: rgba(250, 204, 21, 0.06);
+  border: 1px solid rgba(250, 204, 21, 0.22);
+}
+
+.team__avatar img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  border-radius: inherit;
+}
+
 .active-action--result {
   color: #c4b5fd;
   background: rgba(124, 58, 237, 0.075);
-  border: 1px solid rgba(124, 58, 237, 0.18);
+  border: 1px solid var(--border);
 }
 
 .completed {
@@ -951,7 +910,7 @@ function formatDate(value) {
 
   border-top: 1px solid rgba(255, 255, 255, 0.045);
 
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 850;
   text-transform: uppercase;
   letter-spacing: 0.3px;

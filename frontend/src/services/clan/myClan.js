@@ -1,8 +1,59 @@
 import { api } from '@/services/core/api.js'
 
 export const myClanApi = {
+    thaw() { return api.post('/my-clan/thaw') },
     dashboard() {
         return api.get('/my-clan')
+    },
+
+    /** Обзор: объявление, отметки, уровень, цели недели, лента. */
+    overview() {
+        return api.get('/my-clan/overview')
+    },
+
+    /** Короткая сводка для меню: отметка, войны, заявки. */
+    pulse() {
+        return api.get('/my-clan/pulse')
+    },
+
+    checkIn() {
+        return api.post('/my-clan/checkin')
+    },
+
+    updateMotd(text) {
+        return api.put('/my-clan/motd', { text })
+    },
+
+    /** Оформление клана: текущее и каталог (что открыто на уровне клана). */
+    buyCosmetic(item) { return api.post('/my-clan/style/purchase', { item }) },
+    equipCosmetics(equipment) { return api.put('/my-clan/style/equipment', { equipment }) },
+    style() {
+        return api.get('/my-clan/style')
+    },
+    updateStyle(payload) {
+        return api.put('/my-clan/style', payload)
+    },
+
+    /** Бусты за казну. */
+    boosts() {
+        return api.get('/my-clan/boosts')
+    },
+    buyBoost(key) {
+        return api.post(`/my-clan/boosts/${key}`)
+    },
+
+    /** Награда в казну за выполненную цель недели. */
+    claimGoal(goal) {
+        return api.post(`/my-clan/goals/${goal}/claim`)
+    },
+
+    /** Казна: баланс, вкладчики, история. */
+    treasury() {
+        return api.get('/my-clan/treasury')
+    },
+
+    donate(amount) {
+        return api.post('/my-clan/treasury/donate', { amount })
     },
 
     // Форум

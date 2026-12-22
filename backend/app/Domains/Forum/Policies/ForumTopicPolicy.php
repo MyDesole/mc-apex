@@ -15,12 +15,12 @@ class ForumTopicPolicy
 {
     public function update(User $user, ForumTopic $topic): bool
     {
-        return $topic->author_id === $user->id || $user->isModerator();
+        return $topic->author_id === $user->id || $user->canModerateForum();
     }
 
     public function delete(User $user, ForumTopic $topic): bool
     {
-        return $topic->author_id === $user->id || $user->isModerator();
+        return $topic->author_id === $user->id || $user->canModerateForum();
     }
 
     /** Создавать темы может любой авторизованный: раздел решает сам. */

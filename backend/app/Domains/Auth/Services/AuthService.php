@@ -117,7 +117,8 @@ class AuthService
             'aspectBedwars',
             'clanMember.clan' => fn ($q) => $q->withCount('members'),
             'achievements',
-            'tierTests',
+            // The navigation banner only checks if the user has ever submitted a test.
+            'tierTests' => fn ($q) => $q->select('id', 'user_id')->limit(1),
             'friendsList',
             'friendsOf',
             'bridgeRank',
@@ -126,9 +127,16 @@ class AuthService
         [$position, $total] = app(PlayerProfileService::class)->rankOf($user);
 
         $bridge = app(BridgeService::class);
+        $access = \App\Domains\Users\Support\StaffAccess::class;
+        $permissions = $access::enabled() ? $access::permissions($user) : [];
 
         return [
             'user' => array_merge($user->toArray(), [
+                'staff_access' => $access::enabled() ? [
+                    'owner' => $access::owner($user),
+                    'panel' => $access::hasPanel($permissions),
+                    'permissions' => $permissions,
+                ] : null,
                 'aspects' => [
                     'pvp' => $user->aspectPvp,
                     'bedwars' => $user->aspectBedwars,
@@ -154,6 +162,7 @@ class AuthService
                 'position' => $position,
                 'total' => $total,
             ],
+            'rating' => $user->isUnranked() ? null : app(\App\Domains\Players\Services\RatingService::class)->breakdown($user),
         ];
     }
 

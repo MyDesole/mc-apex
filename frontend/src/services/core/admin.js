@@ -1,6 +1,125 @@
 import { api } from '@/services/core/api.js'
 
 export const adminApi = {
+    projectAnalytics(period) {
+        return api.get('/admin/project-analytics', { params: { period } })
+    },
+    staffPermissions(params = {}) {
+        return api.get('/admin/staff-permissions', { params })
+    },
+    staffRoles() {
+        return api.get('/admin/staff-roles')
+    },
+    saveStaffRole(id, role) {
+        return id ? api.put('/admin/staff-roles/' + id, role) : api.post('/admin/staff-roles', role)
+    },
+    deleteStaffRole(id) {
+        return api.delete('/admin/staff-roles/' + id)
+    },
+    assignStaffRoles(id, assignment) {
+        return api.put('/admin/staff-roles/users/' + id, assignment)
+    },
+
+    // Дашборд, счётчики меню, досье
+    dashboard() {
+        return api.get('/admin/dashboard')
+    },
+    // Живое обновление дашборда: лента событий, онлайн, состояние сервера
+    dashboardLive() {
+        return api.get('/admin/dashboard/live')
+    },
+    counters() {
+        return api.get('/admin/counters')
+    },
+    dossier(userId) {
+        return api.get(`/admin/users/${userId}/dossier`)
+    },
+    resetDiscordCooldown(userId) {
+        return api.delete('/admin/users/' + userId + '/discord/relink-cooldown')
+    },
+    searchPlayers(q) {
+        return api.get('/admin/players/search', { params: { q } })
+    },
+
+    // Жалобы и журнал модерации
+    reports(params = {}) {
+        return api.get('/admin/reports', { params })
+    },
+    resolveReport(id, payload) {
+        return api.post(`/admin/reports/${id}/resolve`, payload)
+    },
+    moderationLog(params = {}) {
+        return api.get('/admin/moderation-log', { params })
+    },
+
+    // Действия с аккаунтом из досье
+    playerAction(userId, action, payload = {}) {
+        return api.post(`/admin/users/${userId}/${action}`, payload)
+    },
+    referrals() {
+        return api.get('/admin/referrals')
+    },
+
+    // Ранги сервера (группы LuckPerms)
+    ranks(userId) {
+        return api.get(`/admin/users/${userId}/ranks`)
+    },
+    grantRank(userId, rank, days = null) {
+        return api.post(`/admin/users/${userId}/ranks`, { rank, days })
+    },
+    revokeRank(userId, rank) {
+        return api.delete(`/admin/users/${userId}/ranks/${rank}`)
+    },
+    rankSetup() {
+        return api.get('/admin/server-ranks/setup')
+    },
+
+    // «Пульт»
+    control() {
+        return api.get('/admin/control')
+    },
+    updateControl(payload) {
+        return api.put('/admin/control', payload)
+    },
+    giveaway(payload) {
+        return api.post('/admin/control/giveaway', payload)
+    },
+    onlineNow() {
+        return api.get('/admin/control/online')
+    },
+    promoCodes() {
+        return api.get('/admin/control/promo-codes')
+    },
+    createPromo(payload) {
+        return api.post('/admin/control/promo-codes', payload)
+    },
+    togglePromo(id) {
+        return api.post(`/admin/control/promo-codes/${id}/toggle`)
+    },
+    deletePromo(id) {
+        return api.delete(`/admin/control/promo-codes/${id}`)
+    },
+    giveItem(userId, shopItemId) {
+        return api.post(`/admin/users/${userId}/give-item`, { shop_item_id: shopItemId })
+    },
+
+    // Инвентарь игрока в досье
+    userInventory(userId) {
+        return api.get(`/admin/users/${userId}/inventory`)
+    },
+    userInventoryEquip(userId, shopItemId, equip = true) {
+        return api.post(`/admin/users/${userId}/inventory/items/${shopItemId}/${equip ? 'equip' : 'unequip'}`)
+    },
+    userInventoryQuantity(userId, rowId, quantity) {
+        return api.put(`/admin/users/${userId}/inventory/${rowId}`, { quantity })
+    },
+    userInventoryRemove(userId, rowId) {
+        return api.delete(`/admin/users/${userId}/inventory/${rowId}`)
+    },
+    userInventoryRerollPet(userId, rowId) {
+        return api.post(`/admin/users/${userId}/inventory/${rowId}/reroll-pet`)
+    },
+
     // Юзеры
     users(params = {}) {
         const q = new URLSearchParams(params).toString()
@@ -96,6 +215,9 @@ export const adminApi = {
     },
     approveParticipant(tid, pid) {
         return api.post(`/admin/tournaments/${tid}/participants/${pid}/approve`)
+    },
+    removeParticipant(tid, pid) {
+        return api.delete(`/admin/tournaments/${tid}/participants/${pid}`)
     },
     rejectParticipant(tid, pid) {
         return api.post(`/admin/tournaments/${tid}/participants/${pid}/reject`)

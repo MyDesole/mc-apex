@@ -1,0 +1,14 @@
+api:
+  url: "https://mc-apex.ru"
+  server-key: ""
+
+war:
+  # Администратор допускает карты командой /cwmap allow <арена>.
+  approved-maps: []
+  bedwars-wins: 3
+  # Пауза между дуэлями, секунд
+  between-games-seconds: 6
+  # Максимум раундов на режим
+  max-rounds: 7
+  # Какие киты Alley можно выбрать. Пусто - все включённые
+  allowed-kits: []

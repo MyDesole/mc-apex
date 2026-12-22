@@ -9,7 +9,7 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * Место в топе: персонал не участвует.
+ * Место в топе: админы и модераторы не участвуют, тестеры и кураторы бриджа — да.
  *
  * В списке рейтинга персонал исключался, а место в профиле считалось по
  * всем: администратору показывался значок места, которого в топе нет.
@@ -36,13 +36,27 @@ class StaffRankTest extends TestCase
 
     public function test_staff_has_no_place(): void
     {
-        foreach (['admin', 'moderator', 'tester'] as $role) {
+        foreach (['admin', 'moderator'] as $role) {
             $staff = User::factory()->create(['role' => $role, 'tier_score' => 500]);
 
             [$position, $total] = $this->service()->rankOf($staff);
 
             $this->assertNull($position, "Роль {$role} не должна иметь места");
             $this->assertSame(0, $total, "Роль {$role} не должна иметь общего числа");
+        }
+    }
+
+    public function test_testers_and_bridge_curator_have_a_place(): void
+    {
+        User::factory()->create(['role' => 'user', 'tier_score' => 100]);
+
+        foreach (['tester', 'bridge_tester', 'bridge_curator'] as $i => $role) {
+            $player = User::factory()->create(['role' => $role, 'tier_score' => 500 + $i]);
+
+            [$position, $total] = $this->service()->rankOf($player);
+
+            $this->assertSame(1, $position, "Роль {$role} участвует в топе");
+            $this->assertSame($i + 2, $total);
         }
     }
 

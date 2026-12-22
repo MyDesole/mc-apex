@@ -1,0 +1,5 @@
+import java.io.*;import java.lang.instrument.Instrumentation;import org.bukkit.*;import org.bukkit.plugin.*;
+public class ReloadCompatibility {public static void agentmain(String directory,Instrumentation instrumentation){Plugin owner=Bukkit.getPluginManager().getPlugin("ApexPvpAudit");Bukkit.getScheduler().runTask(owner,()->{try(PrintWriter out=new PrintWriter(new File(directory,"compatibility-reloaded.txt"))){
+ for(String cmd:new String[]{"viaversion reload","tab reload","grim reload"})out.println(cmd+"="+Bukkit.dispatchCommand(Bukkit.getConsoleSender(),cmd));
+ ClassLoader loader=Bukkit.getPluginManager().getPlugin("ViaVersion").getClass().getClassLoader();Object cfg=Class.forName("com.viaversion.viaversion.api.Via",true,loader).getMethod("getConfig").invoke(null);for(java.lang.reflect.Method method:cfg.getClass().getMethods())if(method.getName().toLowerCase().contains("placementrotation")&&method.getParameterCount()==0)out.println(method.getName()+"="+method.invoke(cfg));
+ }catch(Exception e){e.printStackTrace();}});}}

@@ -1,0 +1,4 @@
+name: ApexCombatTrace
+version: 1.1.0
+main: ru.mcapex.combatwindow.CombatWindow
+depend: [Alley, BedWars1058, GrimAC]
