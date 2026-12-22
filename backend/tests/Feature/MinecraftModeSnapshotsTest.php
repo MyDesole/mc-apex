@@ -102,10 +102,10 @@ class MinecraftModeSnapshotsTest extends TestCase
         $this->postJson('/api/minecraft/modes/snapshot', $body, $this->headers)->assertOk();
         $this->getJson('/api/minecraft/modes/fastbridge')->assertOk()
             ->assertJsonPath('distance', 'inf')->assertJsonPath('players.0.name', 'Alice')
-            ->assertJsonPath('distances.0.records', 0)->assertJsonPath('distances.4.records', 1);
+            ->assertJsonPath('distances.0.records', 0)->assertJsonFragment(['key' => 'inf', 'label' => 'Бесконечно', 'records' => 1]);
         $this->getJson('/api/minecraft/modes/fastbridge?distance=32')->assertOk()
             ->assertJsonPath('distance', '32')->assertJsonCount(0, 'players')
-            ->assertJsonPath('distances.4.records', 1);
+            ->assertJsonFragment(['key' => 'inf', 'label' => 'Бесконечно', 'records' => 1]);
         $this->getJson('/api/minecraft/modes/fastbridge?table=islands')->assertOk()
             ->assertJsonPath('distance', '32')->assertJsonPath('players.0.best', 1000);
     }
@@ -136,6 +136,31 @@ class MinecraftModeSnapshotsTest extends TestCase
             ->assertJsonPath('players.0.name', 'p000')->assertJsonPath('players.0.best_streak', 20);
         $this->getJson('/api/minecraft/modes/buildffa?metric=wins')->assertUnprocessable();
         $this->getJson('/api/minecraft/modes/bedwars?metric=kills')->assertUnprocessable();
+    }
+
+    public function test_modern_fastbridge_tracks_archives_and_gemrush_are_published(): void
+    {
+        $body = $this->snapshot();
+        $row = ['uuid' => self::ALICE, 'name' => 'Alice', 'map' => '16x1', 'best' => 1234, 'attempts24' => 3, 'finishes24' => 2];
+        $body['fastbridge']['tables']['current'] = [$row];
+        $body['fastbridge']['tables']['plates'] = [array_replace($row, ['map' => '24', 'best' => 2400])];
+        $body['fastbridge']['tables']['previous'] = [array_replace($row, ['map' => '38x3', 'best' => 3800])];
+        $body['gemrush'] = ['configured' => true, 'online' => 2, 'players' => [
+            ['uuid' => self::ALICE, 'name' => 'Alice', 'wins' => 3, 'kills' => 4],
+            ['uuid' => self::BOB, 'name' => 'Bob', 'wins' => 1, 'kills' => 10],
+        ]];
+        $this->postJson('/api/minecraft/modes/snapshot', $body, $this->headers)->assertOk();
+        $this->getJson('/api/minecraft/modes/fastbridge')->assertOk()
+            ->assertJsonPath('distance', '16x1')->assertJsonPath('players.0.best', 1234)
+            ->assertJsonFragment(['key' => '16x1', 'label' => '16 блоков · подъём 1', 'records' => 1]);
+        $this->getJson('/api/minecraft/modes/fastbridge?table=plates&distance=24')->assertOk()->assertJsonPath('players.0.best', 2400);
+        $this->getJson('/api/minecraft/modes/fastbridge?table=previous&distance=38x3')->assertOk()->assertJsonPath('players.0.best', 3800);
+        $this->getJson('/api/minecraft/modes/gemrush')->assertOk()
+            ->assertJsonPath('summary.wins', 4)->assertJsonPath('summary.kills', 14)
+            ->assertJsonPath('summary.online', 2)->assertJsonPath('players.0.name', 'Alice')
+            ->assertJsonMissingPath('players.0.uuid')->assertJsonMissingPath('players.0.deaths');
+        $this->getJson('/api/minecraft/modes/gemrush?metric=kills')->assertOk()->assertJsonPath('players.0.name', 'Bob');
+        $this->getJson('/api/minecraft/modes/gemrush?metric=beds')->assertUnprocessable();
     }
 
     public function test_private_payload_is_rejected_and_old_capture_cannot_replace_new(): void

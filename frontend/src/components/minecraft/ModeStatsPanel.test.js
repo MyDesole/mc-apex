@@ -39,6 +39,17 @@ describe('живые данные BW и FB', () => {
     expect(api.get).toHaveBeenLastCalledWith('/minecraft/modes/buildffa', expect.objectContaining({ params: expect.objectContaining({ metric: 'assists' }) }))
     w.unmount()
   })
+  it('GemRush показывает только сохранённые победы и убийства', async () => {
+    api.get.mockResolvedValue({ ...snapshot(), summary: { players: 2, wins: 3, kills: 12, online: 2 }, players: [{ place: 1, name: 'GemPlayer', wins: 3, kills: 12 }] })
+    const w = mount(ModeStatsPanel, { props: { mode: 'gemrush' } }); await flushPromises()
+    expect(w.text()).toContain('Статистика GemRush')
+    expect(w.text()).toContain('GemPlayer')
+    expect(w.text()).not.toContain('Кроватей')
+    expect(w.text()).not.toContain('Ассисты')
+    await w.get('select').setValue('kills'); await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/minecraft/modes/gemrush', expect.objectContaining({ params: expect.objectContaining({ metric: 'kills' }) }))
+    w.unmount()
+  })
   it('BedWars показывает таблицу игроков и реальные арены', async () => {
     const w = mount(ModeStatsPanel, { props: { mode: 'bedwars' } }); await flushPromises()
     expect(w.text()).toContain('Amazon'); expect(w.text()).toContain('8 × 2'); expect(w.text()).toContain('Ожидание'); expect(w.text()).toContain('Кроватей разрушено'); w.unmount()

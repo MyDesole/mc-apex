@@ -47,7 +47,24 @@ final class ModePublisher {
             for(Player p:Bukkit.getOnlinePlayers()){PlayerStats stats=BedWars.getStatsManager().get(p.getUniqueId());if(stats!=null){JsonObject row=bwPlayer(stats);if(row!=null)c.players.put(p.getUniqueId(),row);}}
             for(OfflinePlayer p:Bukkit.getOfflinePlayers()){if(c.offline.size()>=3000)break;if(!c.players.containsKey(p.getUniqueId()))c.offline.add(p.getUniqueId());}
         }
-        c.body.add("bedwars",c.bw);c.body.add("fastbridge",fastbridge());return c;
+        c.body.add("bedwars",c.bw);c.body.add("fastbridge",fastbridge());
+        JsonObject gemrush=new JsonObject();JsonArray gemsPlayers=new JsonArray();
+        Plugin rift=Bukkit.getPluginManager().getPlugin("ApexRift");
+        Object displays=rift!=null&&rift.isEnabled()?field(rift,"lobbyDisplays"):null;
+        YamlConfiguration gems=displays==null?null:(YamlConfiguration)field(displays,"stats");
+        gemrush.addProperty("configured",gems!=null);
+        if(gems!=null){ConfigurationSection people=gems.getConfigurationSection("players");
+            if(people!=null)for(String uuid:people.getKeys(false)){
+                String name=gems.getString("players."+uuid+".name");
+                if(name==null||!name.matches("[A-Za-z0-9_]{3,16}")||gemsPlayers.size()>=10000)continue;
+                JsonObject row=new JsonObject();row.addProperty("uuid",uuid);row.addProperty("name",name);
+                row.addProperty("wins",Math.max(0,gems.getInt("players."+uuid+".wins")));
+                row.addProperty("kills",Math.max(0,gems.getInt("players."+uuid+".kills")));gemsPlayers.add(row);
+            }
+            Object fighters=field(rift,"fighters");
+            gemrush.addProperty("online",fighters instanceof Map?((Map<?,?>)fighters).size():0);
+        }
+        gemrush.add("players",gemsPlayers);c.body.add("gemrush",gemrush);return c;
     }
     void complete(Capture c){
         if(c.bw.get("configured").getAsBoolean())for(UUID id:c.offline)if(BedWars.getRemoteDatabase().hasStats(id)){
@@ -84,12 +101,12 @@ final class ModePublisher {
         JsonObject out=new JsonObject();JsonObject tables=new JsonObject();JsonArray history=new JsonArray();Plugin tier=Bukkit.getPluginManager().getPlugin("ApexTierTests");
         Method method=tier.getClass().getDeclaredMethod("fastBridge");method.setAccessible(true);Object fb=method.invoke(tier);Object stats=field(fb,"stats");out.addProperty("configured",stats!=null);
         if(stats!=null){
-            tables.add("current",fbTable(stats));tables.add("islands",fbTable(field(fb,"islandStats")));tables.add("classic",fbTable(field(fb,"legacyStats")));
+            tables.add("current",fbTable(stats));tables.add("previous",fbTable(field(fb,"previousWorldStats")));tables.add("plates",fbTable(field(fb,"akinaPlateStats")));tables.add("islands",fbTable(field(fb,"islandStats")));tables.add("classic",fbTable(field(fb,"legacyStats")));
             Object perks=field(fb,"perks");YamlConfiguration profiles=(YamlConfiguration)field(perks,"data");
             if(profiles!=null){ConfigurationSection players=profiles.getConfigurationSection("players");if(players!=null)for(String uuid:players.getKeys(false)){
                 int count=0;for(Map<?,?> record:profiles.getMapList("players."+uuid+".history")){
                     if(Boolean.parseBoolean(String.valueOf(record.get("private"))))continue;
-                    String map=String.valueOf(record.get("map"));if(!Arrays.asList(MAPS).contains(map))continue;
+                    String map=String.valueOf(record.get("map"));if(!map.matches("[a-z0-9][a-z0-9-]{0,47}"))continue;
                     JsonObject row=new JsonObject();row.addProperty("uuid",uuid);row.addProperty("map",map);row.addProperty("public",true);row.addProperty("outcome",String.valueOf(record.get("outcome")));
                     for(String key:new String[]{"at","elapsed","value","blocks","distance","left_cps","right_cps"}){
                         Object value=record.get(key);if(value instanceof Number&&Double.isFinite(((Number)value).doubleValue()))row.addProperty(key,(Number)value);
@@ -110,7 +127,7 @@ final class ModePublisher {
         long now=System.currentTimeMillis();int count=0;
         for(String uuid:players.getKeys(false)){
             if(++count>3000)break;String name=yml.getString("players."+uuid+".name");if(name==null||!name.matches("[A-Za-z0-9_]{3,16}"))continue;
-            for(String map:MAPS){String path="players."+uuid+".maps."+map;if(!yml.contains(path))continue;JsonObject row=new JsonObject();row.addProperty("uuid",uuid);row.addProperty("name",name);row.addProperty("map",map);row.addProperty("best",yml.contains(path+".best")?yml.getLong(path+".best"):-1L);
+            ConfigurationSection maps=yml.getConfigurationSection("players."+uuid+".maps");if(maps==null)continue;for(String map:maps.getKeys(false)){if(!map.matches("[a-z0-9][a-z0-9-]{0,47}"))continue;if(rows.size()>=20000)return rows;String path="players."+uuid+".maps."+map;if(!yml.contains(path))continue;JsonObject row=new JsonObject();row.addProperty("uuid",uuid);row.addProperty("name",name);row.addProperty("map",map);row.addProperty("best",yml.contains(path+".best")?yml.getLong(path+".best"):-1L);
                 int attempts=0,finishes=0;for(long at:yml.getLongList(path+".attempts"))if(at<=now&&at>=now-DAY)attempts++;
                 for(String finish:yml.getStringList(path+".finishes"))try{long at=Long.parseLong(finish.split(":",2)[0]);if(at<=now&&at>=now-DAY)finishes++;}catch(NumberFormatException ignored){}
                 row.addProperty("attempts24",attempts);row.addProperty("finishes24",finishes);rows.add(row);

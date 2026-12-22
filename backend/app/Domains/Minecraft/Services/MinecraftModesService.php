@@ -8,10 +8,27 @@ use Illuminate\Support\Facades\DB;
 
 class MinecraftModesService
 {
+    public const FASTBRIDGE_MAPS = [
+        '16x1' => '16 блоков · подъём 1', '16' => '16 блоков',
+        '21x2' => '21 блок · подъём 2', '21' => '21 блок',
+        '24' => '24 блока', '38x3' => '38 блоков · подъём 3',
+        '38' => '38 блоков', '32' => '32 блока',
+        '51x5' => '51 блок · подъём 5', '51' => '51 блок',
+        '64x6' => '64 блока · подъём 6', '64' => '64 блока',
+        '83x7' => '83 блока · подъём 7', '83' => '83 блока',
+        'inclined-short-up' => 'Короткая диагональ · подъём 1',
+        'inclined-normal-up' => 'Длинная диагональ · подъём 3',
+        'inclined-short' => 'Короткая диагональ', 'inclined-normal' => 'Длинная диагональ',
+        'parkour-1' => 'Movement-паркур I', 'parkour-2' => 'Movement-паркур II',
+        'parkour-3' => 'Movement-паркур III', 'parkour-4' => 'Movement-паркур IV',
+        'parkour-5' => 'Movement-паркур V', 'parkour-6' => 'Movement-паркур VI',
+        'winter' => 'Зимний остров', 'desert' => 'Пустынный остров', 'inf' => 'Бесконечно',
+    ];
+
     public function store(array $payload): void
     {
         DB::transaction(function () use ($payload): void {
-            foreach (['bedwars', 'fastbridge', 'duels'] as $mode) {
+            foreach (['bedwars', 'fastbridge', 'duels', 'gemrush'] as $mode) {
                 if (! ($payload[$mode]['configured'] ?? false)) {
                     continue;
                 }
@@ -45,9 +62,9 @@ class MinecraftModesService
         $out = array_replace($empty, ['configured' => true, 'updated_at' => $time->toIso8601String(), 'stale' => $time->lessThan(now()->subMinutes(3))]);
         $target = isset($filters['user']) ? User::query()->find($filters['user']) : null;
         $own = $target && $viewer && $target->id === $viewer->id;
-        if ($mode === 'bedwars') {
+        if (in_array($mode, ['bedwars', 'gemrush'], true)) {
             $all = collect($data['players'] ?? []);
-            $out['summary'] = ['players' => $all->count(), 'beds' => $all->sum('beds'), 'final_kills' => $all->sum('final_kills'), 'arenas' => count($data['arenas'] ?? []), 'online' => $data['online'] ?? 0];
+            $out['summary'] = $mode === 'gemrush' ? ['players' => $all->count(), 'wins' => $all->sum('wins'), 'kills' => $all->sum('kills'), 'online' => $data['online'] ?? 0] : ['players' => $all->count(), 'beds' => $all->sum('beds'), 'final_kills' => $all->sum('final_kills'), 'arenas' => count($data['arenas'] ?? []), 'online' => $data['online'] ?? 0];
             $metric = $filters['metric'] ?? 'wins';
             $players = $all->sort(fn ($a, $b) => ($b[$metric] <=> $a[$metric]) ?: strcasecmp($a['name'], $b['name']))->values();
             $out['arenas'] = $data['arenas'] ?? [];
@@ -56,16 +73,19 @@ class MinecraftModesService
             $table = $filters['table'] ?? 'current';
             $isRanked = fn ($player) => $player['best'] >= 0 && strcasecmp($player['name'], 'KingDewier') !== 0;
             $entries = collect($data['tables'][$table] ?? []);
-            $out['distances'] = collect(['16', '24', '32', '64', 'inf'])->map(fn ($key) => [
-                'key' => $key, 'records' => $entries->where('map', $key)->filter($isRanked)->count(),
-            ])->all();
-            $map = $filters['distance'] ?? collect($out['distances'])->first(fn ($d) => $d['records'] > 0)['key'] ?? '16';
+            $present = $entries->pluck('map')->unique()->all();
+            $playable = ['16x1', '21x2', '38x3', '51x5', '64x6', '83x7', 'inclined-short-up', 'inclined-normal-up', 'parkour-1', 'parkour-2', 'parkour-3', 'parkour-4', 'parkour-5', 'parkour-6', 'inf'];
+            $keys = $table === 'current' ? array_unique(array_merge($playable, $present)) : $present;
+            $catalog = array_replace(self::FASTBRIDGE_MAPS, array_combine($keys, array_map(fn ($key) => self::FASTBRIDGE_MAPS[$key] ?? $key, $keys)));
+            $out['distances'] = collect($catalog)->filter(fn ($label, $key) => in_array((string) $key, array_map('strval', $keys), true))
+                ->map(fn ($label, $key) => ['key' => (string) $key, 'label' => $label, 'records' => $entries->where('map', (string) $key)->filter($isRanked)->count()])->values()->all();
+            $map = $filters['distance'] ?? collect($out['distances'])->first(fn ($d) => $d['records'] > 0)['key'] ?? '16x1';
             $out['distance'] = $map;
             $all = $entries->where('map', $map)->values();
             $records = $all->filter($isRanked);
             $out['summary'] = ['players' => $all->count(), 'records' => $records->count(), 'attempts24' => $all->sum('attempts24'), 'finishes24' => $all->sum('finishes24'), 'online' => $data['online'] ?? 0];
             $players = $records->sort(fn ($a, $b) => ($map === 'inf' ? ($b['best'] <=> $a['best']) : ($a['best'] <=> $b['best'])) ?: strcasecmp($a['name'], $b['name']))->values();
-            $out['tables'] = collect(['current' => 'Новая карта · золотые плиты', 'islands' => 'Архив · Akina до плит', 'classic' => 'Архив · старые платформы'])->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'records' => collect($data['tables'][$key] ?? [])->filter($isRanked)->count()])->values()->all();
+            $out['tables'] = collect(['current' => 'Текущие трассы', 'previous' => 'Архив · предыдущий мир', 'plates' => 'Архив · Akina с плитами', 'islands' => 'Архив · Akina до плит', 'classic' => 'Архив · старые платформы'])->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'records' => collect($data['tables'][$key] ?? [])->filter($isRanked)->count()])->values()->all();
             $personal = $target ? $all->first(fn ($p) => $this->belongs($p, $target)) : null;
             if ($own) {
                 $uuids = collect($data['tables'] ?? [])->flatten(1)->filter(fn ($p) => is_array($p) && $this->belongs($p, $target))->pluck('uuid')->unique()->all();
