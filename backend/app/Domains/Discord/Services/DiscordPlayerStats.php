@@ -2,7 +2,7 @@
 
 namespace App\Domains\Discord\Services;
 
-use App\Domains\Clan\Services\ClanElo;
+use App\Domains\Clan\Models\Clan;
 use App\Domains\Minecraft\Services\MinecraftPlayerStats;
 use App\Domains\Minecraft\Services\MinecraftSkinService;
 use App\Domains\Minecraft\Services\ServerRankService;
@@ -25,7 +25,7 @@ final class DiscordPlayerStats
             return ['found' => true, 'visible' => false, 'player' => ['username' => $user->username]];
         }
 
-        $key = 'discord:player-stats:v13:'.$user->id.':'.hash('sha256', $user->minecraft_username.'|'.$user->updated_at);
+        $key = 'discord:player-stats:v14:'.$user->id.':'.hash('sha256', $user->minecraft_username.'|'.$user->updated_at);
 
         return Cache::remember($key, 60, function () use ($user): array {
             $profile = $this->profiles->user($user);
@@ -35,7 +35,20 @@ final class DiscordPlayerStats
                 ->first();
             $clan = $profile['clan'];
             if ($clan !== null) {
-                $clan += app(ClanElo::class)->forClan($user->clanMember->clan);
+                $model = $user->clanMember->clan;
+                $clan += [
+                    'power' => (int) $model->power,
+                    'place' => Clan::query()
+                        ->where('is_banned', false)
+                        ->whereNull('frozen_at')
+                        ->where(function ($query) use ($model): void {
+                            $query->where('power', '>', $model->power)
+                                ->orWhere(function ($query) use ($model): void {
+                                    $query->where('power', $model->power)->where('id', '<', $model->id);
+                                });
+                        })
+                        ->count() + 1,
+                ];
             }
 
             return [

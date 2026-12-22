@@ -12,10 +12,12 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Feature\Concerns\ClanFixtures;
 use Tests\TestCase;
 
 final class PlayerModeStatsTest extends TestCase
 {
+    use ClanFixtures;
     use RefreshDatabase;
 
     private const DISCORD_ID = '12345678901234567890';
@@ -85,6 +87,44 @@ final class PlayerModeStatsTest extends TestCase
         $this->card('q='.$user->username)->assertOk()->assertExactJson([
             'found' => true, 'visible' => false, 'player' => ['username' => $user->username],
         ]);
+    }
+
+    public function test_clan_power_and_place_match_the_public_power_leaderboard(): void
+    {
+        $funny = $this->clan(attributes: ['name' => 'Funny Group', 'tag' => 'FG', 'power' => 309]);
+        for ($i = 0; $i < 8; $i++) {
+            $this->clan(attributes: ['power' => 100 + $i]);
+        }
+        $player = User::factory()->create(['minecraft_username' => 'GoatOfficer']);
+        $goats = $this->clan(attributes: ['name' => 'Goats', 'tag' => 'GOAT', 'power' => 53]);
+        $this->member($goats, $player, 'officer');
+        $goats->fresh()->update(['power' => 53]);
+        $tied = $this->clan(attributes: ['power' => 53]);
+        $banned = $this->clan(attributes: ['power' => 999, 'is_banned' => true]);
+        $frozen = $this->clan(attributes: ['power' => 1000]);
+        $frozen->forceFill(['frozen_at' => now()])->save();
+        $zero = $this->clan(attributes: ['power' => 0]);
+
+        $this->card('q=GoatOfficer')->assertOk()->assertJsonPath('player.clan', [
+            'name' => 'Goats', 'tag' => 'GOAT', 'role' => 'officer', 'power' => 53, 'place' => 10,
+        ]);
+        $this->card('q='.$funny->leader->username)->assertOk()
+            ->assertJsonPath('player.clan.power', 309)->assertJsonPath('player.clan.place', 1);
+        $this->card('q='.$tied->leader->username)->assertOk()
+            ->assertJsonPath('player.clan.power', 53)->assertJsonPath('player.clan.place', 11);
+        $this->card('q='.$zero->leader->username)->assertOk()
+            ->assertJsonPath('player.clan.power', 0)->assertJsonPath('player.clan.place', 12);
+        $this->card('q='.$banned->leader->username)->assertOk()->assertJsonPath('player.clan', null);
+        $this->card('q='.$frozen->leader->username)->assertOk()->assertJsonPath('player.clan', null);
+
+        $listed = $this->getJson('/api/clans?sort=power')->assertOk()->json('data');
+        $this->assertSame(
+            [309, 107, 106, 105, 104, 103, 102, 101, 100, 53, 53, 0],
+            array_column($listed, 'power'),
+        );
+        $this->assertSame($goats->id, $listed[9]['id']);
+        $this->assertSame(10, $listed[9]['position']);
+        $this->assertSame($tied->id, $listed[10]['id']);
     }
 
     public function test_rankings_include_unregistered_players_and_sort_times_ascending(): void

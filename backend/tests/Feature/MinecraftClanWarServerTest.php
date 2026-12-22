@@ -239,7 +239,8 @@ class MinecraftClanWarServerTest extends TestCase
         $this->assertSame(['elo' => 984, 'top' => 2], $elo->forClan($war->opponent));
         config(['services.discord.bot_key' => 'personal-stats-test']);
         $this->getJson('/api/discord/players/stats?q=LeaderA', ['X-Discord-Bot-Key' => 'personal-stats-test'])
-            ->assertOk()->assertJsonPath('player.clan.elo', 1016)->assertJsonPath('player.clan.top', 1)
+            ->assertOk()->assertJsonPath('player.clan.power', (int) $war->challenger->fresh()->power)
+            ->assertJsonStructure(['player' => ['clan' => ['power', 'place']]])
             ->assertJsonPath('stats.clanwars.kills', 7)->assertJsonPath('stats.clanwars.mvps', 3);
     }
 
