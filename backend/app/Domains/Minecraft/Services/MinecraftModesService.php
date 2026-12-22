@@ -32,6 +32,9 @@ class MinecraftModesService
 
     public function read(string $mode, array $filters, ?User $viewer): array
     {
+        if ($mode === 'buildffa') {
+            return $this->buildffa($filters);
+        }
         $row = DB::table('minecraft_mode_snapshots')->where('mode', $mode)->first();
         $empty = ['configured' => false, 'updated_at' => null, 'stale' => false, 'summary' => [], 'players' => [], 'arenas' => [], 'personal' => null, 'history' => [], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 0], 'tables' => []];
         if (! $row) {
@@ -51,9 +54,14 @@ class MinecraftModesService
             $personal = $target ? $all->first(fn ($p) => $this->belongs($p, $target)) : null;
         } else {
             $table = $filters['table'] ?? 'current';
-            $map = $filters['distance'] ?? '32';
-            $all = collect($data['tables'][$table] ?? [])->where('map', $map)->values();
             $isRanked = fn ($player) => $player['best'] >= 0 && strcasecmp($player['name'], 'KingDewier') !== 0;
+            $entries = collect($data['tables'][$table] ?? []);
+            $out['distances'] = collect(['16', '24', '32', '64', 'inf'])->map(fn ($key) => [
+                'key' => $key, 'records' => $entries->where('map', $key)->filter($isRanked)->count(),
+            ])->all();
+            $map = $filters['distance'] ?? collect($out['distances'])->first(fn ($d) => $d['records'] > 0)['key'] ?? '16';
+            $out['distance'] = $map;
+            $all = $entries->where('map', $map)->values();
             $records = $all->filter($isRanked);
             $out['summary'] = ['players' => $all->count(), 'records' => $records->count(), 'attempts24' => $all->sum('attempts24'), 'finishes24' => $all->sum('finishes24'), 'online' => $data['online'] ?? 0];
             $players = $records->sort(fn ($a, $b) => ($map === 'inf' ? ($b['best'] <=> $a['best']) : ($a['best'] <=> $b['best'])) ?: strcasecmp($a['name'], $b['name']))->values();
@@ -81,6 +89,61 @@ class MinecraftModesService
         })->all();
 
         return $out;
+    }
+
+    private function buildffa(array $filters): array
+    {
+        $columns = MinecraftPlayerStats::MODES['buildffa'];
+        $query = DB::table('minecraft_player_stats')->where('mode', 'buildffa')
+            ->select('minecraft_username')->selectRaw('MAX(updated_at) AS updated_at')
+            ->groupBy('minecraft_username');
+        foreach ($columns as $column) {
+            $query->selectRaw('MAX(CASE WHEN `key` = ? THEN value END) AS '.$column, [$column]);
+        }
+        $all = $query->get()->map(function ($row) use ($columns): array {
+            $player = ['name' => $row->minecraft_username, 'updated_at' => $row->updated_at];
+            foreach ($columns as $key) {
+                $player[$key] = $row->$key === null ? null : (int) $row->$key;
+            }
+
+            return $player;
+        })->filter(fn ($player) => $player['kills'] !== null)->values();
+        $metric = $filters['metric'] ?? 'kills';
+        $players = $all->sort(fn ($a, $b) => (($b[$metric] ?? -1) <=> ($a[$metric] ?? -1))
+            ?: strcasecmp($a['name'], $b['name']))->values();
+        $page = (int) ($filters['page'] ?? 1);
+        $slice = $players->slice(($page - 1) * 20, 20)->values();
+        $users = User::query()->whereIn(DB::raw('lower(minecraft_username)'), $slice->pluck('name'))
+            ->get(['id', 'minecraft_username'])->keyBy(fn ($user) => mb_strtolower($user->minecraft_username));
+        $target = isset($filters['user']) ? User::find($filters['user']) : null;
+        $personal = $target?->minecraft_username ? $all->firstWhere('name', mb_strtolower($target->minecraft_username)) : null;
+        if ($personal) {
+            unset($personal['updated_at']);
+            $personal['name'] = $target->minecraft_username;
+        }
+        $updated = $all->max('updated_at');
+        $time = $updated ? CarbonImmutable::parse($updated) : null;
+
+        return [
+            'configured' => $all->isNotEmpty(),
+            'updated_at' => $time?->toIso8601String(),
+            'stale' => $time?->lessThan(now()->subMinutes(3)) ?? false,
+            'summary' => [
+                'players' => $all->count(), 'kills' => $all->sum('kills'), 'deaths' => $all->sum('deaths'),
+                'assists' => $all->contains(fn ($p) => $p['assists'] !== null) ? $all->sum('assists') : null,
+            ],
+            'players' => $slice->map(function ($p, $i) use ($users, $page): array {
+                unset($p['updated_at']);
+                $user = $users->get($p['name']);
+                $p['name'] = $user?->minecraft_username ?? $p['name'];
+                $p['user_id'] = $user?->id;
+                $p['place'] = ($page - 1) * 20 + $i + 1;
+
+                return $p;
+            })->all(),
+            'personal' => $personal, 'arenas' => [], 'history' => [], 'tables' => [],
+            'meta' => ['current_page' => $page, 'last_page' => max(1, (int) ceil($players->count() / 20)), 'total' => $players->count()],
+        ];
     }
 
     private function belongs(array $player, User $user): bool

@@ -77,7 +77,7 @@ class MinecraftModesController extends Controller
     {
         $filters = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
-            'metric' => ['nullable', Rule::in(['wins', 'final_kills', 'beds'])],
+            'metric' => ['nullable', Rule::in($mode === 'buildffa' ? ['kills', 'assists', 'best_streak'] : ['wins', 'final_kills', 'beds'])],
             'distance' => ['nullable', Rule::in(['16', '24', '32', '64', 'inf'])],
             'table' => ['nullable', Rule::in(['current', 'islands', 'classic'])],
             'user' => ['nullable', 'integer', 'min:1'],

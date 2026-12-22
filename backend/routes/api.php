@@ -361,7 +361,7 @@ Route::prefix('mod')->group(function () {
 });
 
 // Данные сервера для сайта: дуэли игрока, топ кланов по дуэлям, кто в игре
-Route::get('/minecraft/modes/{mode}', [MinecraftModesController::class, 'show'])->whereIn('mode', ['bedwars', 'fastbridge'])->middleware('throttle:60,1');
+Route::get('/minecraft/modes/{mode}', [MinecraftModesController::class, 'show'])->whereIn('mode', ['bedwars', 'fastbridge', 'buildffa'])->middleware('throttle:60,1');
 Route::get('/players/{user}/duels', [MinecraftStatsController::class, 'playerDuels'])
     ->middleware('throttle:60,1');
 Route::get('/minecraft/duels/recent', [MinecraftStatsController::class, 'recent'])->middleware('throttle:60,1');

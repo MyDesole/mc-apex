@@ -92,6 +92,52 @@ class MinecraftModeSnapshotsTest extends TestCase
         $this->actingAs($alice)->getJson($url)->assertOk()->assertJsonCount(1, 'history')->assertJsonPath('history.0.outcome', 'AliceFinish')->assertJsonMissingPath('history.0.uuid');
     }
 
+    public function test_default_fastbridge_distance_has_records_and_explicit_empty_distance_is_preserved(): void
+    {
+        $body = $this->snapshot();
+        $body['fastbridge']['tables']['current'] = [
+            ['uuid' => self::ALICE, 'name' => 'Alice', 'map' => 'inf', 'best' => 80, 'attempts24' => 2, 'finishes24' => 1],
+            ['uuid' => self::BOB, 'name' => 'Bob', 'map' => '16', 'best' => -1, 'attempts24' => 1, 'finishes24' => 0],
+        ];
+        $this->postJson('/api/minecraft/modes/snapshot', $body, $this->headers)->assertOk();
+        $this->getJson('/api/minecraft/modes/fastbridge')->assertOk()
+            ->assertJsonPath('distance', 'inf')->assertJsonPath('players.0.name', 'Alice')
+            ->assertJsonPath('distances.0.records', 0)->assertJsonPath('distances.4.records', 1);
+        $this->getJson('/api/minecraft/modes/fastbridge?distance=32')->assertOk()
+            ->assertJsonPath('distance', '32')->assertJsonCount(0, 'players')
+            ->assertJsonPath('distances.4.records', 1);
+        $this->getJson('/api/minecraft/modes/fastbridge?table=islands')->assertOk()
+            ->assertJsonPath('distance', '32')->assertJsonPath('players.0.best', 1000);
+    }
+
+    public function test_buildffa_uses_synced_counters_with_pagination_sorting_and_nullable_legacy_assists(): void
+    {
+        $this->getJson('/api/minecraft/modes/buildffa')->assertOk()->assertJsonPath('configured', false);
+        $user = User::factory()->create(['minecraft_username' => 'P020']);
+        $players = [];
+        for ($i = 0; $i <= 20; $i++) {
+            $stats = ['kills' => $i, 'deaths' => $i * 2, 'best_streak' => 20 - $i, 'killstreak' => 0];
+            if ($i > 0) {
+                $stats['assists'] = $i;
+            }
+            $players[] = ['minecraft_username' => sprintf('P%03d', $i), 'stats' => $stats];
+        }
+        $this->postJson('/api/minecraft/stats', ['mode' => 'buildffa', 'players' => $players], $this->headers)->assertOk();
+        $this->getJson('/api/minecraft/modes/buildffa?user='.$user->id)->assertOk()
+            ->assertJsonPath('configured', true)->assertJsonPath('summary.players', 21)
+            ->assertJsonPath('summary.kills', 210)->assertJsonPath('summary.deaths', 420)
+            ->assertJsonPath('players.0.name', 'P020')->assertJsonPath('players.0.kills', 20)
+            ->assertJsonPath('players.0.user_id', $user->id)->assertJsonPath('meta.total', 21)
+            ->assertJsonPath('personal.assists', 20)->assertJsonCount(20, 'players')
+            ->assertJsonMissingPath('players.0.uuid')->assertJsonMissingPath('players.0.email');
+        $this->getJson('/api/minecraft/modes/buildffa?page=2')->assertOk()
+            ->assertJsonPath('players.0.place', 21)->assertJsonPath('players.0.assists', null);
+        $this->getJson('/api/minecraft/modes/buildffa?metric=best_streak')->assertOk()
+            ->assertJsonPath('players.0.name', 'p000')->assertJsonPath('players.0.best_streak', 20);
+        $this->getJson('/api/minecraft/modes/buildffa?metric=wins')->assertUnprocessable();
+        $this->getJson('/api/minecraft/modes/bedwars?metric=kills')->assertUnprocessable();
+    }
+
     public function test_private_payload_is_rejected_and_old_capture_cannot_replace_new(): void
     {
         $body = $this->snapshot();

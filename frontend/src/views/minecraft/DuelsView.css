@@ -39,7 +39,7 @@
 .mode-online--offline { color: var(--text-dim); }
 .modes-connection__hint { color: var(--text-muted); font-size: 12px; }
 
-.modes-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.modes-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .modes-tabs button {
   display: flex;
   align-items: center;
@@ -134,6 +134,7 @@
 }
 
 @media (max-width: 850px) {
+  .modes-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modes-heading { align-items: flex-start; }
   .modes-heading__link { padding-top: 8px; }
   .modes-tabs button { padding: 16px; gap: 12px; }
