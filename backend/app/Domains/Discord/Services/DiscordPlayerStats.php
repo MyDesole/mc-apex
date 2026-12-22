@@ -25,7 +25,7 @@ final class DiscordPlayerStats
             return ['found' => true, 'visible' => false, 'player' => ['username' => $user->username]];
         }
 
-        $key = 'discord:player-stats:v14:'.$user->id.':'.hash('sha256', $user->minecraft_username.'|'.$user->updated_at);
+        $key = 'discord:player-stats:v15:'.$user->id.':'.hash('sha256', $user->minecraft_username.'|'.$user->updated_at);
 
         return Cache::remember($key, 60, function () use ($user): array {
             $profile = $this->profiles->user($user);
@@ -37,6 +37,7 @@ final class DiscordPlayerStats
             if ($clan !== null) {
                 $model = $user->clanMember->clan;
                 $clan += [
+                    'avatar_url' => $model->avatar_url,
                     'power' => (int) $model->power,
                     'place' => Clan::query()
                         ->where('is_banned', false)

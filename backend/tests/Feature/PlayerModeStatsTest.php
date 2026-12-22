@@ -106,7 +106,7 @@ final class PlayerModeStatsTest extends TestCase
         $zero = $this->clan(attributes: ['power' => 0]);
 
         $this->card('q=GoatOfficer')->assertOk()->assertJsonPath('player.clan', [
-            'name' => 'Goats', 'tag' => 'GOAT', 'role' => 'officer', 'power' => 53, 'place' => 10,
+            'name' => 'Goats', 'tag' => 'GOAT', 'role' => 'officer', 'avatar_url' => null, 'power' => 53, 'place' => 10,
         ]);
         $this->card('q='.$funny->leader->username)->assertOk()
             ->assertJsonPath('player.clan.power', 309)->assertJsonPath('player.clan.place', 1);
@@ -125,6 +125,18 @@ final class PlayerModeStatsTest extends TestCase
         $this->assertSame($goats->id, $listed[9]['id']);
         $this->assertSame(10, $listed[9]['position']);
         $this->assertSame($tied->id, $listed[10]['id']);
+    }
+
+    public function test_clan_avatar_is_the_same_absolute_url_as_the_public_clan_list(): void
+    {
+        $leader = User::factory()->create();
+        $clan = $this->clan($leader, ['avatar' => 'clans/1/avatar-test.webp']);
+        $card = $this->card('q='.$leader->username)->assertOk();
+        $url = $card->json('player.clan.avatar_url');
+
+        $this->assertSame(url('/storage/clans/1/avatar-test.webp'), $url);
+        $listed = $this->getJson('/api/clans')->assertOk()->json('data');
+        $this->assertSame($url, collect($listed)->firstWhere('id', $clan->id)['avatar_url']);
     }
 
     public function test_rankings_include_unregistered_players_and_sort_times_ascending(): void
